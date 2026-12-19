@@ -1,0 +1,260 @@
+// Topex School CRM — nol bog'liqlikdagi server (Node 22+, node:sqlite)
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { DatabaseSync } = require('node:sqlite');
+
+const PORT = process.env.PORT || 3000;
+const ON_VERCEL = !!process.env.VERCEL;
+// Vercel'da faqat /tmp ga yozish mumkin (vaqtinchalik: instansiya qayta ishga tushsa demo qayta yaratiladi)
+const DATA_DIR = ON_VERCEL ? '/tmp/topex-data' : path.join(__dirname, 'data');
+fs.mkdirSync(DATA_DIR, { recursive: true });
+const db = new DatabaseSync(path.join(DATA_DIR, 'app.db'));
+db.exec(`
+CREATE TABLE IF NOT EXISTS records(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  col TEXT NOT NULL,
+  data TEXT NOT NULL,
+  archived INTEGER DEFAULT 0,
+  archived_at TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_col ON records(col, archived);
+`);
+
+const hash = (pw, salt = crypto.randomBytes(8).toString('hex')) =>
+  salt + ':' + crypto.scryptSync(String(pw), salt, 32).toString('hex');
+const verify = (pw, h) => { const [s] = String(h).split(':'); return hash(pw, s) === h; };
+
+const q = {
+  list: db.prepare('SELECT id,data,archived,archived_at,created_at FROM records WHERE col=? AND archived=? ORDER BY id'),
+  get: db.prepare('SELECT id,data,archived,archived_at,created_at FROM records WHERE col=? AND id=?'),
+  ins: db.prepare('INSERT INTO records(col,data) VALUES(?,?)'),
+  upd: db.prepare('UPDATE records SET data=? WHERE col=? AND id=?'),
+  arch: db.prepare("UPDATE records SET archived=1, archived_at=datetime('now') WHERE col=? AND id=?"),
+  rest: db.prepare('UPDATE records SET archived=0, archived_at=NULL WHERE col=? AND id=?'),
+  del: db.prepare('DELETE FROM records WHERE col=? AND id=?'),
+  count: db.prepare('SELECT COUNT(*) c FROM records'),
+  all: db.prepare('SELECT col,id,data,archived,archived_at,created_at FROM records ORDER BY id'),
+};
+const row = r => ({ ...JSON.parse(r.data), id: r.id, _archived: !!r.archived, _archivedAt: r.archived_at, _createdAt: r.created_at });
+// Klientga chiqadigan yozuv: xodim/o'qituvchi parol xeshi hech qachon jo'natilmaydi
+const SECRET_COLS = new Set(['workers', 'teachers']);
+const pub = (col, r) => { if (!r) return r; if (!SECRET_COLS.has(col)) return r; const { password, ...x } = r; return { ...x, hasPassword: !!password }; };
+const pubRow = (col, r) => r ? pub(col, row(r)) : null;
+const COLS = new Set(['courses','rooms','teachers','workers','roles','groups','students','enrollments','attendance','payments','paymentTypes','expenses','expenseCategories','incomes','products','salaries','bonuses','bonusTypes','transfers','lids','stages','holidays','tags','discountCategories','discounts','reasons','coinReasons','coinLogs','examTemplates','modules','vocab','books','smsTemplates','autoSms','smsLog','forms','referrals','news','events','tasks','notifications','workerAttendance','feedback','calls','settings','levelTests','kpi','grades','exams','removals','charges','directions','classSubjects','vocabCats','timetable','contracts','studentNotes','smsLog']);
+
+function create(col, obj) {
+  const r = q.ins.run(col, JSON.stringify(obj));
+  return Number(r.lastInsertRowid);
+}
+function seedIfEmpty() {
+  if (q.count.get().c > 0) return;
+  const r = require('./seed')(create, hash);
+  for (const sid of r.studentIds) {
+    const rec = q.get.get('students', sid); const d = JSON.parse(rec.data);
+    d.balance = r.balances[sid] || 0; q.upd.run(JSON.stringify(d), 'students', sid);
+  }
+  console.log('Demo ma\'lumotlar yaratildi. Kirish: 998901234567 / admin123');
+  // import/topex9.json bo'lsa — demo o'quvchilar o'rniga Excel'dagi haqiqiy o'quvchilar yuklanadi
+  const imp = require('./import-excel');
+  if (fs.existsSync(imp.SRC)) { imp.importExcel(db); console.log("Excel'dagi o'quvchilar yuklandi (import/topex9.json)"); }
+}
+seedIfEmpty();
+
+// ---- Biznes operatsiyalar: pul va balans FAQAT serverda, har biri bitta tranzaksiyada hisoblanadi.
+// Javob: { changed: { kolleksiya: [yozuvlar] }, removed: { kolleksiya: [id] } } — klient o'z keshini shu bilan yangilaydi.
+class Bad extends Error { constructor(m, code = 400) { super(m); this.code = code; } }
+const num = v => Number(v) || 0;
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const cleanIn = d => { const o = { ...d }; delete o.id; delete o.hasPassword; for (const k of Object.keys(o)) if (k.startsWith('_')) delete o[k]; return o; };
+const getRec = (col, id) => { const r = id ? q.get.get(col, Number(id)) : null; return r && !r.archived ? row(r) : null; };
+const putRec = (col, rec) => { q.upd.run(JSON.stringify(cleanIn(rec)), col, rec.id); return row(q.get.get(col, rec.id)); };
+const addRec = (col, d) => row(q.get.get(col, create(col, { ...cleanIn(d), createdAt: d.createdAt || new Date().toISOString() })));
+function tx(fn) { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } }
+const groupPriceOf = g => num(getRec('directions', g?.directionId)?.price) || num(g?.price);
+const studentOrFail = id => { const s = getRec('students', id); if (!s) throw new Bad('Talaba topilmadi', 404); return s; };
+const addBalance = (st, delta) => putRec('students', { ...st, balance: num(st.balance) + delta });
+
+const OPS = {
+  // To'lov qabul qilish: to'lov yoziladi, balans oshadi
+  pay(b, user) {
+    const st = studentOrFail(b.studentId); const amount = num(b.amount);
+    if (amount <= 0) throw new Bad("Summa 0 dan katta bo'lishi kerak");
+    const p = addRec('payments', { ...b, studentId: st.id, groupId: Number(b.groupId) || null, amount, date: b.date || todayStr(), workerId: user.id, status: "To'langan", tags: b.tags || [] });
+    return { changed: { payments: [p], students: [addBalance(st, amount)] } };
+  },
+  // To'lovni bekor qilish: arxivga, balansdan ayriladi (ikki marta bekor qilib bo'lmaydi)
+  revertPayment(b) {
+    const r = q.get.get('payments', Number(b.id)); if (!r) throw new Bad("To'lov topilmadi", 404);
+    if (r.archived) throw new Bad("Bu to'lov allaqachon bekor qilingan");
+    const p = row(r); q.arch.run('payments', p.id);
+    const st = getRec('students', p.studentId);
+    return { changed: st ? { students: [addBalance(st, -num(p.amount))] } : {}, removed: { payments: [p.id] } };
+  },
+  // Chegirma: yoziladi va balansga qo'shiladi
+  discount(b) {
+    const st = studentOrFail(b.studentId); const amount = num(b.amount);
+    if (amount <= 0) throw new Bad("Chegirma miqdori 0 dan katta bo'lishi kerak");
+    const d = addRec('discounts', { ...b, studentId: st.id, amount });
+    return { changed: { discounts: [d], students: [addBalance(st, amount)] } };
+  },
+  // Guruhga qo'shish: takror va xona sig'imi tekshiriladi; «Aktiv» bo'lsa joriy oy narxi yechiladi
+  enroll(b) {
+    const st = studentOrFail(b.studentId); const g = getRec('groups', b.groupId); if (!g) throw new Bad('Guruh topilmadi', 404);
+    const ens = q.list.all('enrollments', 0).map(row).filter(e => e.groupId === g.id);
+    if (ens.some(e => e.studentId === st.id)) throw new Bad('Talaba bu guruhda allaqachon bor');
+    const room = getRec('rooms', g.roomId);
+    if (room && num(room.capacity) && ens.length >= num(room.capacity)) throw new Bad(`Xona sig'imi (${room.capacity}) to'ldi`);
+    const status = b.status || 'Aktiv';
+    const e = addRec('enrollments', { ...b, studentId: st.id, groupId: g.id, status, chargedMonth: todayStr().slice(0, 7) });
+    const changed = { enrollments: [e] };
+    if (status === 'Aktiv') changed.students = [addBalance(st, -groupPriceOf(g))];
+    return { changed };
+  },
+  // Oylik hisob-kitob: shu oy hali yechilmagan barcha faol yozilishlardan guruh narxi yechiladi
+  billMonth(b) {
+    const mon = /^\d{4}-\d{2}$/.test(b.month || '') ? b.month : todayStr().slice(0, 7);
+    const students = new Map(), enrollments = [];
+    for (const e of q.list.all('enrollments', 0).map(row)) {
+      if (e.status !== 'Aktiv' || e.chargedMonth === mon) continue;
+      const g = getRec('groups', e.groupId); const st = students.get(e.studentId) || getRec('students', e.studentId);
+      if (!g || !st) continue;
+      students.set(st.id, addBalance(st, -(e.monthlyPrice != null ? num(e.monthlyPrice) : groupPriceOf(g)))); // shaxsiy (chegirmali) oylik bo'lsa shu
+      enrollments.push(putRec('enrollments', { ...e, chargedMonth: mon }));
+    }
+    return { changed: { students: [...students.values()], enrollments }, count: enrollments.length, month: mon };
+  },
+  // Tanga / kristall
+  coins(b, user) {
+    const st = studentOrFail(b.studentId); const coins = num(b.coins), crystals = num(b.crystals);
+    const reason = getRec('coinReasons', b.reasonId)?.name || '';
+    const s2 = putRec('students', { ...st, coins: num(st.coins) + coins, crystals: num(st.crystals) + crystals });
+    const log = addRec('coinLogs', { ...b, studentId: st.id, coins, crystals, reason, by: user.fullname, date: new Date().toISOString() });
+    return { changed: { students: [s2], coinLogs: [log] } };
+  },
+};
+
+// ---- sessions
+// Sessiya imzolangan cookie'da (serverless'da ham saqlanadi)
+const SECRET = process.env.SESSION_SECRET || 'topex-local-secret';
+const sign = obj => { const b = Buffer.from(JSON.stringify(obj)).toString('base64url'); return b + '.' + crypto.createHmac('sha256', SECRET).update(b).digest('base64url'); };
+const unsign = t => { const [b, m] = String(t || '').split('.'); if (!b || !m) return null; const ok = crypto.createHmac('sha256', SECRET).update(b).digest('base64url'); if (ok.length !== m.length || !crypto.timingSafeEqual(Buffer.from(ok), Buffer.from(m))) return null; try { return JSON.parse(Buffer.from(b, 'base64url').toString()); } catch { return null; } };
+const parseCookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(s => s.trim().split('=')).filter(a => a[0]));
+const userOf = req => unsign(parseCookies(req).sid);
+
+const send = (res, code, body, headers = {}) => {
+  const isStr = typeof body === 'string' || Buffer.isBuffer(body);
+  res.writeHead(code, { 'Content-Type': isStr ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8', ...headers });
+  res.end(isStr ? body : JSON.stringify(body));
+};
+const readBody = req => new Promise((r, rj) => {
+  let b = ''; req.on('data', c => { b += c; if (b.length > 25e6) req.destroy(); });
+  req.on('end', () => { let v; try { v = JSON.parse(b || '{}'); } catch { return rj(new Bad("So'rov ma'lumoti noto'g'ri (JSON emas)")); } if (!v || typeof v !== 'object' || Array.isArray(v)) return rj(new Bad("So'rov ma'lumoti obyekt bo'lishi kerak")); r(v); });
+});
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
+
+async function handler(req, res) {
+  const url = new URL(req.url, 'http://x');
+  const p = url.pathname;
+  try {
+    if (p.startsWith('/api/')) {
+      const parts = p.slice(5).split('/').filter(Boolean);
+      if (parts[0] === 'login' && req.method === 'POST') {
+        const { phone, password } = await readBody(req);
+        const norm = String(phone || '').replace(/\D/g, '');
+        const all = [...q.list.all('workers', 0).map(r => ({ ...row(r), _t: 0 })), ...q.list.all('teachers', 0).map(r => ({ ...row(r), _t: 1 }))];
+        const OPEN = ON_VERCEL ? process.env.REQUIRE_PASSWORD === '0' : process.env.REQUIRE_PASSWORD !== '1'; // Vercel'da (ochiq havola) parol majburiy // parolsiz kirish (mahalliy ishlatish uchun); parol yoqish: REQUIRE_PASSWORD=1
+        let u = all.find(w => String(w.phone || '').replace(/\D/g, '') === norm && w.password && (OPEN || verify(password, w.password)));
+        if (!u && OPEN && !password) u = all.find(w => w._t === 0 && w.roleId) || all[0];
+        if (!u) return send(res, 401, { error: "Telefon raqam yoki parol noto'g'ri" });
+        const user = { id: u.id, fullname: u.fullname, phone: u.phone, roleId: u.roleId || null, isTeacher: !!u._t };
+        const sid = sign(user);
+        return send(res, 200, user, { 'Set-Cookie': `sid=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${ON_VERCEL ? '; Secure' : ''}` });
+      }
+      if (parts[0] === 'logout') {
+        return send(res, 200, { ok: true }, { 'Set-Cookie': 'sid=; Path=/; Max-Age=0' });
+      }
+      const user = userOf(req);
+      if (!user) return send(res, 401, { error: 'Kirish talab qilinadi' });
+      if (parts[0] === 'me') return send(res, 200, user);
+      if (parts[0] === 'all') {
+        const out = {}; const arch = url.searchParams.get('archived') === '1';
+        for (const r of q.all.all()) {
+          if (!!r.archived !== arch) continue;
+          (out[r.col] = out[r.col] || []).push(row(r));
+        }
+        for (const c of COLS) out[c] = out[c] || [];
+        // parollarni jo'natmaymiz
+        for (const c of SECRET_COLS) out[c] = out[c].map(r => pub(c, r));
+        return send(res, 200, out);
+      }
+      if (parts[0] === 'password' && req.method === 'POST') {
+        const { col, id, password } = await readBody(req);
+        if (!SECRET_COLS.has(col)) return send(res, 400, { error: 'Parol faqat xodim yoki o\'qituvchiga qo\'yiladi' });
+        if (!password || String(password).length < 4) return send(res, 400, { error: "Parol kamida 4 belgidan iborat bo'lsin" });
+        const r = q.get.get(col, Number(id)); if (!r) return send(res, 404, { error: 'Topilmadi' });
+        const d = JSON.parse(r.data); d.password = hash(password); q.upd.run(JSON.stringify(d), col, id);
+        return send(res, 200, { ok: true });
+      }
+      if (parts[0] === 'export') {
+        const out = {}; for (const r of q.all.all()) (out[r.col] = out[r.col] || []).push(pub(r.col, row(r))); // zaxirada ham parol xeshi bo'lmaydi
+        return send(res, 200, out, { 'Content-Disposition': 'attachment; filename="topex-backup.json"' });
+      }
+      if (parts[0] === 'ops' && req.method === 'POST') {
+        const fn = OPS[parts[1]]; if (!fn) return send(res, 404, { error: "Noma'lum amal" });
+        const body = await readBody(req);
+        const out = tx(() => fn(body, user));
+        for (const c of Object.keys(out.changed || {})) out.changed[c] = out.changed[c].map(r => pub(c, r));
+        return send(res, 200, out);
+      }
+      const col = parts[0];
+      if (!COLS.has(col)) return send(res, 404, { error: "Noma'lum bo'lim" });
+      const id = parts[1] ? Number(parts[1]) : null;
+      if (req.method === 'GET') {
+        if (id) { const r = q.get.get(col, id); return r ? send(res, 200, pubRow(col, r)) : send(res, 404, { error: 'Topilmadi' }); }
+        return send(res, 200, q.list.all(col, url.searchParams.get('archived') === '1' ? 1 : 0).map(r => pubRow(col, r)));
+      }
+      if (req.method === 'POST' && !id) {
+        const body = await readBody(req);
+        delete body.id; delete body.hasPassword; for (const k of Object.keys(body)) if (k.startsWith('_')) delete body[k];
+        if (body.password) body.password = hash(body.password); else delete body.password;
+        body.createdAt = body.createdAt || new Date().toISOString();
+        const nid = create(col, body);
+        return send(res, 201, pubRow(col, q.get.get(col, nid)));
+      }
+      if (req.method === 'POST' && id && parts[2] === 'restore') { q.rest.run(col, id); return send(res, 200, { ok: true }); }
+      if (req.method === 'PUT' && id) {
+        const r = q.get.get(col, id); if (!r) return send(res, 404, { error: 'Topilmadi' });
+        const body = await readBody(req); const cur = JSON.parse(r.data);
+        delete body.id; for (const k of Object.keys(body)) if (k.startsWith('_')) delete body[k];
+        if ('password' in body) { if (body.password) body.password = hash(body.password); else delete body.password; }
+        delete body.hasPassword;
+        const next = { ...cur, ...body }; q.upd.run(JSON.stringify(next), col, id);
+        return send(res, 200, pubRow(col, q.get.get(col, id)));
+      }
+      if (req.method === 'DELETE' && id) {
+        if (url.searchParams.get('hard') === '1') q.del.run(col, id); else q.arch.run(col, id);
+        return send(res, 200, { ok: true });
+      }
+      return send(res, 405, { error: 'Metod qo\'llanmaydi' });
+    }
+    // statik fayllar
+    let f = p === '/' ? '/index.html' : p;
+    const full = path.normalize(path.join(__dirname, 'public', f));
+    if (!full.startsWith(path.join(__dirname, 'public'))) return send(res, 403, 'Forbidden');
+    fs.readFile(full, (err, buf) => {
+      if (err) {
+        return fs.readFile(path.join(__dirname, 'public', 'index.html'), (e2, b2) => e2 ? send(res, 404, 'Not found') : (res.writeHead(200, { 'Content-Type': MIME['.html'] }), res.end(b2)));
+      }
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+      res.end(buf);
+    });
+  } catch (e) {
+    if (e instanceof Bad) return send(res, e.code, { error: e.message });
+    console.error(e); send(res, 500, { error: String(e.message || e) });
+  }
+}
+module.exports = handler;
+if (require.main === module) http.createServer(handler).listen(PORT, () => console.log('Topex CRM: http://localhost:' + PORT));

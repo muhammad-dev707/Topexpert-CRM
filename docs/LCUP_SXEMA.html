@@ -1,0 +1,81 @@
+<!doctype html><html><head><meta charset="utf-8"><title>LC-UP sxema</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>body{font-family:Segoe UI,Arial;background:#fff;margin:20px;width:1500px} h2{color:#1d4ed8;margin:18px 0 6px} .m{border:1px solid #e5e7eb;border-radius:10px;padding:10px;margin-bottom:14px}</style></head><body>
+<h1>LC-UP — platforma sxemasi</h1>
+<h2>1. Menyu xaritasi</h2><div class="m"><pre class="mermaid">mindmap
+  root((LC-UP admin))
+    Dashboard
+      Davr filtri
+      KPI kartalar
+      Reytinglar
+    Lidlar
+      Kanban 8 bosqich
+      Lid kartasi
+      Zaxira guruhlar
+      Formalar / Daraja testi
+    Talabalar
+      Ro'yxat + filtrlar
+      Talaba profili
+        Guruhlar
+        Moliya
+        Izohlar / Aloqa / Tarix
+    Guruhlar
+      Guruh ichi
+        Davomat
+        Baholash
+        Chegirma
+        Reyting / Imtihon / Tarix
+    O'qituvchilar
+      Profil / Ish haqi
+    Moliya
+      Kassa
+      To'lovlar
+      Qo'shimcha daromad
+      Xarajatlar
+      Ish haqi
+      Qarzdorlar
+      Ustama va KPI
+      Bonus va jarima
+    Sozlamalar
+      Lavozimlar 199 ruxsat
+      Xodimlar / Xonalar
+      Kurslar / Sabablar / Teglar
+      SMS / Shablon / Auto SMS
+      Formalar / Billing / AI
+    Hisobotlar 30+
+      Moliya
+      O'quvchi
+      Lid / CRM
+      O'qituvchi
+      Kommunikatsiya / Xodim
+    Xodimlar davomati
+    Arxiv 10 tur
+    Market integratsiyalar</pre></div>
+<h2>2. O'quvchi hayot sikli</h2><div class="m"><pre class="mermaid">flowchart TD
+  A[Lid: forma / qo'ng'iroq / qo'lda] --> B[Kanban: 8 bosqich<br/>Yangi → Qayta aloqa → Ma'lumot berildi<br/>→ Guruh yig'ilmoqda → Uchrashuv]
+  B -->|Birinchi darsga yozish / Guruhga qo'shish| C[Sinov darsi]
+  B -->|O'chirish + sabab| X[Arxiv: lidlar]
+  C -->|Faollashtirish sanasi| D[Aktiv o'quvchi]
+  D -->|Oylik yechish kuni| E[Balans manfiy = qarzdor]
+  E -->|To'lov qilish: naqd/plastik/bank| F[To'lov → Kassa]
+  E -->|To'lov va'dasi / SMS| E
+  D -->|Muzlatish + sabab| G[Muzlatilgan]
+  D -->|Boshqa guruhga o'tkazish| D
+  D & C & G -->|Guruhdan o'chirish + sabab| H[Arxiv / Guruhdan chiqish hisobotida]</pre></div>
+<h2>3. Kurs → Guruh → Dars</h2><div class="m"><pre class="mermaid">flowchart LR
+  K[Kurs: nom, narx, darslar soni, rang] --> G[Guruh: kurs, narx, xona, kunlar, vaqt, boshlanish sanasi]
+  T[O'qituvchi: maosh turi Foiz / Summa / O'quvchi soni / Oylik] --> G
+  G --> D1[Davomat: keldi / kelmadi + sabab / kech qoldi]
+  G --> D2[Baholash 1-5 + Ball/Tanga/Kristall]
+  G --> D3[Imtihon shablon → imtihon → bal, chegirma/mukofot]
+  G --> D4[Chegirma: summa/foiz, oylar oralig'i]
+  D1 & D2 & D3 --> P[Ota-ona boti xabarnomalari]
+  G -->|Talabalar to'lovi| U[O'qituvchi ulushi → Ish haqi]</pre></div>
+<h2>4. Pul oqimi</h2><div class="m"><pre class="mermaid">flowchart LR
+  S[To'lov: talaba] --> KS[Kassa: Naqd / Plastik / Bank]
+  QD[Qo'shimcha daromad: mahsulot, buyurtma] --> KS
+  KS --> XR[Xarajatlar: o'zgaruvchi / o'zgarmas, rejalashtirish]
+  KS --> IH[Ish haqi + Bonus/Jarima + Ustama/KPI]
+  KS -->|Pul olish / qo'yish / konvert| KS
+  KS --> PO[Pul oqimi: reja-fakt]</pre></div>
+<script>mermaid.initialize({startOnLoad:true,theme:'default',mindmap:{padding:8}});</script></body></html>

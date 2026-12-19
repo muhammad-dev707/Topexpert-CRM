@@ -1,0 +1,183 @@
+import { S, api, load, loadIfStale, ico, esc, toast, by, modal, save } from './core.js';
+import { routes, NAV } from './routes.js';
+
+const root = document.getElementById('root');
+
+function match(path) {
+  for (const [pat, fn] of Object.entries(routes)) {
+    const names = []; const re = new RegExp('^' + pat.replace(/:([a-z]+)/g, (_, n) => (names.push(n), '([^/]+)')) + '$');
+    const m = path.match(re); if (m) return { fn, params: Object.fromEntries(names.map((n, i) => [n, decodeURIComponent(m[i + 1])])) };
+  }
+  return null;
+}
+
+function loginView() {
+  // Telefon + parol (Vercel'da parol majburiy; lokal serverda bo'sh qoldirilsa ham kiradi)
+  root.innerHTML = `<div class="login"><div class="card"><h2>Tashkent Topexpert Technikum</h2><p>O'quv markaz boshqaruv tizimi</p>
+    <div class="fld"><label>Telefon raqam</label><input id="lp" name="phone" autocomplete="username" placeholder="+998 90 123-45-67" value="+998 90 123-45-67" style="width:100%"></div>
+    <div class="fld"><label>Parol</label><div style="position:relative"><input id="lw" name="password" type="password" autocomplete="current-password" placeholder="Parol" value="admin123" style="width:100%;padding-right:64px"><button type="button" id="lws" class="btn sm" style="position:absolute;right:4px;top:50%;transform:translateY(-50%)">Ko'rsat</button></div></div>
+    <button class="btn primary" id="lb" style="width:100%;justify-content:center;padding:10px">Kirish</button>
+    <p class="muted" style="margin-top:12px;font-size:12px;text-align:center">Admin login oldindan yozilgan — «Kirish» ni bosing</p></div></div>`;
+  const go = async () => {
+    try { S.user = await api('/api/login', 'POST', { phone: root.querySelector('#lp').value, password: root.querySelector('#lw').value }); await load(); location.hash = '#/'; boot(); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  root.querySelector('#lws').onclick = e => { const i = root.querySelector('#lw'); const h = i.type === 'password'; i.type = h ? 'text' : 'password'; e.target.textContent = h ? 'Yashir' : "Ko'rsat"; i.focus(); };
+  root.querySelector('#lb').onclick = go; root.querySelector('#lw').onkeydown = e => e.key === 'Enter' && go();
+}
+
+// ---- Sidebar: ingichka ikonali panel; bo'lim ustiga borilganda (yoki bosilganda) yonida menyu ochiladi.
+// Bir vaqtda faqat bitta bo'lim menyusi ochiq turadi.
+const chevR = '<svg class="chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+let closeTimer = null;
+function placeFly(sec) {
+  const fly = sec.querySelector('.side-sub'), head = sec.querySelector('.side-head'); if (!fly || !head) return;
+  const r = head.getBoundingClientRect();
+  fly.style.left = (sec.closest('.sidebar').offsetWidth + 12) + 'px'; // panel doim chap chetda turadi (telefonda chiqib kelayotgan paytda ham) fly.style.top = '0px';
+  const h = fly.offsetHeight, vh = window.innerHeight;
+  fly.style.top = Math.max(12, Math.min(r.top, vh - h - 12)) + 'px';
+}
+function openSec(sec) {
+  clearTimeout(closeTimer);
+  sec.parentElement.querySelectorAll(':scope > .side-sec.open').forEach(o => o !== sec && o.classList.remove('open'));
+  sec.classList.add('open'); placeFly(sec);
+}
+const closeSec = sec => sec.classList.remove('open');
+const closeAllSecs = () => root.querySelectorAll('.side-sec.open').forEach(closeSec);
+// Har sahifaga mos ikonka (ma'lumot emas, faqat ko'rinish); topilmasa bo'lim ikonkasi qo'yiladi
+const ITEM_ICONS = [[/^\/archive\//, 'archive'], [/\/finance\/dashboard$/, 'wallet'], [/contracts-dash/, 'fileSign'], [/\/finance\/payments/, 'card'], [/\/finance\/expenses|expense-analysis/, 'receipt'], [/debtors/, 'landmark'], [/\/finance\/salaries/, 'handCoins'], [/salary-share/, 'pie'], [/\/finance\/kpi/, 'target'], [/\/finance\/bonus/, 'gift'], [/online/, 'smartphone'], [/cashflow/, 'line'], [/income-analysis|course-income/, 'chart'], [/\/reports\/discounts|discount-categories/, 'percent'], [/scores|exam-quality/, 'award'], [/\/reports\/attendance$|attendance-quality/, 'calCheck'], [/risky/, 'alert'], [/leavers/, 'userX'], [/retention/, 'refreshCcw'], [/\/reports\/exams|exam-templates/, 'clipboard'], [/\/reports\/coins|\/settings\/coins/, 'coins'], [/\/reports\/lids$/, 'chart'], [/lost-lids/, 'userX'], [/seasonal/, 'line'], [/lid-forms|forms-lid/, 'formInput'], [/teacher-rating/, 'star'], [/teacher-efficiency/, 'activity'], [/group-relevance/, 'usersRound'], [/\/reports\/sms|buy-sms/, 'send'], [/sms-templates/, 'fileText'], [/auto-sms/, 'sparkles'], [/calls/, 'phoneCall'], [/telegram|\/settings\/bot/, 'bot'], [/student-app/, 'smartphone'], [/suggestions|feedback/, 'messages'], [/worker-activity/, 'activity'], [/worker-time|worker-attendance/, 'calClock'], [/tasks-completion/, 'listChecks'], [/\/lids$/, 'userPlus'], [/referral/, 'share'], [/news/, 'newspaper'], [/events/, 'party'], [/directions/, 'layers'], [/\/groups$/, 'usersRound'], [/schedule/, 'calDays'], [/courses/, 'book'], [/rooms/, 'door'], [/\/students$/, 'grad'], [/\/teachers$/, 'user'], [/\/settings\/workers/, 'users'], [/roles/, 'briefcase'], [/general/, 'settings2'], [/holidays/, 'calDays'], [/print/, 'print'], [/contract/, 'fileSign'], [/payment-types/, 'card'], [/reasons/, 'flag'], [/tags/, 'tag'], [/level-test/, 'target'], [/modules/, 'boxes'], [/vocab/, 'languages'], [/library/, 'library'], [/forms/, 'formInput'], [/chat/, 'messages'], [/billing/, 'receipt'], [/integration/, 'plug'], [/market/, 'store'], [/reports/, 'chart']];
+const itemIcon = (href, fallback) => (ITEM_ICONS.find(([re]) => re.test(href)) || [, fallback])[1];
+// ---- Menyu tartibi: sichqoncha bilan sudrab o'zgartiriladi, sozlamalarda (serverda) saqlanadi, «Qulflash» bilan muzlatiladi
+const menuSet = () => (S.data.settings || [])[0] || {};
+const byOrder = (arr, order, keyOf) => { if (!order || !order.length) return arr; const pos = k => { const i = order.indexOf(k); return i < 0 ? 1e6 : i; }; return arr.map((x, i) => [x, i]).sort((a, b) => pos(keyOf(a[0])) - pos(keyOf(b[0])) || a[1] - b[1]).map(a => a[0]); };
+function orderedNav() {
+  const o = menuSet().menuOrder || {};
+  return byOrder(NAV, o.sections, n => n.key).map(n => n.groups ? { ...n, groups: byOrder(n.groups, (o.groups || {})[n.key], g => g.title || '').map(g => ({ ...g, items: byOrder(g.items, (o.items || {})[`${n.key}:${g.title || ''}`], it => it[1]) })) } : n);
+}
+function sideHTML(n) {
+  if (n.href) return `<a class="side-item side-head" href="#${n.href}" data-top="${n.key}" data-dk="${n.key}" title="${esc(n.label)}">${ico(n.icon)}<span>${n.label}</span></a>`;
+  const many = n.groups.length > 1;
+  const count = n.groups.reduce((t, g) => t + g.items.length, 0);
+  const cols = many ? (count > 24 ? 3 : count > 10 ? 2 : 1) : 1;
+  const links = (g, t) => `<div class="side-items" data-ibox="${esc(n.key + ':' + t)}">${g.items.map(([l, h]) => `<a href="#${h}" data-dk="${h}"><span class="sl-ico">${ico(itemIcon(h, n.icon))}</span><span class="sl-txt">${esc(l)}</span>${chevR}</a>`).join('')}</div>`;
+  const body = n.groups.map(g => { const t = g.title || ''; if (!(many && g.title)) return links(g, t); const k = `${n.key}:${t}`; return `<div class="side-g" data-g="${esc(k)}" data-dk="${esc(t)}"><div class="side-grp">${esc(g.title)}</div><div class="side-gl">${links(g, t)}</div></div>`; }).join('');
+  return `<div class="side-sec" data-sec="${n.key}" data-dk="${n.key}"><button type="button" class="side-head" aria-haspopup="menu" title="${esc(n.label)}">${ico(n.icon)}<span>${n.label}</span>${chevR}</button>`
+    + `<div class="side-sub cols-${cols}" role="menu"><div class="fly-head"><div class="fly-ico">${ico(n.icon)}</div><div><h3>${esc(n.label)}</h3><p>Bo'limni tanlang</p></div></div><div class="fly-div"></div><div class="fly-body" data-gbox="${n.key}">${body}</div></div></div>`;
+}
+// Sudrab tashlash: faqat bir xil ota konteyner ichida (bo'limlar, guruhlar, sahifalar)
+function enableMenuDrag(sb) {
+  const locked = !!menuSet().menuLocked;
+  sb.classList.toggle('editable', !locked);
+  if (locked) return;
+  let drag = null;
+  sb.querySelectorAll('[data-dk]').forEach(el => {
+    el.draggable = true;
+    el.addEventListener('dragstart', e => { e.stopPropagation(); drag = el; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', el.dataset.dk); });
+    el.addEventListener('dragend', async e => {
+      e.stopPropagation(); el.classList.remove('dragging'); if (!drag) return; drag = null;
+      const kids = box => [...box.children].filter(c => c.dataset.dk).map(c => c.dataset.dk);
+      const order = { sections: kids(sb.querySelector('.side-list')), groups: {}, items: {} };
+      sb.querySelectorAll('[data-gbox]').forEach(b => { const g = kids(b).filter(Boolean); if (g.length) order.groups[b.dataset.gbox] = g; });
+      sb.querySelectorAll('[data-ibox]').forEach(b => { order.items[b.dataset.ibox] = kids(b); });
+      const set = menuSet(); await save('settings', { ...set, menuOrder: order }); toast('Menyu tartibi saqlandi', 'ok');
+    });
+  });
+  sb.addEventListener('dragover', e => {
+    if (!drag) return; const over = e.target.closest('[data-dk]'); if (!over || over === drag) return;
+    let t = over; while (t && t.parentElement !== drag.parentElement) t = t.parentElement?.closest('[data-dk]');
+    if (!t || t === drag) return; e.preventDefault();
+    const r = t.getBoundingClientRect(); const after = e.clientY > r.top + r.height / 2;
+    t.parentElement.insertBefore(drag, after ? t.nextSibling : t);
+  });
+  sb.addEventListener('drop', e => e.preventDefault());
+}
+
+function shell() {
+  const initials = (S.user.fullname || 'A').split(' ').map(w => w[0]).slice(0, 2).join('');
+  const st = (S.data.settings || [])[0] || {};
+  root.innerHTML = `<div id="app">
+    <aside class="sidebar" id="sb"><a class="logo" href="#/" title="${esc(st.center || 'Tashkent Topexpert Technikum')}"><img src="/img/tt-logo.jpg" alt="${esc(st.center || 'Tashkent Topexpert Technikum')}" draggable="false"></a>
+      <nav class="side-list">${orderedNav().map(sideHTML).join('')}</nav>
+      <div class="side-lock" id="slock">${menuSet().menuLocked ? `<button type="button" class="side-lock-btn" data-unlock title="Menyu tartibi qulflangan. Bosing — tartibni o'zgartirishni yoqish">${ico('lock')}<span>Ochish</span></button>` : `<button type="button" class="side-lock-btn on" data-lock title="Bo'lim va sahifalarni sichqoncha bilan sudrab joyini o'zgartiring. Bosing — tartibni qulflash">${ico('move')}<span>Qulflash</span></button>`}</div></aside><div class="sb-back" id="sbb"></div>
+    <div class="main">
+      <div class="topbar"><button class="icon-btn mnu" id="mnu" title="Menyu">${ico('menu')}</button><div class="search"><input id="gs" placeholder="Qidirish (talaba, guruh, o'qituvchi, lid, telefon)  —  Ctrl+K"><div class="sresults hidden" id="gsr"></div></div>
+        <span class="chip">${esc(st.center || 'Tashkent Topexpert Technikum')}</span>
+        <a class="icon-btn" href="#/schedule" title="Dars jadvali">${ico('calDays')}</a>
+        <a class="icon-btn" href="#/archive/student" title="Arxiv">${ico('archive')}</a>
+        <a class="icon-btn" href="#/notifications" title="Xabarlar">${ico('bell')}${(S.data.notifications || []).some(n => !n.read) ? '<i class="dot"></i>' : ''}</a>
+        <a class="icon-btn" href="#/tasks" title="Vazifalar">${ico('task')}</a>
+        <div class="avatar" id="av">${esc(initials)}</div></div>
+      <div class="content" id="view"></div>
+      <div class="footer"><span>${ico('user').replace('<svg', '<svg width="14" height="14"')} Texnik yordam</span><b style="color:var(--primary)">Topex CRM</b></div>
+    </div></div>`;
+  // Akkordeon menyu: bo'lim sarlavhasi bosilsa ichi ochiladi / yopiladi
+  const sb = root.querySelector('#sb'), sbb = root.querySelector('#sbb');
+  const closeMob = () => { sb.classList.remove('open'); sbb.classList.remove('open'); };
+  root.querySelector('#mnu').onclick = () => { sb.classList.toggle('open'); sbb.classList.toggle('open'); };
+  sbb.onclick = closeMob;
+  // Bo'lim menyusi: sichqoncha ustiga borganda ochiladi, chiqib ketganda yopiladi; bosish ham ochadi/yopadi (telefon uchun)
+  root.querySelectorAll('[data-sec]').forEach(el => {
+    el.querySelector('.side-head').onclick = e => { e.stopPropagation(); el.classList.contains('open') ? closeSec(el) : openSec(el); };
+    el.addEventListener('mouseenter', () => { if (window.matchMedia('(hover:hover)').matches) openSec(el); });
+    el.addEventListener('mouseleave', () => { clearTimeout(closeTimer); closeTimer = setTimeout(() => closeSec(el), 160); });
+  });
+  sb.addEventListener('scroll', () => root.querySelectorAll('.side-sec.open').forEach(placeFly));
+  if (!window.__sbWired) { window.__sbWired = true; window.addEventListener('resize', () => document.querySelectorAll('.side-sec.open').forEach(placeFly)); document.addEventListener('keydown', e => e.key === 'Escape' && closeAllSecs()); document.addEventListener('click', e => { if (!e.target.closest('.side-sec')) closeAllSecs(); }); }
+  enableMenuDrag(sb);
+  const relock = async v => { await save('settings', { ...menuSet(), menuLocked: v }); toast(v ? 'Menyu tartibi qulflandi' : "Menyu tartibini o'zgartirish yoqildi", 'ok'); shell(); route(); };
+  root.querySelector('[data-lock]')?.addEventListener('click', () => relock(true));
+  root.querySelector('[data-unlock]')?.addEventListener('click', () => relock(false));
+  root.querySelectorAll('.sidebar a').forEach(a => a.addEventListener('click', () => { closeAllSecs(); setTimeout(closeMob, 50); }));
+  const av = root.querySelector('#av');
+  av.onclick = e => { e.stopPropagation(); const old = root.querySelector('.menu'); if (old) return old.remove(); const m = document.createElement('div'); m.className = 'menu'; m.innerHTML = `<div style="padding:8px 12px;border-bottom:1px solid var(--line);margin-bottom:4px"><b>${esc(S.user.fullname)}</b><br><small class="muted">${esc(S.user.phone || '')}</small></div><a href="#/profile">Profil va hisob</a><a href="#/billing">Tarif va to'lov</a><a href="#/feedback">Takliflar</a><button id="lo">Chiqish</button>`; root.querySelector('.main').appendChild(m); m.querySelectorAll('a').forEach(a => a.onclick = () => m.remove()); m.querySelector('#lo').onclick = async () => { await api('/api/logout', 'POST'); S.user = null; location.hash = '#/login'; }; };
+  document.addEventListener('click', () => root.querySelector('.menu')?.remove());
+  globalSearch();
+}
+
+function globalSearch() {
+  const gs = root.querySelector('#gs'), box = root.querySelector('#gsr');
+  gs.oninput = () => {
+    const q = gs.value.trim().toLowerCase(); if (q.length < 2) return box.classList.add('hidden');
+    const out = [];
+    const add = (col, label, route, f) => (S.data[col] || []).forEach(r => { if (f(r).toLowerCase().includes(q)) out.push(`<a href="#${route(r)}">${esc(r.fullname || r.name)}<small>${label}${r.phone ? ' · ' + esc(r.phone) : ''}</small></a>`); });
+    add('students', 'Talaba', r => '/students/' + r.id, r => (r.fullname || '') + (r.phone || ''));
+    add('groups', 'Guruh', r => '/groups/' + r.id, r => r.name || '');
+    add('teachers', "O'qituvchi", r => '/teachers/' + r.id, r => (r.fullname || '') + (r.phone || ''));
+    add('lids', 'Lid', () => '/lids', r => (r.name || '') + (r.phone || ''));
+    add('workers', 'Xodim', () => '/settings/workers', r => (r.fullname || '') + (r.phone || ''));
+    box.innerHTML = out.slice(0, 12).join('') || '<a>Hech narsa topilmadi</a>'; box.classList.remove('hidden');
+    box.querySelectorAll('a').forEach(a => a.onclick = () => { box.classList.add('hidden'); gs.value = ''; });
+  };
+  document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); gs.focus(); } });
+  document.addEventListener('click', e => { if (!e.target.closest('.search')) box.classList.add('hidden'); });
+}
+
+function markActive() {
+  const h = location.hash.slice(1) || '/';
+  const links = [...root.querySelectorAll('.side-sub a')];
+  // eng uzun mos keladigan havola faol bo'ladi (masalan /groups/42 -> Guruhlar)
+  let best = null, bl = -1;
+  links.forEach(a => { const p = a.getAttribute('href').slice(1); if ((h === p || h.startsWith(p + '/')) && p.length > bl) { best = a; bl = p.length; } });
+  links.forEach(a => a.classList.toggle('active', a === best));
+  root.querySelectorAll('[data-top]').forEach(a => a.classList.toggle('active', h === '/' && a.dataset.top === 'dash'));
+  // Faol sahifa joylashgan bo'lim panelda belgilanadi (menyu o'zi ochilib qolmaydi)
+  root.querySelectorAll('[data-sec]').forEach(sec => sec.classList.toggle('has-active', !!best && sec.contains(best)));
+  root.querySelectorAll('[data-g]').forEach(g => g.classList.toggle('has-active', !!best && g.contains(best)));
+}
+
+let rendering = 0;
+async function route() {
+  const h = location.hash.slice(1) || '/';
+  if (h === '/login') return loginView();
+  if (!S.user) { try { S.user = await api('/api/me'); } catch { try { S.user = await api('/api/login', 'POST', {}); } catch { return (location.hash = '#/login'); } } }
+  await loadIfStale(); // birinchi kirishda va har daqiqada bir marta yangilanadi; saqlashlar keshni o'zi yangilaydi
+  if (!root.querySelector('#view')) shell();
+  const view = root.querySelector('#view'); const my = ++rendering;
+  const m = match(h) || match('/404');
+  markActive();
+  try { await m.fn(view, m.params); } catch (e) { if (my === rendering) view.innerHTML = `<div class="card"><h3>Xatolik</h3><p class="neg">${esc(e.message)}</p></div>`; console.error(e); }
+  window.scrollTo(0, 0);
+}
+function boot() { route(); }
+window.addEventListener('hashchange', () => { if ((location.hash.slice(1) || '/') !== '/login' && !root.querySelector('#view') && S.user) shell(); route(); });
+route();

@@ -1,0 +1,194 @@
+<!doctype html><meta charset=utf-8><script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script><body style="width:2600px"><pre class="mermaid">flowchart LR
+  subgraph P1["1. LIDLAR"]
+    direction TB
+    H1["LIDLAR"]
+    P1_0["Lidlar Kanban (8 bosqich)"]
+    H1 --- P1_0
+    P1_1["Lid kartasi"]
+    P1_0 --- P1_1
+    P1_2["Zaxira guruhlar"]
+    P1_1 --- P1_2
+    P1_3["Lid formalar"]
+    P1_2 --- P1_3
+    P1_4["Daraja testi"]
+    P1_3 --- P1_4
+    P1_5["Referral"]
+    P1_4 --- P1_5
+  end
+  style P1 fill:#e5393522,stroke:#e53935,stroke-width:3px
+  style H1 fill:#e53935,color:#fff,stroke:#e53935,font-weight:bold
+  style P1_0 fill:#ffffff,stroke:#e53935,stroke-width:2px
+  style P1_1 fill:#ffffff,stroke:#e53935,stroke-width:2px
+  style P1_2 fill:#ffffff,stroke:#e53935,stroke-width:2px
+  style P1_3 fill:#ffffff,stroke:#e53935,stroke-width:2px
+  style P1_4 fill:#ffffff,stroke:#e53935,stroke-width:2px
+  style P1_5 fill:#ffffff,stroke:#e53935,stroke-width:2px
+  subgraph P2["2. TALABALAR"]
+    direction TB
+    H2["TALABALAR"]
+    P2_0["Talabalar ro'yxati"]
+    H2 --- P2_0
+    P2_1["Talaba profili"]
+    P2_0 --- P2_1
+    P2_2["Sinov / Aktiv / Muzlatilgan"]
+    P2_1 --- P2_2
+    P2_3["Chegirmalar"]
+    P2_2 --- P2_3
+    P2_4["SMS va Bot xabar"]
+    P2_3 --- P2_4
+    P2_5["Excel import"]
+    P2_4 --- P2_5
+  end
+  style P2 fill:#fbc02d22,stroke:#fbc02d,stroke-width:3px
+  style H2 fill:#fbc02d,color:#fff,stroke:#fbc02d,font-weight:bold
+  style P2_0 fill:#ffffff,stroke:#fbc02d,stroke-width:2px
+  style P2_1 fill:#ffffff,stroke:#fbc02d,stroke-width:2px
+  style P2_2 fill:#ffffff,stroke:#fbc02d,stroke-width:2px
+  style P2_3 fill:#ffffff,stroke:#fbc02d,stroke-width:2px
+  style P2_4 fill:#ffffff,stroke:#fbc02d,stroke-width:2px
+  style P2_5 fill:#ffffff,stroke:#fbc02d,stroke-width:2px
+  subgraph P3["3. GURUHLAR VA DARS"]
+    direction TB
+    H3["GURUHLAR VA DARS"]
+    P3_0["Kurslar"]
+    H3 --- P3_0
+    P3_1["Guruhlar"]
+    P3_0 --- P3_1
+    P3_2["Guruh ichi: Davomat"]
+    P3_1 --- P3_2
+    P3_3["Baholash va Reyting"]
+    P3_2 --- P3_3
+    P3_4["Imtihonlar"]
+    P3_3 --- P3_4
+    P3_5["Dars jadvali va Xonalar"]
+    P3_4 --- P3_5
+  end
+  style P3 fill:#43a04722,stroke:#43a047,stroke-width:3px
+  style H3 fill:#43a047,color:#fff,stroke:#43a047,font-weight:bold
+  style P3_0 fill:#ffffff,stroke:#43a047,stroke-width:2px
+  style P3_1 fill:#ffffff,stroke:#43a047,stroke-width:2px
+  style P3_2 fill:#ffffff,stroke:#43a047,stroke-width:2px
+  style P3_3 fill:#ffffff,stroke:#43a047,stroke-width:2px
+  style P3_4 fill:#ffffff,stroke:#43a047,stroke-width:2px
+  style P3_5 fill:#ffffff,stroke:#43a047,stroke-width:2px
+  subgraph P4["4. O'QITUVCHILAR"]
+    direction TB
+    H4["O'QITUVCHILAR"]
+    P4_0["O'qituvchilar ro'yxati"]
+    H4 --- P4_0
+    P4_1["O'qituvchi profili"]
+    P4_0 --- P4_1
+    P4_2["Maosh turi: Foiz/Summa/Soni"]
+    P4_1 --- P4_2
+    P4_3["Ustama va KPI"]
+    P4_2 --- P4_3
+    P4_4["Bonus va jarima"]
+    P4_3 --- P4_4
+  end
+  style P4 fill:#1e88e522,stroke:#1e88e5,stroke-width:3px
+  style H4 fill:#1e88e5,color:#fff,stroke:#1e88e5,font-weight:bold
+  style P4_0 fill:#ffffff,stroke:#1e88e5,stroke-width:2px
+  style P4_1 fill:#ffffff,stroke:#1e88e5,stroke-width:2px
+  style P4_2 fill:#ffffff,stroke:#1e88e5,stroke-width:2px
+  style P4_3 fill:#ffffff,stroke:#1e88e5,stroke-width:2px
+  style P4_4 fill:#ffffff,stroke:#1e88e5,stroke-width:2px
+  subgraph P5["5. MOLIYA"]
+    direction TB
+    H5["MOLIYA"]
+    P5_0["Kassa"]
+    H5 --- P5_0
+    P5_1["To'lovlar"]
+    P5_0 --- P5_1
+    P5_2["Qarzdorlar"]
+    P5_1 --- P5_2
+    P5_3["Qo'shimcha daromad"]
+    P5_2 --- P5_3
+    P5_4["Xarajatlar"]
+    P5_3 --- P5_4
+    P5_5["Ish haqi"]
+    P5_4 --- P5_5
+  end
+  style P5 fill:#8e24aa22,stroke:#8e24aa,stroke-width:3px
+  style H5 fill:#8e24aa,color:#fff,stroke:#8e24aa,font-weight:bold
+  style P5_0 fill:#ffffff,stroke:#8e24aa,stroke-width:2px
+  style P5_1 fill:#ffffff,stroke:#8e24aa,stroke-width:2px
+  style P5_2 fill:#ffffff,stroke:#8e24aa,stroke-width:2px
+  style P5_3 fill:#ffffff,stroke:#8e24aa,stroke-width:2px
+  style P5_4 fill:#ffffff,stroke:#8e24aa,stroke-width:2px
+  style P5_5 fill:#ffffff,stroke:#8e24aa,stroke-width:2px
+  subgraph P6["6. HISOBOTLAR"]
+    direction TB
+    H6["HISOBOTLAR"]
+    P6_0["Moliya hisobotlari"]
+    H6 --- P6_0
+    P6_1["O'quvchi hisobotlari"]
+    P6_0 --- P6_1
+    P6_2["Lid / CRM funnel"]
+    P6_1 --- P6_2
+    P6_3["O'qituvchi samaradorligi"]
+    P6_2 --- P6_3
+    P6_4["Kommunikatsiya"]
+    P6_3 --- P6_4
+    P6_5["Xodimlar faolligi"]
+    P6_4 --- P6_5
+  end
+  style P6 fill:#00897b22,stroke:#00897b,stroke-width:3px
+  style H6 fill:#00897b,color:#fff,stroke:#00897b,font-weight:bold
+  style P6_0 fill:#ffffff,stroke:#00897b,stroke-width:2px
+  style P6_1 fill:#ffffff,stroke:#00897b,stroke-width:2px
+  style P6_2 fill:#ffffff,stroke:#00897b,stroke-width:2px
+  style P6_3 fill:#ffffff,stroke:#00897b,stroke-width:2px
+  style P6_4 fill:#ffffff,stroke:#00897b,stroke-width:2px
+  style P6_5 fill:#ffffff,stroke:#00897b,stroke-width:2px
+  subgraph P7["7. XODIMLAR VA SOZLAMALAR"]
+    direction TB
+    H7["XODIMLAR VA SOZLAMALAR"]
+    P7_0["Xodimlar va Lavozimlar (199 ruxsat)"]
+    H7 --- P7_0
+    P7_1["Xodimlar davomati / Face ID"]
+    P7_0 --- P7_1
+    P7_2["Umumiy sozlamalar"]
+    P7_1 --- P7_2
+    P7_3["Sabablar, Teglar, To`lov turlari"]
+    P7_2 --- P7_3
+    P7_4["SMS, Shablon, Auto SMS"]
+    P7_3 --- P7_4
+    P7_5["Billing va AI integratsiya"]
+    P7_4 --- P7_5
+  end
+  style P7 fill:#6d4c4122,stroke:#6d4c41,stroke-width:3px
+  style H7 fill:#6d4c41,color:#fff,stroke:#6d4c41,font-weight:bold
+  style P7_0 fill:#ffffff,stroke:#6d4c41,stroke-width:2px
+  style P7_1 fill:#ffffff,stroke:#6d4c41,stroke-width:2px
+  style P7_2 fill:#ffffff,stroke:#6d4c41,stroke-width:2px
+  style P7_3 fill:#ffffff,stroke:#6d4c41,stroke-width:2px
+  style P7_4 fill:#ffffff,stroke:#6d4c41,stroke-width:2px
+  style P7_5 fill:#ffffff,stroke:#6d4c41,stroke-width:2px
+  subgraph P8["8. UMUMIY"]
+    direction TB
+    H8["UMUMIY"]
+    P8_0["Dashboard"]
+    H8 --- P8_0
+    P8_1["Vazifalar"]
+    P8_0 --- P8_1
+    P8_2["Bildirishnomalar"]
+    P8_1 --- P8_2
+    P8_3["Arxiv (10 tur)"]
+    P8_2 --- P8_3
+    P8_4["Market: Ota-ona bot, Telefoniya"]
+    P8_3 --- P8_4
+  end
+  style P8 fill:#546e7a22,stroke:#546e7a,stroke-width:3px
+  style H8 fill:#546e7a,color:#fff,stroke:#546e7a,font-weight:bold
+  style P8_0 fill:#ffffff,stroke:#546e7a,stroke-width:2px
+  style P8_1 fill:#ffffff,stroke:#546e7a,stroke-width:2px
+  style P8_2 fill:#ffffff,stroke:#546e7a,stroke-width:2px
+  style P8_3 fill:#ffffff,stroke:#546e7a,stroke-width:2px
+  style P8_4 fill:#ffffff,stroke:#546e7a,stroke-width:2px
+  P1 ~~~ P2
+  P2 ~~~ P3
+  P3 ~~~ P4
+  P4 ~~~ P5
+  P5 ~~~ P6
+  P6 ~~~ P7
+  P7 ~~~ P8</pre><script>mermaid.initialize({startOnLoad:true});</script>

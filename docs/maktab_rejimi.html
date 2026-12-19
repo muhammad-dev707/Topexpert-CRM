@@ -1,0 +1,32 @@
+<!doctype html><meta charset=utf-8><script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script><body style="width:1500px;background:#fff;font-family:Segoe UI"><h2 style="margin:10px">Maktab rejimi: Yo'nalish → Guruh (sinf) → Fanlar</h2><pre class="mermaid">flowchart TD
+  Y["1. YO'NALISH yaratiladi<br/>masalan: Aniq fanlar"]
+  Y --> G1["2. GURUH = SINF<br/>101-guruh"]
+  Y --> G2["2. GURUH = SINF<br/>102-guruh"]
+  Y --> G3["... guruhlar raqamlanadi<br/>103, 104"]
+  G1 --> S["101-guruh o'quvchilari<br/>AVTOMATIK hamma fanlarga o'tadi"]
+  S --> F1["Ona tili<br/>o'qituvchi: X"]
+  S --> F2["Tarix<br/>o'qituvchi: Y"]
+  S --> F3["Fizika<br/>o'qituvchi: Z"]
+  S --> M["Matematika<br/>bilimiga qarab bo'linadi"]
+  S --> E["Ingliz tili<br/>bilimiga qarab bo'linadi"]
+  M --> MA["Matematika A<br/>o'z o'qituvchisi"]
+  M --> MB["Matematika B<br/>o'z o'qituvchisi"]
+  E --> EA["Ingliz tili A<br/>o'z o'qituvchisi"]
+  E --> EB["Ingliz tili B<br/>o'z o'qituvchisi"]
+  F1 & F2 & F3 & MA & MB & EA & EB --> IN["FAN ICHIGA KIRILADI:<br/>Davomat, Baho, Imtihon, Mavzular<br/>hammasi shu fan bo'yicha olinadi"]
+  style Y fill:#43a047,color:#ffffff,stroke:#2e7d32,font-weight:bold
+  style G1 fill:#a5d6a7,stroke:#2e7d32,font-weight:bold
+  style G2 fill:#a5d6a7,stroke:#2e7d32
+  style G3 fill:#e8f5e9,stroke:#2e7d32,stroke-dasharray:4 4
+  style S fill:#fff9c4,stroke:#f9a825
+  style F1 fill:#ffffff,stroke:#757575
+  style F2 fill:#ffffff,stroke:#757575
+  style F3 fill:#ffffff,stroke:#757575
+  style M fill:#ffe0b2,stroke:#ef6c00,font-weight:bold
+  style E fill:#ffe0b2,stroke:#ef6c00,font-weight:bold
+  style MA fill:#e53935,color:#ffffff,stroke:#b71c1c
+  style EA fill:#e53935,color:#ffffff,stroke:#b71c1c
+  style MB fill:#1e88e5,color:#ffffff,stroke:#0d47a1
+  style EB fill:#1e88e5,color:#ffffff,stroke:#0d47a1
+  style IN fill:#ede7f6,stroke:#5e35b1,stroke-width:2px,font-weight:bold
+</pre><script>mermaid.initialize({startOnLoad:true});</script>
