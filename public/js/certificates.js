@@ -9,6 +9,7 @@ export function certificates(root) {
       { key: 'studentId', label: 'Mos talaba', type: 'select', required: true },
       { key: 'number', label: 'Sertifikat raqami', required: true },
       { key: 'date', label: 'Berilgan sana', type: 'date', required: true, default: todayISO() },
+      { key: 'validUntil', label: 'Amal qilish muddati', type: 'date', required: true },
       { key: 'course', label: 'Yo\'nalish / kurs' },
       { key: 'file', label: 'Sertifikat fayli', type: 'file', accept: '.pdf,.jpg,.jpeg,.png', full: true }
     ];
@@ -44,6 +45,8 @@ export function certificates(root) {
       },
       onOk: async (ov, close) => {
         const d = readForm(ov, fields);
+        if (!String(d.number || '').trim()) throw new Error('Sertifikat raqami majburiy');
+        if (d.validUntil && d.date && d.validUntil < d.date) throw new Error('Amal qilish muddati berilgan sanadan oldin bo‘lmasligi kerak');
         const studentIdToSave = Number(d.studentId);
         const enrollment = (S.data.enrollments || []).find(e => Number(e.studentId) === studentIdToSave);
         await save('certificates', { ...(certificate || {}), ...d, studentId: studentIdToSave, groupId: enrollment?.groupId || certificate?.groupId || null, issuedAt: d.date });
@@ -72,13 +75,14 @@ export function certificates(root) {
     const cols = [
       { label: 'F.I.O', sort: r => r.fullname, render: r => `<b>${esc(r.fullname)}</b><br><small class="muted">${esc(nameOf('groups', r._groupId))}</small>` },
       { label: 'Sertifikat', render: r => r.certificate ? `<span class="badge ok">Berilgan · ${esc(r.certificate.number || '')}</span>` : '<span class="badge warn">Yo‘q</span>' },
-      { label: 'Sana', render: r => r.certificate ? esc(fdate(r.certificate.date || r.certificate.issuedAt)) : '—' },
+      { label: 'Berilgan sana', render: r => r.certificate ? esc(fdate(r.certificate.date || r.certificate.issuedAt)) : '—' },
+      { label: 'Amal qilish muddati', render: r => r.certificate?.validUntil ? esc(fdate(r.certificate.validUntil)) : '—' },
       { label: '', render: r => r.certificate
         ? `${r.certificate.file?.data ? `<a class="btn sm" href="${esc(r.certificate.file.data)}" download="${esc(r.certificate.file.name || 'sertifikat')}">${ico('download')} Ko‘rish</a>` : ''}<button class="btn sm" data-edit-cert="${r.certificate.id}" title="Sertifikatni tahrirlash">${ico('edit')}</button><button class="btn sm danger" data-del-cert="${r.certificate.id}" title="Sertifikatni o‘chirish">${ico('trash')}</button>`
         : `<button class="btn sm primary" data-add-cert="${r.id}|${r._groupId || ''}">${ico('plus')} Sertifikat qo‘shish</button>` }
     ];
 
-    root.innerHTML = `<div class="page-head"><h2>Sertifikatlar</h2><div class="sp"></div><button class="btn primary" data-add-global>${ico('plus')} Sertifikat qo‘shish</button></div>
+    root.innerHTML = `<div class="page-head"><h2>Sertifikatlar</h2><div class="sp"></div></div>
       <div class="card"><div class="filters"><select data-group><option value="">Barcha guruhlar</option>${S.data.groups.map(g => `<option value="${g.id}" ${String(g.id) === String(st.groupId) ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select><input data-q placeholder="Talaba F.I.O bo‘yicha" value="${esc(st.q)}"></div>
       <div data-certificate-table>${table({ id: 'certificates', cols, rows: studentRows, perPage: 25, empty: 'Talaba topilmadi' })}</div></div>`;
 
@@ -109,7 +113,6 @@ export function certificates(root) {
         search.setSelectionRange(cursor, cursor);
       };
     }
-    root.querySelector('[data-add-global]').onclick = () => openAdd();
     root.querySelectorAll('[data-add-cert]').forEach(b => b.onclick = () => { const [studentId, groupId] = b.dataset.addCert.split('|'); openAdd(Number(studentId), Number(groupId)); });
     root.querySelectorAll('[data-edit-cert]').forEach(b => b.onclick = () => {
       const certificate = certs().find(c => String(c.id) === b.dataset.editCert);
