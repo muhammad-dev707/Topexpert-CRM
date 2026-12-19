@@ -24,8 +24,9 @@ const parseCertificateText = text => {
   const numberMatch = clean.match(/(?:Sertifikat|Certificate|Reference)\s*(?:No|N[oо]|Number|raqami)?\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{7,})/i);
   if (numberMatch) data.number = numberMatch[1].trim();
   if (!data.number) {
-    const idMatch = clean.match(/\b[A-Z]{2}[A-Z0-9]{10,}\b/);
-    if (idMatch) data.number = idMatch[0];
+    const idMatch = clean.match(/\b[A-Z0-9]{8,20}\b/g);
+    const candidates = (idMatch || []).filter(x => /[A-Z]/i.test(x) && /\d/.test(x));
+    if (candidates.length) data.number = candidates.sort((a, b) => b.length - a.length)[0];
   }
 
   const dates = [...clean.matchAll(/\d{1,2}[./-]\d{1,2}[./-]\d{4}/g)].map(m => normalizeDate(m[0])).filter(Boolean);
@@ -39,7 +40,7 @@ const parseCertificateText = text => {
   if (levelMatch) data.level = levelMatch[1].toUpperCase();
 
   const score = label => {
-    const re = new RegExp(`${label}[\\s\\n:—-]{0,25}(\\d{1,3})`, 'i');
+    const re = new RegExp(`(?:${label})[^\n\d]{0,20}(\\d{1,3})`, 'i');
     const match = clean.match(re);
     return match ? Math.min(100, Number(match[1])) : null;
   };
@@ -134,7 +135,7 @@ export function certificates(root) {
             const text = await ocrLoading;
             const parsed = parseCertificateText(text);
 
-            const setField = (key, value) => { if (value !== undefined && value !== null && value !== '') { const el = ov.querySelector(`[name="${key}"]`); if (el) el.value = String(value); } };
+            const setField = (key, value) => { if (value !== undefined && value !== null && value !== '') { const el = ov.querySelector(`[name="${key}"]`); if (el) { el.value = String(value); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } } };
             setField('number', parsed.number);
             setField('date', parsed.date);
             setField('validUntil', parsed.validUntil);
@@ -160,7 +161,8 @@ export function certificates(root) {
               studentSelect.value = String(best.id);
               updateDetails();
             }
-            if (ocrStatus) ocrStatus.textContent = 'Ma’lumotlar topildi. Tekshirib saqlang.';
+            const found = ['number', 'date', 'validUntil', 'language', 'level', 'overall'].filter(key => parsed[key] !== undefined && parsed[key] !== null && parsed[key] !== '').length;
+            if (ocrStatus) ocrStatus.textContent = found ? `Ma’lumotlar topildi: ${found} ta maydon. Tekshirib saqlang.` : 'Matn topildi, ammo maydonlar aniqlanmadi. Ma’lumotlarni qo‘lda tekshiring.';
           } catch (error) {
             if (ocrStatus) ocrStatus.textContent = 'OCR bajarilmadi: ' + (error.message || 'Faylni o‘qib bo‘lmadi');
           } finally {
