@@ -105,8 +105,9 @@ export function certificates(root) {
         await save('certificates', { ...(certificate || {}), ...d, studentId: studentIdToSave, groupId: enrollment?.groupId || certificate?.groupId || null, issuedAt: d.date });
         await load();
         toast(certificate ? 'Sertifikat yangilandi' : 'Sertifikat qo\'shildi', 'ok');
+        close();
         setTimeout(draw, 0);
-        return true;
+        return false;
       }
     });
   };
