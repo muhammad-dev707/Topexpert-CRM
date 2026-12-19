@@ -90,6 +90,11 @@ export function fieldHTML(f, v) {
       inp = `<div class="chk" data-multi="${f.key}">${opts.map(o => `<label><input type="checkbox" value="${esc(o.value)}" ${cur.includes(String(o.value)) ? 'checked' : ''}>${esc(o.label)}</label>`).join('')}</div>`; break;
     }
     case 'checkbox': return `<div class="fld ${f.full ? 'full' : ''}"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" name="${f.key}" ${val === true || val === 'true' ? 'checked' : ''}> ${f.label}</label></div>`;
+    case 'file': {
+      const existing = val && typeof val === 'object' ? val : null;
+      inp = `${existing ? `<div class="file-current"><a class="btn sm" href="${esc(existing.data || '#')}" download="${esc(existing.name || f.label)}">${esc(existing.name || 'Yuklangan fayl')}</a></div>` : ''}<input id="${id}" name="${f.key}" type="file" accept="${esc(f.accept || '*')}" data-file-field="${esc(f.key)}"><input type="hidden" name="${f.key}_existing" value="${esc(existing ? JSON.stringify(existing) : '')}">`;
+      break;
+    }
     case 'district': {
       const districtOptions = val ? [val] : [];
       inp = `<select id="${id}" name="${f.key}" data-district-region="${esc(f.regionKey || 'region')}" ${f.required ? 'required' : ''}><option value="">${esc(f.placeholder || 'Tumanni tanlang')}</option>${districtOptions.map(x => `<option value="${esc(x)}" selected>${esc(x)}</option>`).join('')}</select>`;
@@ -110,6 +115,34 @@ export function fieldHTML(f, v) {
 export const formHTML = (fields, rec = {}) => {
   const html = `<form class="form-grid" onsubmit="return false">${fields.map(f => fieldHTML(f, rec[f.key])).join('')}</form>`;
   queueMicrotask(() => {
+    document.querySelectorAll('[data-file-field]').forEach(input => {
+      const f = fields.find(x => x.key === input.dataset.fileField);
+      const form = input.closest('form');
+      if (f?.dependsOn) {
+        const status = form?.querySelector(`[name="${f.dependsOn}"]`);
+        const fileFld = input.closest('.fld');
+        const update = () => {
+          if (fileFld) fileFld.hidden = status?.value !== f.dependsValue;
+        };
+        status?.addEventListener('change', update);
+        update();
+      }
+      input.addEventListener('change', () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        if (file.size > 5 * 1024 * 1024) {
+          input.value = '';
+          toast('Fayl hajmi 5 MB dan oshmasligi kerak', 'err');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const hidden = form?.querySelector(`[name="${f.key}_existing"]`);
+          if (hidden) hidden.value = JSON.stringify({ name: file.name, type: file.type, data: reader.result, size: file.size });
+        };
+        reader.readAsDataURL(file);
+      });
+    });
     document.querySelectorAll('select[name="region"][data-district-region], select[name="region"]').forEach(regionSelect => {
       const form = regionSelect.closest('form');
       const districtSelect = form?.querySelector('select[name="district"]');
@@ -146,6 +179,17 @@ export function readForm(root, fields) {
     if (f.type === 'section') continue;
     if (f.type === 'multi' || f.type === 'days') { out[f.key] = [...root.querySelectorAll(`[data-multi="${f.key}"] input:checked`)].map(i => f.ref || (f.options && typeof f.options[0] === 'object') ? Number(i.value) || i.value : i.value); if (f.required && !out[f.key].length) throw new Error(`"${f.label}" tanlanishi shart`); continue; }
     const el = root.querySelector(`[name="${f.key}"]`); if (!el) continue;
+    if (f.type === 'file') {
+      const existingHidden = root.querySelector(`[name="${f.key}_existing"]`);
+      let existing = null;
+      try { existing = existingHidden?.value ? JSON.parse(existingHidden.value) : null; } catch {}
+      if (f.dependsOn) {
+        const status = root.querySelector(`[name="${f.dependsOn}"]`);
+        if (status?.value !== f.dependsValue) existing = null;
+      }
+      out[f.key] = existing;
+      continue;
+    }
     let v = el.type === 'checkbox' ? el.checked : el.value;
     if (f.type === 'tel') {
       const digits = String(v || '').replace(/\D/g, '').replace(/^998/, '').slice(0, 9);
