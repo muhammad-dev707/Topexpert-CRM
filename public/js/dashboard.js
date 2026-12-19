@@ -21,6 +21,7 @@ export function dashboard(root) {
     const stat = {}; D.students.forEach(s => { const x = studentStatus(s.id); stat[x] = (stat[x] || 0) + 1; });
     const newS = D.students.filter(s => inRange(s.createdAt, from, to));
     const lids = D.lids.filter(l => inRange(l.createdAt, from, to));
+    const certificates = (D.certificates || []).filter(c => inRange(c.date || c.issuedAt || c.createdAt, from, to));
     const stageIdx = id => (by('stages', id) || {}).order ?? 0;
     const paidLidStage = D.stages.find(s => s.name === "To'liq to'lov" || s.name === "Qisman to'lov qildi");
     const converted = D.lids.filter(l => by('stages', l.stageId)?.name?.includes("to'lov"));
@@ -55,6 +56,7 @@ export function dashboard(root) {
         ${k("Eng katta yo'qotish bosqichi", worst && worst.n ? esc(worst.s.name) : '—', 'filter', '', true, '#ea580c', '/reports/lost-lids')}
         ${k("Ro'yxatdan o'tgan lidlar", lids.length, 'users', sp(dayVals(lids)), false, '#db2777', '/lids')}
         ${k("Birinchi to'lov qilgan lidlar", converted.length, 'shield', sp([0, 1, 0]), false, '#a16207', '/lids')}
+        ${k('Sertifikat olganlar', certificates.length, 'award', sp(dayVals(certificates), '#0f766e'), false, '#0f766e', '/certificates')}
         ${k('Guruhlar soni', D.groups.length, 'layers', '', false, '#2563eb', '/groups')}
         ${k("To'lovlar", som(sum(pays, p => p.amount)), 'wallet', sp(dayVals(pays, p => p.amount)), true, '#16a34a', '/finance/payments')}
         ${k('Daromadlar', som(sum(inc, p => p.amount)), 'coins', sp(dayVals(inc, p => p.amount)), true, '#059669', '/reports/income-analysis')}
