@@ -31,7 +31,8 @@ export function certificates(root) {
       onOk: async ov => {
         const d = readForm(ov, fields);
         await save('certificates', { ...(certificate || {}), ...d, groupId: Number(d.groupId), studentId: Number(d.studentId), issuedAt: d.date });
-        toast('Sertifikat qo\'shildi', 'ok');
+        await load();
+        toast(certificate ? 'Sertifikat yangilandi' : 'Sertifikat qo\'shildi', 'ok');
         draw();
       }
     });
