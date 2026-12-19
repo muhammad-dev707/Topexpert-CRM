@@ -1,6 +1,7 @@
 import { groupPrice, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, save, toast, exportCSV, sum, todayISO, addDays, inRange, barChart, studentStatus, MONTHS, groupStudents } from './core.js';
 import { teacherShare, teacherStudents } from './teachers.js';
 import { balHTML } from './actions.js';
+import { workTimes, staffPeople, lateMin } from './misc.js';
 
 // Umumiy hisobot sahifasi: build() -> {top?, cols, rows, chart?, perPage?}
 function report(id, title, build, { range = false, desc = '' } = {}) {
@@ -154,10 +155,11 @@ export const studentAppActivity = report('appact', 'Student app aktivligi', () =
 export const suggestions = report('sugg', 'Takliflar', () => ({ cols: [idx, { label: 'Yaratgan foydalanuvchi', key: 'user' }, { label: 'Xabar', key: 'message' }, { label: 'Sana', render: r => fdate(r._createdAt) }], rows: S.data.feedback, empty: "Takliflar yo'q" }));
 export const workerActivity = report('wact', 'Xodimlar faoliyati', () => {
   const rows = S.data.workers.map(w => ({ w, pay: S.data.payments.filter(p => p.workerId === w.id).length, exp: S.data.expenses.filter(p => p.workerId === w.id).length, lids: S.data.lids.filter(l => l.assigneeId === w.id).length, tasks: S.data.tasks.filter(t => t.assigneeId === w.id && t.done).length }));
-  return { cols: [idx, { label: 'Xodim', render: r => esc(r.w.fullname), csv: r => r.w.fullname }, { label: 'Qabul qilgan to\'lovlar', num: true, render: r => r.pay }, { label: 'Xarajatlar', num: true, render: r => r.exp }, { label: 'Lidlar', num: true, render: r => r.lids }, { label: 'Bajarilgan vazifalar', num: true, render: r => r.tasks }], rows };
+  return { cols: [idx, { label: 'Xodim', render: r => esc(r.w.fullname) + (r.w.kind === 'teacher' ? ' <span class="badge info">O\'qituvchi</span>' : ''), csv: r => r.w.fullname }, { label: 'Qabul qilgan to\'lovlar', num: true, render: r => r.pay }, { label: 'Xarajatlar', num: true, render: r => r.exp }, { label: 'Lidlar', num: true, render: r => r.lids }, { label: 'Bajarilgan vazifalar', num: true, render: r => r.tasks }], rows };
 });
 export const workerTime = report('wtime', 'Xodimlar davomati', st => {
-  const rows = S.data.workers.map(w => { const l = S.data.workerAttendance.filter(a => a.workerId === w.id && inRange(a.date, st.from, st.to)); const late = l.filter(a => a.came > '09:00').length; return { w, came: l.length, late, early: l.filter(a => a.left && a.left < '17:30').length, fine: late * 50000 }; });
+  const W = workTimes();
+  const rows = staffPeople().map(w => { const l = S.data.workerAttendance.filter(a => (w.kind === 'teacher' ? a.teacherId === w.id : a.workerId === w.id && !a.teacherId) && inRange(a.date, st.from, st.to)); const late = l.filter(a => lateMin(a, W.start) > 0).length; return { w, came: l.length, late, early: l.filter(a => a.left && a.left < W.end).length, fine: late * 50000 }; });
   return { cols: [idx, { label: 'Xodim', render: r => esc(r.w.fullname), csv: r => r.w.fullname }, { label: 'Kelgan kun', num: true, render: r => r.came }, { label: 'Kechikish', num: true, render: r => r.late }, { label: 'Erta ketish', num: true, render: r => r.early }, { label: 'Jarima', num: true, render: r => money(r.fine) }], rows };
 }, { range: true });
 export const tasksCompletion = report('taskcomp', 'Vazifalar bajarish hisoboti', () => {

@@ -115,6 +115,19 @@ export function fieldHTML(f, v) {
 export const formHTML = (fields, rec = {}) => {
   const html = `<form class="form-grid" onsubmit="return false">${fields.map(f => fieldHTML(f, rec[f.key])).join('')}</form>`;
   queueMicrotask(() => {
+    // Bog'liq ro'yxat: f.optionsBy = { key: 'department', fn: value => [variantlar] } — asosiy maydon o'zgarsa variantlar yangilanadi
+    for (const f of fields.filter(x => x.optionsBy)) {
+      document.querySelectorAll(`select[name="${f.key}"]`).forEach(sel => {
+        const form = sel.closest('form'); const parent = form?.querySelector(`[name="${f.optionsBy.key}"]`);
+        if (!parent || sel.dataset.optsBound) return; sel.dataset.optsBound = '1';
+        const sync = () => {
+          const cur = sel.value; const opts = f.optionsBy.fn(parent.value).map(o => typeof o === 'object' ? o : { value: o, label: o });
+          sel.innerHTML = `<option value="">${parent.value ? (f.placeholder || 'Tanlang...') : 'Avval ' + esc(String(f.optionsBy.label || 'asosiy maydonni').toLowerCase()) + ' tanlang'}</option>` + opts.map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');
+          if (opts.some(o => String(o.value) === cur)) sel.value = cur;
+        };
+        parent.addEventListener('change', sync); sync();
+      });
+    }
     document.querySelectorAll('[data-remove-file]').forEach(button => {
       button.addEventListener('click', () => {
         const form = button.closest('form');

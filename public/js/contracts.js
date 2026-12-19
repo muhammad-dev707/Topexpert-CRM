@@ -29,6 +29,7 @@ export function fillTemplate(c) {
 }
 export function printContract(c) {
   const w = window.open('', '_blank');
+  if (!w) return toast("Brauzer yangi oynani blokladi — bu sayt uchun pop-up'larga ruxsat bering", 'err');
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Shartnoma № ${esc(c.number)}</title><style>body{font-family:'Times New Roman',serif;font-size:14px;line-height:1.5;max-width:780px;margin:30px auto;padding:0 30px;color:#000}h2{font-size:16px}h4{margin:14px 0 4px}td{padding:4px}@media print{button{display:none}}</style></head><body><button onclick="print()" style="float:right;padding:8px 16px">🖨 Chop etish</button>${fillTemplate(c)}</body></html>`);
   w.document.close();
 }

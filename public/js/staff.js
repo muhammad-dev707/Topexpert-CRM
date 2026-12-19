@@ -1,9 +1,25 @@
+import { S } from './core.js';
 // Xodim va o'qituvchi formasi (umumiy): Shaxsiy ma'lumotlar + Xodim ma'lumotlari
 export const REGIONS = ['Toshkent shahri', 'Toshkent viloyati', "Andijon viloyati", "Buxoro viloyati", "Farg'ona viloyati", "Jizzax viloyati", "Xorazm viloyati", "Namangan viloyati", "Navoiy viloyati", "Qashqadaryo viloyati", "Samarqand viloyati", "Sirdaryo viloyati", "Surxondaryo viloyati", "Qoraqalpog'iston Respublikasi"];
 export const NATIONS = ["O'zbek", 'Rus', 'Qozoq', 'Tojik', "Qoraqalpoq", 'Qirg\'iz', 'Turkman', 'Tatar', 'Koreys', 'Boshqa'];
 export const CITIZENSHIP = ["O'zbekiston Respublikasi", 'Fuqaroligi yo\'q', 'Boshqa davlat'];
 export const DEPARTMENTS = ['Boshqaruv', 'Moliya', "Sotuv bo'limi", "Marketing bo'limi", "O'quv bo'limi", "HR bo'limi", "Texnik bo'lim"];
 export const POSITIONS = ['Direktor', "Direktor o'rinbosari", "O'qituvchi", 'Metodist', 'Kurator', 'Bosh buxgalter', 'Buxgalter', 'Kassir', 'Menejer', 'Administrator', 'HR mutaxassisi', 'Marketolog', 'Texnik xodim', 'Boshqa'];
+// Bo'lim → shu bo'limga mos lavozimlar («Lavozimlar» sahifasida bo'limi ko'rsatilgan lavozimlar ham qo'shiladi)
+export const DEPT_POSITIONS = {
+  'Boshqaruv': ['Direktor', "Direktor o'rinbosari", 'Administrator'],
+  'Moliya': ['Bosh buxgalter', 'Buxgalter', 'Kassir'],
+  "Sotuv bo'limi": ['Menejer', 'Administrator'],
+  "Marketing bo'limi": ['Marketolog', 'Menejer'],
+  "O'quv bo'limi": ["O'qituvchi", 'Metodist', 'Kurator'],
+  "HR bo'limi": ['HR mutaxassisi'],
+  "Texnik bo'lim": ['Texnik xodim'],
+};
+export const positionsOf = dept => {
+  if (!dept) return [];
+  const custom = (S.data.roles || []).filter(r => r.department === dept).map(r => r.name);
+  return [...new Set([...(DEPT_POSITIONS[dept] || []), ...custom, 'Boshqa'])];
+};
 export const WORK_FORMS = ['Asosiy ish joyi', "O'rindoshlik (ichki)", "O'rindoshlik (tashqi)", 'Soatbay'];
 export const RATES = ['0.25', '0.5', '0.75', '1', '1.25', '1.5'];
 export const DISTRICTS = {
@@ -48,7 +64,7 @@ export const staffFields = kind => [
   { key: 'phone', label: 'Telefon raqami', type: 'tel', required: true, placeholder: '90 123-45-67' },
   { key: 'phone2', label: 'Qo‘shimcha telefon raqami', type: 'tel', placeholder: '90 123-45-67' },
   { key: 'department', label: "Bo'limi", type: 'select', options: DEPARTMENTS, required: true, placeholder: "Bo'limni tanlang" },
-  { key: 'position', label: 'Lavozimi', type: 'select', options: POSITIONS, required: true },
+  { key: 'position', label: 'Lavozimi', type: 'select', options: POSITIONS, required: true, placeholder: 'Lavozimni tanlang', optionsBy: { key: 'department', label: "Bo'lim", fn: positionsOf } },
   { key: 'workForm', label: 'Mehnat shakli', type: 'select', options: WORK_FORMS, required: true, placeholder: 'Mehnat shaklini tanlang' },
   { key: 'rate', label: 'Mehnat stavkasi', type: 'select', options: RATES, required: true, placeholder: 'Mehnat stavkasini tanlang' },
   { type: 'section', key: '_s3', label: 'Tizim va ish haqi' },

@@ -21,7 +21,9 @@ export function dashboard(root) {
     const stat = {}; D.students.forEach(s => { const x = studentStatus(s.id); stat[x] = (stat[x] || 0) + 1; });
     const newS = D.students.filter(s => inRange(s.createdAt, from, to));
     const lids = D.lids.filter(l => inRange(l.createdAt, from, to));
-    const certificates = (D.certificates || []).filter(c => inRange(c.date || c.issuedAt || c.createdAt, from, to));
+    const certificates = (D.certificates || []).filter(c => inRange(c.date || c.issuedAt, from, to) || inRange(c.createdAt, from, to));
+    const certStudents = new Set(certificates.map(c => Number(c.studentId))).size;
+    const latestCerts = (D.certificates || []).filter(c => by('students', c.studentId)).sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')) || b.id - a.id).slice(0, 8);
     const stageIdx = id => (by('stages', id) || {}).order ?? 0;
     const paidLidStage = D.stages.find(s => s.name === "To'liq to'lov" || s.name === "Qisman to'lov qildi");
     const converted = D.lids.filter(l => by('stages', l.stageId)?.name?.includes("to'lov"));
@@ -56,7 +58,7 @@ export function dashboard(root) {
         ${k("Eng katta yo'qotish bosqichi", worst && worst.n ? esc(worst.s.name) : '—', 'filter', '', true, '#ea580c', '/reports/lost-lids')}
         ${k("Ro'yxatdan o'tgan lidlar", lids.length, 'users', sp(dayVals(lids)), false, '#db2777', '/lids')}
         ${k("Birinchi to'lov qilgan lidlar", converted.length, 'shield', sp([0, 1, 0]), false, '#a16207', '/lids')}
-        ${k('Sertifikat olganlar', certificates.length, 'award', sp(dayVals(certificates), '#0f766e'), false, '#0f766e', '/certificates')}
+        ${k('Sertifikat olganlar', certStudents, 'award', sp(dayVals(certificates), '#0f766e'), false, '#0f766e', '/certificates/olganlar')}
         ${k('Guruhlar soni', D.groups.length, 'layers', '', false, '#2563eb', '/groups')}
         ${k("To'lovlar", som(sum(pays, p => p.amount)), 'wallet', sp(dayVals(pays, p => p.amount)), true, '#16a34a', '/finance/payments')}
         ${k('Daromadlar', som(sum(inc, p => p.amount)), 'coins', sp(dayVals(inc, p => p.amount)), true, '#059669', '/reports/income-analysis')}
@@ -72,6 +74,8 @@ export function dashboard(root) {
         <div class="card"><div style="display:flex;justify-content:space-between"><h4 class="dash-h"><span class="ico" style="--c:#0d9488">${ico('grad')}</span>Yo'nalishlar bo'yicha o'quvchilar soni</h4><a class="btn sm" href="#/students">Batafsil</a></div>${barChart(courseS)}</div>
         <div class="card"><div style="display:flex;justify-content:space-between"><h4 class="dash-h"><span class="ico" style="--c:#d97706">${ico('award')}</span>O'quvchi soni bo'yicha ustozlar (Top 3)</h4><a class="btn sm" href="#/reports/teacher-rating">Batafsil</a></div>
           <table class="tbl"><thead><tr><th>#</th><th>Ustoz</th><th>Natija</th></tr></thead><tbody>${teachTop.map((x, i) => `<tr><td>${i + 1}</td><td><a href="#/teachers/${x.t.id}">${esc(x.t.fullname)}</a></td><td><span class="dotc" style="background:var(--primary)"></span>${x.n} <small class="muted">nafar</small></td></tr>`).join('')}</tbody></table></div>
+        <div class="card"><div style="display:flex;justify-content:space-between"><h4 class="dash-h"><span class="ico" style="--c:#0f766e">${ico('award')}</span>Sertifikat olganlar <small class="muted">(jami ${new Set((D.certificates || []).map(c => Number(c.studentId))).size} nafar)</small></h4><a class="btn sm" href="#/certificates/olganlar">Batafsil</a></div>
+          ${latestCerts.length ? `<table class="tbl"><thead><tr><th>O'quvchi</th><th>Sertifikat</th><th>Sana</th></tr></thead><tbody>${latestCerts.map(c => `<tr><td><a href="#/students/${c.studentId}">${esc(nameOf('students', c.studentId, 'fullname'))}</a></td><td>${esc(c.number || '')}${c.level ? ` <span class="badge ok">${esc(c.level)}</span>` : ''}</td><td>${esc(String(c.date || c.issuedAt || c.createdAt || '').slice(0, 10))}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Hali sertifikat berilmagan</div>'}</div>
         <div class="card"><h4 class="dash-h"><span class="ico" style="--c:#4f46e5">${ico('building')}</span>Filiallar bo'yicha faol o'quvchilar</h4><div style="margin-top:10px">${barChart([{ label: (D.settings[0] || {}).center || 'Topex Texnikum', value: stat["O'qimoqda"] || 0 }], { green: true })}</div></div>
       </div>`;
     root.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { st.kind = b.dataset.k; draw(); });

@@ -43,7 +43,7 @@ const row = r => ({ ...JSON.parse(r.data), id: r.id, _archived: !!r.archived, _a
 const SECRET_COLS = new Set(['workers', 'teachers']);
 const pub = (col, r) => { if (!r) return r; if (!SECRET_COLS.has(col)) return r; const { password, ...x } = r; return { ...x, hasPassword: !!password }; };
 const pubRow = (col, r) => r ? pub(col, row(r)) : null;
-const COLS = new Set(['courses','rooms','teachers','workers','roles','groups','students','enrollments','attendance','payments','paymentTypes','expenses','expenseCategories','incomes','products','salaries','bonuses','bonusTypes','transfers','lids','stages','holidays','tags','discountCategories','discounts','reasons','coinReasons','coinLogs','examTemplates','modules','vocab','books','smsTemplates','autoSms','smsLog','forms','referrals','news','events','tasks','notifications','workerAttendance','feedback','calls','settings','levelTests','kpi','grades','exams','certificates','removals','charges','directions','classSubjects','vocabCats','timetable','contracts','studentNotes','smsLog']);
+const COLS = new Set(['courses','rooms','teachers','workers','roles','groups','students','enrollments','attendance','payments','paymentTypes','expenses','expenseCategories','incomes','products','salaries','bonuses','bonusTypes','transfers','lids','stages','holidays','tags','discountCategories','discounts','reasons','coinReasons','coinLogs','examTemplates','modules','vocab','books','smsTemplates','autoSms','smsLog','forms','referrals','news','events','tasks','notifications','workerAttendance','feedback','calls','settings','levelTests','kpi','grades','exams','certificates','removals','charges','directions','classSubjects','vocabCats','timetable','contracts','studentNotes','smsLog','salaryTariffs','payrolls','auditLog']);
 
 function create(col, obj) {
   const r = q.ins.run(col, JSON.stringify(obj));
@@ -148,6 +148,11 @@ const OPS = {
   },
 };
 
+// O'qituvchilar ish haqi moduli (payroll.js): hisob-kitob faqat serverda
+const PAY = require('./payroll')({ q, row, getRec, putRec, addRec, Bad, num });
+tx(() => PAY.init());
+Object.assign(OPS, PAY.ops);
+
 // ---- sessions
 // Sessiya imzolangan cookie'da (serverless'da ham saqlanadi)
 const SECRET = process.env.SESSION_SECRET || 'topex-local-secret';
@@ -191,6 +196,8 @@ async function handler(req, res) {
       const user = userOf(req);
       if (!user) return send(res, 401, { error: 'Kirish talab qilinadi' });
       if (parts[0] === 'me') return send(res, 200, user);
+      PAY.tick(); // har oy avtomatik hisob (soatiga ko'pi bilan bir marta tekshiriladi)
+      const canPay = PAY.can(user);
       if (parts[0] === 'all') {
         const out = {}; const arch = url.searchParams.get('archived') === '1';
         for (const r of q.all.all()) {
@@ -198,6 +205,7 @@ async function handler(req, res) {
           (out[r.col] = out[r.col] || []).push(row(r));
         }
         for (const c of COLS) out[c] = out[c] || [];
+        if (!canPay) for (const c of PAY.PRIVATE) out[c] = []; // ish haqi hisob-kitobi — faqat vakolatli administratorlarga
         // parollarni jo'natmaymiz
         for (const c of SECRET_COLS) out[c] = out[c].map(r => pub(c, r));
         return send(res, 200, out);
@@ -211,7 +219,7 @@ async function handler(req, res) {
         return send(res, 200, { ok: true });
       }
       if (parts[0] === 'export') {
-        const out = {}; for (const r of q.all.all()) (out[r.col] = out[r.col] || []).push(pub(r.col, row(r))); // zaxirada ham parol xeshi bo'lmaydi
+        const out = {}; for (const r of q.all.all()) if (canPay || !PAY.PRIVATE.has(r.col)) (out[r.col] = out[r.col] || []).push(pub(r.col, row(r))); // zaxirada ham parol xeshi bo'lmaydi
         return send(res, 200, out, { 'Content-Disposition': 'attachment; filename="topex-backup.json"' });
       }
       if (parts[0] === 'ops' && req.method === 'POST') {
@@ -223,6 +231,10 @@ async function handler(req, res) {
       }
       const col = parts[0];
       if (!COLS.has(col)) return send(res, 404, { error: "Noma'lum bo'lim" });
+      if (PAY.PRIVATE.has(col)) { // faqat o'qish; o'zgartirish — /api/ops orqali (audit jurnali bilan)
+        if (!canPay) return send(res, 403, { error: "Ish haqi hisob-kitobiga ruxsatingiz yo'q" });
+        if (req.method !== 'GET') return send(res, 403, { error: "Bu ma'lumot faqat «Ish haqi» bo'limi orqali o'zgartiriladi" });
+      }
       const id = parts[1] ? Number(parts[1]) : null;
       if (req.method === 'GET') {
         if (id) { const r = q.get.get(col, id); return r ? send(res, 200, pubRow(col, r)) : send(res, 404, { error: 'Topilmadi' }); }

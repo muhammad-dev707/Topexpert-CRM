@@ -1,6 +1,7 @@
 import { S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, sum, todayISO, api, load } from './core.js';
 import { crudPage } from './crud.js';
-import { staffFields, staffPrefill, staffTransform } from './staff.js';
+import { salaryCats, catName } from './payroll.js';
+import { staffFields, staffPrefill, staffTransform, DEPARTMENTS } from './staff.js';
 import { smsModal } from './lids.js';
 
 const idx = { label: 'T/r', render: (r, i) => i };
@@ -34,16 +35,18 @@ export const botSettings = singleForm('Ota-ona bot sozlamalari', [
 export const chatSettings = singleForm('Chat sozlamalari', [{ key: 'chatOn', label: 'Talaba–ustoz chati yoqilgan', type: 'checkbox' }, { key: 'chatFrom', label: 'Chat boshlanish vaqti', type: 'time' }, { key: 'chatTo', label: 'Chat tugash vaqti', type: 'time' }, { key: 'chatBan', label: 'Taqiqlangan so\'zlar', type: 'textarea' }]);
 
 // ---- Lavozimlar
-const PERMS = [['students', 'Talabalar bo\'limi'], ['groups', 'Guruhlar bo\'limi'], ['teachers', "O'qituvchilar bo'limi"], ['finance', 'Moliya bo\'limi'], ['lids', 'Lidlar bo\'limi'], ['reports', 'Hisobotlar bo\'limi'], ['settings', 'Sozlamalar bo\'limi'], ['archive', 'Arxiv bo\'limi']];
+const PERMS = [['students', 'Talabalar bo\'limi'], ['groups', 'Guruhlar bo\'limi'], ['teachers', "O'qituvchilar bo'limi"], ['finance', 'Moliya bo\'limi'], ['lids', 'Lidlar bo\'limi'], ['reports', 'Hisobotlar bo\'limi'], ['settings', 'Sozlamalar bo\'limi'], ['archive', 'Arxiv bo\'limi'], ['salary', "Ish haqi hisob-kitobi (o'qituvchilar oyligi)"]];
 export const roles = crudPage({
   id: 'roles', col: 'roles', title: 'Lavozimlar ro\'yhati', addLabel: "Lavozim qo'shish", search: r => r.name, modalSize: 'lg',
-  fields: [{ key: 'name', label: 'Lavozim nomi', required: true }, { key: 'permissions', label: 'Ruhsatlarni tanlash', type: 'multi', options: PERMS.map(([v, l]) => ({ value: v, label: l })) }],
-  cols: [idx, { label: 'Lavozim', key: 'name', sort: r => r.name }, { label: 'Ruhsatlar', render: r => (r.permissions || []).map(p => `<span class="tagc">${esc((PERMS.find(x => x[0] === p) || [, p])[1])}</span>`).join('') }],
+  fields: [{ key: 'name', label: 'Lavozim nomi', required: true }, { key: 'department', label: "Bo'limi (xodim qo'shishda shu bo'lim tanlansa chiqadi)", type: 'select', options: DEPARTMENTS, placeholder: "Bo'limni tanlang" }, { key: 'permissions', label: 'Ruhsatlarni tanlash', type: 'multi', options: PERMS.map(([v, l]) => ({ value: v, label: l })) }],
+  filters: [{ key: 'dept', label: "Bo'lim bo'yicha", options: DEPARTMENTS, test: (r, v) => r.department === v }],
+  cols: [idx, { label: 'Lavozim', key: 'name', sort: r => r.name }, { label: "Bo'lim", render: r => esc(r.department || '—') }, { label: 'Ruhsatlar', render: r => (r.permissions || []).map(p => `<span class="tagc">${esc((PERMS.find(x => x[0] === p) || [, p])[1])}</span>`).join('') }],
 });
 // multi uchun qiymat satr bo'lib qoladi (readForm: options obyekt -> Number() ga urinadi)
 export const workers = crudPage({
   id: 'workers', col: 'workers', title: 'Xodimlar', addLabel: "Xodim qo'shish", search: r => r.fullname + (r.phone || ''), modalSize: 'lg',
   fields: staffFields('worker'), prefill: r => staffPrefill(r, 'worker'), transform: staffTransform,
+  filters: [{ key: 'dept', label: "Bo'lim bo'yicha", options: DEPARTMENTS, test: (r, v) => r.department === v }],
   cols: [idx, { label: 'Xodim', key: 'fullname', sort: r => r.fullname }, { label: "Bo'lim / lavozim", render: r => `${esc(r.position || nameOf('roles', r.roleId))}<br><small class="muted">${esc(r.department || '')}</small>` }, { label: 'Stavka', render: r => r.rate ? `${esc(r.rate)} <small class="muted">${esc(r.workForm || '')}</small>` : '—' }, { label: 'Telefon', render: r => `${esc(r.phone || '')}${r.phone2 ? `<br><small class="muted">${esc(r.phone2)}</small>` : ''}` }, { label: 'Ish haqi', render: r => `${money(r.salary)} <small class="muted">${esc(r.salaryType || '')}</small>` }, { label: 'Forma', render: r => r.hasPassword ? '<span class="badge ok">Kirish bor</span>' : '<span class="badge">—</span>' }],
 });
 export const rooms = crudPage({ id: 'rooms', col: 'rooms', title: 'Xonalar', addLabel: "Xona qo'shish", search: r => r.name, fields: [{ key: 'name', label: 'Nomi', required: true }, { key: 'capacity', label: "Xona sig'imi", type: 'number', required: true }],
@@ -65,8 +68,8 @@ export const discountCats = crudPage({ id: 'dc', col: 'discountCategories', titl
   cols: [idx, { label: 'Nomi', key: 'name' }, { label: 'Summa', num: true, render: r => money(r.amount) }, { label: "O'qituvchi ulushiga ta'sir", render: r => yn(r.affectTeacher) }, { label: 'Sana', render: r => fdate(r._createdAt) }] });
 
 // ---- O'quv bo'limi
-export const courses = crudPage({ id: 'courses', col: 'courses', title: 'Fanlar', addLabel: "Fan qo'shish", search: r => r.name, fields: [{ key: 'name', label: 'Fan nomi', required: true }, { key: 'duration', label: "Davomiyligi (masalan: 1 o'quv yili)" }, { key: 'modules', label: 'Modullar biriktirish', type: 'multi', ref: 'modules' }],
-  cols: [idx, { label: 'Fan', key: 'name', sort: r => r.name }, { label: 'Davomiyligi', key: 'duration' }, { label: 'Guruhlar', num: true, render: r => new Set((S.data.classSubjects || []).filter(x => x.courseId === r.id).map(x => x.groupId)).size }, { label: "O'qituvchilar", render: r => [...new Set((S.data.classSubjects || []).filter(x => x.courseId === r.id).map(x => nameOf('teachers', x.teacherId, 'fullname')))].map(n => `<span class="tagc">${esc(n)}</span>`).join('') }, { label: 'Modullar', render: r => (r.modules || []).map(m => `<span class="tagc">${esc(nameOf('modules', m))}</span>`).join('') }] });
+export const courses = crudPage({ id: 'courses', col: 'courses', title: 'Fanlar', addLabel: "Fan qo'shish", search: r => r.name, fields: [{ key: 'name', label: 'Fan nomi', required: true }, { key: 'salaryCategory', label: "Fan turi (o'qituvchi ish haqi tarifi uchun)", type: 'select', get options() { return salaryCats(); }, placeholder: 'Fan turini tanlang' }, { key: 'modules', label: 'Modullar biriktirish', type: 'multi', ref: 'modules' }],
+  cols: [idx, { label: 'Fan', key: 'name', sort: r => r.name }, { label: 'Fan turi (ish haqi)', render: r => r.salaryCategory ? `<span class="badge pri">${esc(catName(r.salaryCategory) || r.salaryCategory)}</span>` : '<span class="badge warn">belgilanmagan</span>', csv: r => catName(r.salaryCategory) }, { label: 'Guruhlar', num: true, render: r => new Set((S.data.classSubjects || []).filter(x => x.courseId === r.id).map(x => x.groupId)).size }, { label: "O'qituvchilar", render: r => [...new Set((S.data.classSubjects || []).filter(x => x.courseId === r.id).map(x => nameOf('teachers', x.teacherId, 'fullname')))].map(n => `<span class="tagc">${esc(n)}</span>`).join('') }, { label: 'Modullar', render: r => (r.modules || []).map(m => `<span class="tagc">${esc(nameOf('modules', m))}</span>`).join('') }] });
 export const levelTest = crudPage({ id: 'lt', col: 'levelTests', title: 'Daraja testi', addLabel: "Yangi yo'nalish qo'shish", fields: [{ key: 'name', label: 'Nomi', required: true }, { key: 'active', label: 'Faol', type: 'checkbox', default: true }], cols: [idx, { label: "Yo'nalish", key: 'name' }, { label: 'Havola', render: r => `<code>/test/${r.id}</code>` }, active] });
 export const coins = crudPage({ id: 'coins', title: 'Baholash tizimi',
   tabs: [{ key: 'r', label: 'Sabablar', col: 'coinReasons', addLabel: 'Yangi sabab kiritish', fields: [{ key: 'name', label: 'Nomi', required: true }, { key: 'coins', label: 'Tangalar', type: 'number' }, { key: 'crystals', label: 'Kristall', type: 'number' }], cols: [{ label: 'Sabab', key: 'name' }, { label: 'Tangalar', key: 'coins' }, { label: 'Kristall', key: 'crystals' }] }] });

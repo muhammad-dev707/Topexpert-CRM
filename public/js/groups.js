@@ -13,18 +13,26 @@ export const groupFields = () => [
   { key: 'days', label: 'Dars kunlari', type: 'days' },
   { key: 'note', label: 'Izoh', type: 'textarea' },
 ];
+// Guruh fanlariga guruhning o'quv yili sanalari qo'yiladi (fan qo'shilganda va sanalar o'zgarganda)
+export async function syncSubjectPeriod(g) {
+  for (const x of groupSubjects(g.id)) if (x.startDate !== (g.startDate || null) || x.endDate !== (g.endDate || null)) await save('classSubjects', { ...x, startDate: g.startDate || null, endDate: g.endDate || null });
+}
 const groupExtra = `<div style="margin-top:8px;display:flex;gap:8px"><button class="btn sm" type="button" data-pre="odd">Toq kunlar</button><button class="btn sm" type="button" data-pre="even">Juft kunlar</button><button class="btn sm" type="button" data-pre="all">Du–Sha</button></div>`;
 export function groupModal(rec = {}, after) {
   const afterSave = async saved => {
     if (!rec.id) { // yangi guruh: yo'nalish rejasidagi fanlar avtomatik biriktiriladi
       const dir = by('directions', saved.directionId); let n = 0;
-      for (const p of (dir?.plan || [])) { await save('classSubjects', { groupId: saved.id, courseId: p.courseId, teacherId: p.teacherId || null, hours: p.hours || 2, split: !!p.split, teacherIdB: p.split ? (p.teacherIdB || null) : null }); n++; }
+      for (const p of (dir?.plan || [])) { await save('classSubjects', { groupId: saved.id, courseId: p.courseId, teacherId: p.teacherId || null, hours: p.hours || 2, split: !!p.split, teacherIdB: p.split ? (p.teacherIdB || null) : null, startDate: saved.startDate || null, endDate: saved.endDate || null }); n++; }
       if (n) toast(`${n} ta fan guruhga biriktirildi`, 'ok');
-    }
+    } else await syncSubjectPeriod(saved);
     await after?.(saved);
   };
   const m = editModal({ col: 'groups', title: rec.id ? 'Guruhni tahrirlash' : "Yangi guruh (sinf) ochish", fields: groupFields(), rec, size: 'lg', after: afterSave, extraBody: groupExtra });
   const ov = m.el;
+  // Yo'nalish tanlansa — o'quv yili boshlanishi/tugashi yo'nalishdan avtomatik qo'yiladi
+  const dirSel = ov.querySelector('[name=directionId]'), sd = ov.querySelector('[name=startDate]'), ed = ov.querySelector('[name=endDate]');
+  const fillDates = force => { const dir = by('directions', dirSel.value); if (!dir) return; if (force || !sd.value) sd.value = dir.startDate || ''; if (force || !ed.value) ed.value = dir.endDate || ''; };
+  dirSel.addEventListener('change', () => fillDates(true)); fillDates(false);
   const set = days => ov.querySelectorAll('[data-multi="days"] input').forEach(i => (i.checked = days.includes(i.value)));
   ov.querySelector('[data-pre="odd"]').onclick = () => set(['Dushanba', 'Chorshanba', 'Juma']);
   ov.querySelector('[data-pre="even"]').onclick = () => set(['Seshanba', 'Payshanba', 'Shanba']);
@@ -52,7 +60,8 @@ export function subjectModal({ groupId, rec = {}, after }) {
       if (groupSubjects(groupId).some(x => x.courseId === d.courseId && x.id !== rec.id)) throw new Error('Bu fan guruhga allaqachon biriktirilgan');
       if (d.split && !d.teacherIdB) throw new Error("B guruh o'qituvchisini tanlang");
       if (!d.split) d.teacherIdB = null;
-      await save('classSubjects', { ...rec, ...d, groupId, hours: d.hours || 2, threshold: d.split ? (Number(d.threshold) || 60) : null });
+      const gr = by('groups', groupId);
+      await save('classSubjects', { ...rec, ...d, groupId, hours: d.hours || 2, threshold: d.split ? (Number(d.threshold) || 60) : null, startDate: gr?.startDate || null, endDate: gr?.endDate || null });
       if (d.split) await balanceSubgroups(groupId); // bali bor o'quvchilar darajasiga qarab A/B ga joylanadi
       toast('Saqlandi', 'ok'); await after?.();
     } });
@@ -122,7 +131,7 @@ export function groupDetail(root, { id }) {
         const col = (L, title, tid) => { const list = sts.filter(e => subOf(e, x.courseId) === L).sort((p, q) => (scoreOf(q, x.courseId) ?? -1) - (scoreOf(p, x.courseId) ?? -1)); return `<div><div style="font-weight:600;margin-bottom:4px">${title} <span class="badge ok">${list.length}</span> ${tid ? `<small class="muted">${esc(nameOf('teachers', tid, 'fullname'))}</small>` : ''}</div>${list.map(e => row(e, L)).join('') || '<div class="muted">bo\'sh</div>'}</div>`; };
         return `<div class="card" style="margin-top:12px;padding:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b>${esc(nameOf('courses', x.courseId))} — bilim darajasi bo'yicha A/B <small class="muted">(A: ${thr} ball va yuqori)</small></b><span style="display:flex;gap:6px"><button class="btn sm primary" data-scores="${x.courseId}">Daraja ballarini kiritish</button><button class="btn sm" data-autosplit="${x.courseId}">Ball bo'yicha qayta bo'lish</button></span></div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px">${col('A', 'A guruh (kuchli)', x.teacherId)}${col('B', "B guruh (boshlang'ich)", x.teacherIdB)}${col('', 'Taqsimlanmagan')}</div></div>`;
       }).join('');
-      panel = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div class="muted">Fanlar: <b>${cs.length}</b> ta · haftasiga jami <b>${sum(cs, x => x.hours)}</b> soat · guruhdagi <b>${sts.length}</b> ta o'quvchi barcha fanlarga avtomatik kiritiladi</div><button class="btn primary" id="addsub">${ico('plus')} Fan biriktirish</button></div>` + table({ id: 'gsubj', cols: [{ label: 'T/r', render: (r, i) => i }, { label: 'Fan', sort: r => nameOf('courses', r.courseId), render: r => `<b>${esc(nameOf('courses', r.courseId))}</b>` }, { label: 'Format', render: r => r.split ? '<span class="badge pri">A / B</span>' : "Butun sinf" }, { label: "O'qituvchi", render: r => r.split ? `${tl(r.teacherId, 'A')}<br>${tl(r.teacherIdB, 'B')}` : tl(r.teacherId) }, { label: 'Haftasiga soat', num: true, render: r => r.hours || '—' }, { label: 'Fan ichi', render: r => (r.split ? ['A', 'B'] : ['']).map(L => `<button class="btn sm primary" data-in="${L ? r.courseId + ':' + L : r.courseId}">Kirish${L ? ' ' + L : ''}</button>`).join(' ') }, { label: '', render: r => `<button class="btn sm" data-sed="${r.id}">${ico('edit')}</button> <button class="btn sm" data-sdel="${r.id}">${ico('trash')}</button>` }], rows: cs, empty: "Bu guruhga hali fan biriktirilmagan. «Fan biriktirish» tugmasini bosing." }) + splitBlocks;
+      panel = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div class="muted">Fanlar: <b>${cs.length}</b> ta · haftasiga jami <b>${sum(cs, x => x.hours)}</b> soat · guruhdagi <b>${sts.length}</b> ta o'quvchi barcha fanlarga avtomatik kiritiladi</div><button class="btn primary" id="addsub">${ico('plus')} Fan biriktirish</button></div>` + table({ id: 'gsubj', cols: [{ label: 'T/r', render: (r, i) => i }, { label: 'Fan', sort: r => nameOf('courses', r.courseId), render: r => `<b>${esc(nameOf('courses', r.courseId))}</b>` }, { label: 'Format', render: r => r.split ? '<span class="badge pri">A / B</span>' : "Butun sinf" }, { label: "O'qituvchi", render: r => r.split ? `${tl(r.teacherId, 'A')}<br>${tl(r.teacherIdB, 'B')}` : tl(r.teacherId) }, { label: 'Haftasiga soat', num: true, render: r => r.hours || '—' }, { label: "O'quv davri", render: r => r.startDate || g.startDate ? `${fdate(r.startDate || g.startDate)} — ${fdate(r.endDate || g.endDate)}` : '<span class="muted">—</span>' }, { label: 'Fan ichi', render: r => (r.split ? ['A', 'B'] : ['']).map(L => `<button class="btn sm primary" data-in="${L ? r.courseId + ':' + L : r.courseId}">Kirish${L ? ' ' + L : ''}</button>`).join(' ') }, { label: '', render: r => `<button class="btn sm" data-sed="${r.id}">${ico('edit')}</button> <button class="btn sm" data-sdel="${r.id}">${ico('trash')}</button>` }], rows: cs, empty: "Bu guruhga hali fan biriktirilmagan. «Fan biriktirish» tugmasini bosing." }) + splitBlocks;
     }
     if (tab === 'tasks') panel = '<div class="empty" style="color:var(--muted)">Mashqlar kutubxonasidan topshiriq biriktirilmagan. Sozlamalar → Kutubxona bo\'limidan material qo\'shing.</div>';
     if (tab === 'disc') panel = `<button class="btn primary" id="dsc" style="margin-bottom:10px">${ico('plus')} Chegirma qilish</button>` + table({ id: 'gd', cols: [{ label: 'Talaba', render: d => esc(nameOf('students', d.studentId, 'fullname')) }, { label: 'Tur', render: d => esc(nameOf('discountCategories', d.categoryId)) }, { label: 'Miqdor', num: true, render: d => money(d.amount) }, { label: 'Sana', render: d => `${fdate(d.from)} — ${fdate(d.to)}` }, { label: 'Izoh', render: d => esc(d.note || '') }], rows: S.data.discounts.filter(d => d.groupId === g.id) });

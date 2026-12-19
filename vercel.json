@@ -1,7 +1,7 @@
 {
   "functions": {
     "api/[...path].js": {
-      "includeFiles": "{public/**,seed.js,import/**,import-excel.js}",
+      "includeFiles": "{public/**,seed.js,payroll.js,import/**,import-excel.js}",
       "maxDuration": 30
     }
   }

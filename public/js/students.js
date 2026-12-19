@@ -1,4 +1,5 @@
 import { groupPrice, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, studentGroups, groupSubjects, subOf, studentStatus, stBadge, STU_ST, ENR_LABEL, isAcadDebt, sum, todayISO, MONTHS, op, teacherGroupIds } from './core.js';
+import { certificateModal, viewCertificate } from './certificates.js';
 import { contractsPanel } from './contracts.js';
 import { payModal, discountModal, addToGroupModal, removeFromGroup, coinsModal, statusBadge, balHTML, revertPayment } from './actions.js';
 import { smsModal } from './lids.js';
@@ -92,8 +93,9 @@ export function studentDetail(root, { id }) {
   const draw = () => {
     const s = by('students', id); if (!s) return (root.innerHTML = '<div class="card empty">Talaba topilmadi</div>');
     const gs = studentGroups(s.id);
+    const certs = (S.data.certificates || []).filter(c => Number(c.studentId) === s.id).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
     const pays = S.data.payments.filter(p => p.studentId === s.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    const tabs = [['groups', 'Guruhlar'], ['pays', "To'lovlar"], ['contracts', 'Shartnomalar'], ['notes', 'Eslatma'], ['disc', 'Chegirma'], ['exams', 'Imtihonlar'], ['hist', 'Tarix'], ['sms', 'SMS'], ['calls', "Qo'ng'iroqlar"], ['coins', 'Tanga/Kristal hisoboti']];
+    const tabs = [['groups', 'Guruhlar'], ['pays', "To'lovlar"], ['contracts', 'Shartnomalar'], ['notes', 'Eslatma'], ['disc', 'Chegirma'], ['exams', 'Imtihonlar'], ['certs', `Sertifikatlar${certs.length ? ` (${certs.length})` : ''}`], ['hist', 'Tarix'], ['sms', 'SMS'], ['calls', "Qo'ng'iroqlar"], ['coins', 'Tanga/Kristal hisoboti']];
     let panel = '';
     if (tab === 'groups') panel = gs.length ? `<div class="gcards">${gs.map(e => `<div class="gcard"><h5>${esc(e.group.name)}</h5>
       <div style="margin:6px 0"><b style="font-size:12px">Fanlari:</b>${groupSubjects(e.groupId).map(x => { const sb = x.split ? subOf(e, x.courseId) : ''; const tid = x.split && sb === 'B' ? x.teacherIdB : x.teacherId; return `<div class="r"><span>${esc(nameOf('courses', x.courseId))}${sb ? ` <span class="badge pri">${sb} guruh</span>` : ''}</span><span>${esc(nameOf('teachers', tid, 'fullname'))}</span></div>`; }).join('') || '<div class="muted">Fan biriktirilmagan</div>'}</div>
@@ -107,6 +109,14 @@ export function studentDetail(root, { id }) {
     if (tab === 'notes') panel = `<div class="fld"><label>Eslatma</label><textarea id="nt" rows="6">${esc(s.noteLong || '')}</textarea></div><button class="btn primary" id="ntb" style="margin-top:8px">Saqlash</button>`;
     if (tab === 'disc') panel = table({ id: 'sd', cols: [{ label: 'Guruh', render: d => esc(nameOf('groups', d.groupId)) }, { label: 'Tur', render: d => esc(nameOf('discountCategories', d.categoryId)) }, { label: 'Miqdor', num: true, render: d => money(d.amount) }, { label: 'Boshlanish', render: d => fdate(d.from) }, { label: 'Tugash', render: d => fdate(d.to) }, { label: 'Izoh', render: d => esc(d.note || '') }], rows: S.data.discounts.filter(d => d.studentId === s.id) });
     if (tab === 'exams') panel = table({ id: 'se', cols: [{ label: 'Imtihon', render: x => esc(nameOf('examTemplates', x.templateId)) }, { label: 'Guruh', render: x => esc(nameOf('groups', x.groupId)) }, { label: 'Ball', render: x => x.score }, { label: 'Sana', render: x => fdate(x.date) }], rows: S.data.exams.filter(x => x.studentId === s.id), empty: 'Imtihonlar topilmadi' });
+    if (tab === 'certs') panel = `<div style="margin-bottom:10px"><button class="btn primary" data-cert-add>${ico('plus')} Sertifikat qo'shish</button></div>` + table({ id: 'scert', cols: [
+      { label: 'Raqami', render: c => `<b>${esc(c.number || '—')}</b>` },
+      { label: 'Til / daraja', render: c => `${esc(c.language || c.course || '—')}${c.level ? ` · ${esc(c.level)}` : ''}` },
+      { label: 'Umumiy ball', render: c => c.overall != null ? esc(c.overall) : '—' },
+      { label: 'Berilgan sana', render: c => fdate(c.date || c.issuedAt) },
+      { label: 'Amal qilish muddati', render: c => c.validUntil ? fdate(c.validUntil) : '—' },
+      { label: '', render: c => `${c.file?.data ? `<button class="btn sm" data-cert-view="${c.id}">${ico('eye')} Ko‘rish</button>` : ''}<button class="btn sm" data-cert-edit="${c.id}">${ico('edit')}</button><button class="btn sm danger" data-cert-del="${c.id}">${ico('trash')}</button>` }
+    ], rows: certs, empty: 'Sertifikat yo‘q' });
     if (tab === 'hist') panel = table({ id: 'sh', cols: [{ label: 'Sana', render: a => fdate(a.date) }, { label: 'Guruh', render: a => esc(nameOf('groups', a.groupId)) }, { label: 'Fan', render: a => a.subjectId ? esc(nameOf('courses', a.subjectId)) + (a.sub ? ' (' + a.sub + ')' : '') : '—' }, { label: 'Davomat', render: a => `<span class="badge ${a.status === 'Keldi' ? 'ok' : a.status === 'Kelmadi' ? 'bad' : 'warn'}">${a.status}</span>` }, { label: 'Baho', render: a => ((S.data.grades || []).find(x => x.studentId === a.studentId && x.date === a.date && x.subjectId === a.subjectId) || {}).grade || '—' }], rows: S.data.attendance.filter(a => a.studentId === s.id).sort((a, b) => b.date.localeCompare(a.date)), perPage: 15 });
     if (tab === 'sms') panel = table({ id: 'ss', cols: [{ label: 'Sana', render: x => fdate(x.date) }, { label: 'Matn', render: x => esc(x.text) }, { label: 'Holat', render: x => x.status }], rows: S.data.smsLog.filter(x => x.phone === s.phone), empty: "SMS yuborilmagan" });
     if (tab === 'calls') panel = table({ id: 'sc', cols: [{ label: 'Sana', render: x => fdate(x.date) }, { label: 'Vaqt', render: x => x.time }, { label: 'Hodim', render: x => esc(nameOf('workers', x.workerId, 'fullname')) }], rows: S.data.calls.filter(x => x.phone === s.phone), empty: "Qo'ng'iroqlar yo'q" });
@@ -143,6 +153,10 @@ export function studentDetail(root, { id }) {
     root.querySelector('[data-leave]')?.addEventListener('click', () => { const F = [{ key: 'orderNo', label: 'Buyruq raqami', required: true }, { key: 'orderDate', label: 'Buyruq sanasi', type: 'date', required: true, default: todayISO() }, { key: 'until', label: 'Ta\'til tugash sanasi', type: 'date' }, { key: 'reason', label: 'Sabab', type: 'textarea', full: true }];
       modal({ title: "Akademik ta'til (buyruq)", body: formHTML(F, { orderDate: todayISO() }), onOk: async ov => { const d = readForm(ov, F); await save('students', { ...s, leave: d }); toast("Akademik ta'tilga o'tkazildi", 'ok'); draw(); } }); });
     root.querySelector('[data-leave-end]')?.addEventListener('click', () => confirmBox("O'quvchi akademik ta'tildan qaytariladi", async () => { await save('students', { ...s, leave: null }); toast("Ta'tildan qaytarildi", 'ok'); draw(); }, 'Qaytarish'));
+    root.querySelector('[data-cert-add]')?.addEventListener('click', () => certificateModal({ studentId: s.id, after: draw }));
+    root.querySelectorAll('[data-cert-view]').forEach(b => b.onclick = () => viewCertificate(by('certificates', b.dataset.certView)));
+    root.querySelectorAll('[data-cert-edit]').forEach(b => b.onclick = () => certificateModal({ certificate: by('certificates', b.dataset.certEdit), after: draw }));
+    root.querySelectorAll('[data-cert-del]').forEach(b => b.onclick = () => confirmBox('Sertifikat o‘chirilsinmi?', async () => { await archive('certificates', Number(b.dataset.certDel)); draw(); }, 'O‘chirish'));
     root.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => confirmBox("To'lov bekor qilinadi va balansdan ayriladi", async () => { await revertPayment(by('payments', b.dataset.rp)); draw(); }));
   };
   draw();

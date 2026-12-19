@@ -3,6 +3,7 @@ import { payModal, revertPayment, balHTML } from './actions.js';
 import { crudPage } from './crud.js';
 import { smsModal } from './lids.js';
 import { salaryModal, teacherShare } from './teachers.js';
+import { canPayroll, payrollPanel, tariffPanel, auditPanel } from './payroll.js';
 
 const isIn = t => /qo'y|kirim|in/i.test(t.type || '');
 export function kassaBalances() {
@@ -61,7 +62,7 @@ export function payments(root) {
       <div style="margin:4px 0 10px"><span class="badge pri" style="font-size:13px">Jami: ${som(sum(rows, r => r.amount))}</span> <span class="badge">${rows.length} ta to'lov</span></div>${table({ id: 'pays', cols, rows, perPage: 25 })}</div>`;
     tableEvents(root, draw);
     root.querySelectorAll('[data-f]').forEach(i => { i[i.tagName === 'SELECT' || i.type === 'date' ? 'onchange' : 'oninput'] = e => { st[i.dataset.f] = e.target.value; resetPage('pays'); const p = e.target.selectionStart; draw(); if (i.type === 'text') { const n = root.querySelector(`[data-f="${i.dataset.f}"]`); n.focus(); n.setSelectionRange(p, p); } }; });
-    root.querySelectorAll('[data-chek]').forEach(b => b.onclick = () => { const p = by('payments', b.dataset.chek); const set = S.data.settings[0] || {}; const w = window.open('', '_blank', 'width=360,height=520'); w.document.write(`<pre style="font:13px monospace;padding:12px">${esc(set.printHeader || set.center || '')}\n----------------------\nChek #${p.id}\nSana: ${fdate(p.date)}\nTalaba: ${esc(nameOf('students', p.studentId, 'fullname'))}\nGuruh: ${esc(nameOf('groups', p.groupId))}\nSumma: ${money(p.amount)} so'm\nUsul: ${esc(nameOf('paymentTypes', p.methodId))}\n----------------------\n${esc(set.printFooter || '')}</pre>`); w.document.close(); w.print(); });
+    root.querySelectorAll('[data-chek]').forEach(b => b.onclick = () => { const p = by('payments', b.dataset.chek); const set = S.data.settings[0] || {}; const w = window.open('', '_blank', 'width=360,height=520'); if (!w) return toast("Brauzer yangi oynani blokladi — bu sayt uchun pop-up'larga ruxsat bering", 'err'); w.document.write(`<pre style="font:13px monospace;padding:12px">${esc(set.printHeader || set.center || '')}\n----------------------\nChek #${p.id}\nSana: ${fdate(p.date)}\nTalaba: ${esc(nameOf('students', p.studentId, 'fullname'))}\nGuruh: ${esc(nameOf('groups', p.groupId))}\nSumma: ${money(p.amount)} so'm\nUsul: ${esc(nameOf('paymentTypes', p.methodId))}\n----------------------\n${esc(set.printFooter || '')}</pre>`); w.document.close(); w.print(); });
     root.querySelector('[data-exp]').onclick = () => exportCSV('tolovlar', cols.filter(c => c.label), rows);
     root.querySelector('[data-add]').onclick = () => payModal({ after: draw });
     root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => confirmBox("To'lov bekor qilinadi va talaba balansidan ayriladi", async () => { await revertPayment(by('payments', b.dataset.del)); draw(); }));
@@ -94,7 +95,7 @@ export const expenses = crudPage({
 });
 
 export function salaries(root) {
-  let tab = 'sal';
+  let tab = canPayroll() ? 'auto' : 'sal';
   const draw = () => {
     const owner = s => s.ownerType === 'worker' ? nameOf('workers', s.ownerId, 'fullname') : nameOf('teachers', s.ownerId, 'fullname');
     const rows = S.data.salaries.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -105,9 +106,12 @@ export function salaries(root) {
       const trs = S.data.teachers.map(t => ({ t, ...teacherShare(t) }));
       panel = table({ id: 'rep', cols: [{ label: 'T/r', render: (r, i) => i }, { label: "O'qituvchi bo'yicha", render: r => `<a href="#/teachers/${r.t.id}">${esc(r.t.fullname)}</a>` , csv: r => r.t.fullname }, { label: "To'lov miqdori", num: true, render: r => money(r.total) }, { label: "O'qituvchi uchun ulush", num: true, render: r => money(r.share) }, { label: 'Oylik (to\'langan)', num: true, render: r => money(r.paid) }, { label: 'Qoldiq', num: true, render: r => `<b class="${r.rest > 0 ? 'neg' : 'pos'}">${money(r.rest)}</b>` }, { label: '', render: r => `<button class="btn sm primary" data-pay="${r.t.id}" data-rest="${Math.max(0, r.rest)}">To'lash</button>`, csv: () => '' }], rows: trs });
     }
+    const PT = canPayroll() ? [['auto', "O'qituvchilar oyligi (avtomatik)"], ['tariffs', 'Tariflar'], ['audit', 'Audit jurnali']] : [];
+    if (PT.some(x => x[0] === tab)) panel = '<div data-ppanel></div>';
     root.innerHTML = `<div class="page-head"><h2>Ish haqi</h2><div class="sp"></div><button class="btn" data-addbonus>Yangi bonus qo'shish</button><button class="btn primary" data-pay-new>${ico('plus')} Ish haqi qo'shish</button></div>
-      <div class="card"><div class="tabs">${[['sal', "Ish haqi ro'yhati"], ['bon', "Bonuslar ro'yhati"], ['rep', 'Ish haqi hisoboti']].map(([k, l]) => `<div class="tab ${k === tab ? 'active' : ''}" data-tab="${k}">${l}</div>`).join('')}</div>${panel}</div>`;
-    tableEvents(root, draw);
+      <div class="card"><div class="tabs">${[...PT, ['sal', "Ish haqi ro'yhati"], ['bon', "Bonuslar ro'yhati"], ['rep', 'Ish haqi hisoboti']].map(([k, l]) => `<div class="tab ${k === tab ? 'active' : ''}" data-tab="${k}">${l}</div>`).join('')}</div>${panel}</div>`;
+    const pp = root.querySelector('[data-ppanel]');
+    if (pp) (tab === 'auto' ? payrollPanel : tab === 'tariffs' ? tariffPanel : auditPanel)(pp, draw); else tableEvents(root, draw);
     root.querySelectorAll('[data-tab]').forEach(t => t.onclick = () => { tab = t.dataset.tab; draw(); });
     root.querySelector('[data-pay-new]').onclick = () => salaryModal({}, draw);
     root.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => salaryModal({ ownerType: 'teacher', ownerId: Number(b.dataset.pay), amount: Number(b.dataset.rest) }, draw));

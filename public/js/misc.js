@@ -1,4 +1,4 @@
-import { S, api, load, loadArchive, stBadge, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, todayISO, editModal } from './core.js';
+import { S, api, load, loadArchive, stBadge, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, todayISO, editModal, sum } from './core.js';
 import { crudPage } from './crud.js';
 
 // ---- Arxiv (arxivlangan yozuvlarni ko'rish / tiklash / butunlay o'chirish)
@@ -7,6 +7,7 @@ const ARCH = {
   student: { col: 'students', title: 'Talabalar arxivi', cols: [['FISH', r => r.fullname], ['Telefon raqam', r => r.phone], ['Balans', r => money(r.balance)]] },
   teachers: { col: 'teachers', title: "O'qituvchilar arxivi", cols: [['FISH', r => r.fullname], ['Telefon', r => r.phone], ['Ish haqi', r => r.salary], ['Maosh turi', r => r.salaryType]] },
   worker: { col: 'workers', title: 'Xodimlar arxivi', cols: [['FISH', r => r.fullname], ['Ish haqi', r => money(r.salary)], ['Maosh turi', r => r.salaryType], ['Lavozim', r => nameOf('roles', r.roleId)]] },
+  directions: { col: 'directions', title: "Yo'nalishlar arxivi", cols: [['Nomi', r => r.name], ["O'qish muddati", r => r.startDate ? `${fdate(r.startDate)} — ${fdate(r.endDate)}` : ''], ["To'lov summasi", r => money(r.price)]] },
   groups: { col: 'groups', title: 'Guruhlar arxivi', cols: [['Nomi', r => r.name], ["Yo'nalish", r => nameOf('directions', r.directionId)], ['Kunlar', r => (r.days || []).join(', ')]] },
   payments: { col: 'payments', title: "To'lovlar arxivi", cols: [['Sana', r => fdate(r.date)], ['FISH', r => nameOf('students', r.studentId, 'fullname')], ['Narx', r => money(r.amount)], ["To'lov usuli", r => nameOf('paymentTypes', r.methodId)], ['Guruh', r => nameOf('groups', r.groupId)]] },
   expenses: { col: 'expenses', title: 'Xarajatlar arxivi', cols: [['Sabab', r => r.reason], ['Tur', r => nameOf('expenseCategories', r.categoryId)], ['Sana', r => fdate(r.date)], ['Narx', r => money(r.amount)]] },
@@ -14,7 +15,7 @@ const ARCH = {
   bonuses: { col: 'bonuses', title: 'Bonuslar arxivi', cols: [['Sana', r => fdate(r.date)], ['Narx', r => money(r.amount)], ['Hodim', r => nameOf('workers', r.workerId, 'fullname')], ['Izoh', r => r.note]] },
   salaries: { col: 'salaries', title: 'Ish haqi arxivi', cols: [['Hodim', r => r.ownerType === 'worker' ? nameOf('workers', r.ownerId, 'fullname') : nameOf('teachers', r.ownerId, 'fullname')], ['Sana', r => fdate(r.date)], ['Narx', r => money(r.amount)], ['Izoh', r => r.note]] },
 };
-export const ARCH_ITEMS = [['Lidlar', 'lids'], ['Talabalar', 'student'], ["O'qituvchilar", 'teachers'], ['Xodimlar', 'worker'], ['Guruhlar', 'groups'], ["To'lovlar", 'payments'], ['Xarajatlar', 'expenses'], ["Qo'shimcha daromadlar", 'incomes'], ['Bonuslar', 'bonuses'], ['Ish haqi', 'salaries']];
+export const ARCH_ITEMS = [['Lidlar', 'lids'], ['Talabalar', 'student'], ["O'qituvchilar", 'teachers'], ['Xodimlar', 'worker'], ["Yo'nalishlar", 'directions'], ['Guruhlar', 'groups'], ["To'lovlar", 'payments'], ['Xarajatlar', 'expenses'], ["Qo'shimcha daromadlar", 'incomes'], ['Bonuslar', 'bonuses'], ['Ish haqi', 'salaries']];
 export async function archivePage(root, { kind }) {
   const cfg = ARCH[kind]; if (!cfg) return (root.innerHTML = '<div class="card empty">Topilmadi</div>');
   await loadArchive(); let q = '';
@@ -26,7 +27,10 @@ export async function archivePage(root, { kind }) {
     tableEvents(root, draw);
     root.querySelector('[data-q]').oninput = e => { q = e.target.value; const p = e.target.selectionStart; draw(); const n = root.querySelector('[data-q]'); n.focus(); n.setSelectionRange(p, p); };
     root.querySelector('[data-exp]').onclick = () => exportCSV('arxiv-' + kind, cols.filter(c => c.label && c.label !== 'Harakatlar'), rows);
-    root.querySelectorAll('[data-rest]').forEach(b => b.onclick = async () => { await api(`/api/${cfg.col}/${b.dataset.rest}/restore`, 'POST'); await load(); await loadArchive(); toast('Tiklandi', 'ok'); draw(); });
+    root.querySelectorAll('[data-rest]').forEach(b => b.onclick = async () => { await api(`/api/${cfg.col}/${b.dataset.rest}/restore`, 'POST');
+      // yo'nalish tiklansa — u bilan birga arxivlangan guruhlar ham qaytadi
+      if (cfg.col === 'directions') for (const g of (S.arch.groups || []).filter(g => g.archivedByDirection === Number(b.dataset.rest))) { await api(`/api/groups/${g.id}/restore`, 'POST'); await api(`/api/groups/${g.id}`, 'PUT', { archivedByDirection: null }); }
+      await load(); await loadArchive(); toast('Tiklandi', 'ok'); draw(); });
     root.querySelectorAll('[data-hard]').forEach(b => b.onclick = () => confirmBox("Yozuv butunlay o'chiriladi va qaytarib bo'lmaydi!", async () => { await api(`/api/${cfg.col}/${b.dataset.hard}?hard=1`, 'DELETE'); await loadArchive(); draw(); }, "O'chirish"));
   };
   draw();
@@ -65,15 +69,104 @@ export function notifications(root) {
 }
 
 // ---- Xodimlar davomati (kelish/ketish)
+// ---- Xodimlar davomati: xodimlar va o'qituvchilar — kelgan/ketgan vaqt, ishlagan vaqt, kechikish (kunlik / haftalik / oylik)
+// workerAttendance yozuvi: { workerId | teacherId, date, came:'HH:MM', left:'HH:MM' }
+export const workTimes = () => { const s = (S.data.settings || [])[0] || {}; return { start: s.workStart || '09:00', end: s.workEnd || '17:30' }; };
+const toMin = hm => { const [h, m] = String(hm || '').split(':').map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null; };
+export const durTxt = min => min == null ? '—' : `${Math.floor(min / 60)} soat ${String(min % 60).padStart(2, '0')} daq`;
+export const lateMin = (a, start = workTimes().start) => { const c = toMin(a?.came), s = toMin(start); return c != null && c > s ? c - s : 0; };
+export const workedMin = a => { const c = toMin(a?.came), l = toMin(a?.left); return c != null && l != null && l > c ? l - c : null; };
+export const staffPeople = () => [
+  ...S.data.workers.map(w => ({ key: 'w' + w.id, id: w.id, kind: 'worker', fullname: w.fullname, role: w.position || nameOf('roles', w.roleId) })),
+  ...S.data.teachers.map(t => ({ key: 't' + t.id, id: t.id, kind: 'teacher', fullname: t.fullname, role: "O'qituvchi" })),
+];
+export const attOf = (p, date) => S.data.workerAttendance.find(a => a.date === date && (p.kind === 'teacher' ? a.teacherId === p.id : a.workerId === p.id && !a.teacherId));
+
 export function workerAttendance(root) {
+  const t = todayISO();
+  const st = { view: 'day', date: t, week: t, month: t.slice(0, 7), who: '', q: '' };
+  const nowHM = () => new Date().toTimeString().slice(0, 5);
+  const monday = d => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10) === d ? d : new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  const addD = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const range = () => {
+    if (st.view === 'day') return [st.date, st.date];
+    if (st.view === 'week') { const m = monday(st.week); return [m, addD(m, 6)]; }
+    const [y, mo] = st.month.split('-').map(Number); return [st.month + '-01', `${st.month}-${String(new Date(y, mo, 0).getDate()).padStart(2, '0')}`];
+  };
+  const people = () => staffPeople().filter(p => (!st.who || p.kind === st.who) && (!st.q || p.fullname.toLowerCase().includes(st.q.toLowerCase())));
+  const recsOf = (p, from, to) => S.data.workerAttendance.filter(a => a.date >= from && a.date <= to && (p.kind === 'teacher' ? a.teacherId === p.id : a.workerId === p.id && !a.teacherId)).sort((x, y) => x.date.localeCompare(y.date));
+  const kindBadge = p => p.kind === 'teacher' ? '<span class="badge info">O\'qituvchi</span>' : '<span class="badge">Xodim</span>';
+  const lateBadge = m => m ? `<span class="badge bad">${durTxt(m)} kech</span>` : '<span class="badge ok">O\'z vaqtida</span>';
+
+  const editModal2 = (p, date, after) => {
+    const a = attOf(p, date);
+    const F = [{ key: 'came', label: 'Kelgan vaqti', type: 'time', required: true }, { key: 'left', label: 'Ketgan vaqti', type: 'time' }];
+    modal({ title: `${esc(p.fullname)} — ${fdate(date)}`, size: 'sm', body: formHTML(F, a || { came: workTimes().start }), onOk: async ov => {
+      const d = readForm(ov, F);
+      if (d.left && d.left <= d.came) throw new Error("Ketgan vaqti kelgan vaqtidan keyin bo'lishi kerak");
+      await save('workerAttendance', { ...(a || { date, ...(p.kind === 'teacher' ? { teacherId: p.id } : { workerId: p.id }) }), came: d.came, left: d.left || '' });
+      toast('Saqlandi', 'ok'); after();
+    } });
+  };
+  const detailModal = (p, from, to) => {
+    const rs = recsOf(p, from, to);
+    modal({ title: `${esc(p.fullname)} — ${fdate(from)} … ${fdate(to)}`, size: 'lg', footer: false, body: table({ id: 'wad', cols: [
+      { label: 'Sana', render: a => fdate(a.date) }, { label: 'Keldi', render: a => esc(a.came || '—') }, { label: 'Ketdi', render: a => esc(a.left || '—') },
+      { label: 'Ishlagan vaqt', render: a => durTxt(workedMin(a)) }, { label: 'Holati', render: a => lateBadge(lateMin(a)) }], rows: rs, perPage: 40, empty: 'Bu davrda kelmagan' }) });
+  };
+
   const draw = () => {
-    const t = todayISO(); const now = () => new Date().toTimeString().slice(0, 5);
-    const rec = w => S.data.workerAttendance.find(a => a.workerId === w.id && a.date === t);
-    const cols = [{ label: 'F.I.Sh', render: w => esc(w.fullname) }, { label: 'Keldi', render: w => { const r = rec(w); return r ? `<span class="badge ok">${r.came}</span>` : `<button class="btn sm primary" data-in="${w.id}">Keldi</button>`; } }, { label: 'Ketti', render: w => { const r = rec(w); return r?.left ? `<span class="badge">${r.left}</span>` : r ? `<button class="btn sm" data-out="${w.id}">Ketti</button>` : '—'; } }, { label: 'Harakat', render: w => rec(w) ? `<button class="btn sm" data-reset="${w.id}">${ico('refresh')}</button>` : '' }];
-    root.innerHTML = `<div class="page-head"><h2>Xodimlar davomati</h2><div class="sp"></div><span class="muted">${t}</span></div><div class="card">${table({ id: 'wa', cols, rows: S.data.workers })}</div>`;
-    root.querySelectorAll('[data-in]').forEach(b => b.onclick = async () => { await save('workerAttendance', { workerId: Number(b.dataset.in), date: t, came: now(), left: '' }); draw(); });
-    root.querySelectorAll('[data-out]').forEach(b => b.onclick = async () => { const r = rec(by('workers', b.dataset.out)); await save('workerAttendance', { ...r, left: now() }); draw(); });
-    root.querySelectorAll('[data-reset]').forEach(b => b.onclick = async () => { await archive('workerAttendance', rec(by('workers', b.dataset.reset)).id); draw(); });
+    const [from, to] = range(); const W = workTimes(); const isToday = st.view === 'day' && st.date === t;
+    const ps = people();
+    let cols, rows, summary = '';
+    if (st.view === 'day') {
+      rows = ps.map(p => ({ ...p, a: attOf(p, st.date) }));
+      const came = rows.filter(r => r.a), late = came.filter(r => lateMin(r.a));
+      summary = `<div class="kpi-grid" style="margin-bottom:12px">${[['Jami', rows.length], ['Kelgan', came.length], ['Kelmagan', rows.length - came.length], ['Kech qolgan', late.length], ['Hali ketmagan', came.filter(r => !r.a.left).length]].map(([l, v]) => `<div class="card kpi"><div class="top">${l}</div><div class="val">${v}</div></div>`).join('')}</div>`;
+      cols = [{ label: 'T/r', render: (r, i) => i }, { label: 'F.I.Sh', sort: r => r.fullname, render: r => `<b>${esc(r.fullname)}</b><br><small class="muted">${esc(r.role || '')}</small>`, csv: r => r.fullname }, { label: 'Turi', render: kindBadge, csv: r => r.kind === 'teacher' ? "O'qituvchi" : 'Xodim' },
+        { label: 'Keldi', sort: r => r.a?.came || '99', render: r => r.a ? `<b>${esc(r.a.came)}</b>` : (isToday ? `<button class="btn sm primary" data-in="${r.key}">Keldi</button>` : '<span class="badge warn">Kelmagan</span>'), csv: r => r.a?.came || 'Kelmagan' },
+        { label: 'Ketdi', render: r => r.a?.left ? `<b>${esc(r.a.left)}</b>` : r.a && isToday ? `<button class="btn sm" data-out="${r.key}">Ketdi</button>` : '—', csv: r => r.a?.left || '' },
+        { label: 'Ishlagan vaqt', sort: r => workedMin(r.a) || 0, render: r => durTxt(workedMin(r.a)), csv: r => durTxt(workedMin(r.a)) },
+        { label: 'Kechikish', sort: r => lateMin(r.a), render: r => r.a ? lateBadge(lateMin(r.a)) : '—', csv: r => r.a ? lateMin(r.a) + ' daq' : '' },
+        { label: '', render: r => `<button class="btn sm" data-ed="${r.key}" title="Vaqtni qo'lda kiritish / tahrirlash">${ico('edit')}</button>${r.a ? ` <button class="btn sm" data-reset="${r.key}" title="Belgini o'chirish">${ico('x')}</button>` : ''}`, csv: () => '' }];
+    } else {
+      rows = ps.map(p => { const rs = recsOf(p, from, to); const lates = rs.map(a => lateMin(a)).filter(Boolean); const worked = rs.map(workedMin).filter(x => x != null); const cameAvg = rs.length ? Math.round(rs.reduce((s, a) => s + (toMin(a.came) || 0), 0) / rs.length) : null;
+        return { ...p, days: rs.length, lateDays: lates.length, lateTotal: lates.reduce((s, x) => s + x, 0), worked: worked.reduce((s, x) => s + x, 0), noLeft: rs.filter(a => !a.left).length, cameAvg }; });
+      const hm = m => m == null ? '—' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      cols = [{ label: 'T/r', render: (r, i) => i }, { label: 'F.I.Sh', sort: r => r.fullname, render: r => `<a href="#" data-det="${r.key}"><b>${esc(r.fullname)}</b></a><br><small class="muted">${esc(r.role || '')}</small>`, csv: r => r.fullname }, { label: 'Turi', render: kindBadge, csv: r => r.kind === 'teacher' ? "O'qituvchi" : 'Xodim' },
+        { label: 'Kelgan kunlar', num: true, sort: r => r.days, render: r => r.days, csv: r => r.days },
+        { label: "O'rtacha kelish", render: r => hm(r.cameAvg), csv: r => hm(r.cameAvg) },
+        { label: 'Kech qolgan kunlar', num: true, sort: r => r.lateDays, render: r => r.lateDays ? `<span class="neg"><b>${r.lateDays}</b></span>` : '0', csv: r => r.lateDays },
+        { label: 'Jami kechikish', sort: r => r.lateTotal, render: r => r.lateTotal ? durTxt(r.lateTotal) : '—', csv: r => r.lateTotal + ' daq' },
+        { label: 'Jami ishlagan vaqt', sort: r => r.worked, render: r => durTxt(r.worked), csv: r => durTxt(r.worked) },
+        { label: 'Ketish belgilanmagan', num: true, render: r => r.noLeft || '0', csv: r => r.noLeft },
+        { label: '', render: r => `<button class="btn sm" data-det="${r.key}">Kunlar bo'yicha</button>`, csv: () => '' }];
+      summary = `<div class="kpi-grid" style="margin-bottom:12px">${[['Kelish (jami kun)', sum(rows, r => r.days)], ['Kechikishlar', sum(rows, r => r.lateDays)], ['Jami kechikish', durTxt(sum(rows, r => r.lateTotal))], ['Jami ishlangan', durTxt(sum(rows, r => r.worked))]].map(([l, v]) => `<div class="card kpi"><div class="top">${l}</div><div class="val ${String(v).length > 8 ? 'sm' : ''}">${v}</div></div>`).join('')}</div>`;
+    }
+    const picker = st.view === 'day' ? `<input type="date" data-date value="${st.date}">` : st.view === 'week' ? `<input type="date" data-week value="${st.week}" title="Haftadagi istalgan kun"><span class="muted">${fdate(from)} — ${fdate(to)}</span>` : `<input type="month" data-month value="${st.month}">`;
+    root.innerHTML = `<div class="page-head"><h2>Xodimlar davomati</h2><div class="sp"></div><span class="muted">Ish vaqti: <b>${W.start} — ${W.end}</b></span><button class="btn" data-times>${ico('clock')} Ish vaqti</button><button class="btn" data-exp>${ico('download')} Eksport</button></div>
+      <div class="card"><div class="filters">
+        <div class="seg">${[['day', 'Kunlik'], ['week', 'Haftalik'], ['month', 'Oylik']].map(([v, l]) => `<button class="btn sm ${st.view === v ? 'primary' : ''}" data-view="${v}">${l}</button>`).join('')}</div>
+        ${picker}
+        <select data-who><option value="">Xodimlar va o'qituvchilar</option><option value="worker" ${st.who === 'worker' ? 'selected' : ''}>Faqat xodimlar</option><option value="teacher" ${st.who === 'teacher' ? 'selected' : ''}>Faqat o'qituvchilar</option></select>
+        <input data-q placeholder="F.I.Sh bo'yicha" value="${esc(st.q)}"></div>
+        ${summary}${table({ id: 'wa' + st.view, cols, rows, perPage: 50, empty: 'Xodim topilmadi' })}</div>`;
+    tableEvents(root, draw);
+    const P = k => staffPeople().find(p => p.key === k);
+    root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { st.view = b.dataset.view; draw(); });
+    root.querySelector('[data-date]')?.addEventListener('change', e => { st.date = e.target.value || t; draw(); });
+    root.querySelector('[data-week]')?.addEventListener('change', e => { st.week = e.target.value || t; draw(); });
+    root.querySelector('[data-month]')?.addEventListener('change', e => { st.month = e.target.value || t.slice(0, 7); draw(); });
+    root.querySelector('[data-who]').onchange = e => { st.who = e.target.value; draw(); };
+    root.querySelector('[data-q]').oninput = e => { st.q = e.target.value; const pos = e.target.selectionStart; draw(); const i = root.querySelector('[data-q]'); i.focus(); i.setSelectionRange(pos, pos); };
+    root.querySelector('[data-exp]').onclick = () => exportCSV(`xodimlar-davomati-${from}_${to}`, cols.filter(c => c.label && c.label !== 'T/r'), rows);
+    root.querySelector('[data-times]').onclick = () => { const F = [{ key: 'workStart', label: 'Ish boshlanishi (shundan keyin kelsa — kechikish)', type: 'time', required: true }, { key: 'workEnd', label: 'Ish tugashi', type: 'time', required: true }];
+      modal({ title: 'Ish vaqti', size: 'sm', body: formHTML(F, { workStart: W.start, workEnd: W.end }), onOk: async ov => { const d = readForm(ov, F); if (d.workEnd <= d.workStart) throw new Error("Tugash vaqti boshlanishdan keyin bo'lsin"); await save('settings', { ...((S.data.settings || [])[0] || {}), ...d }); toast('Saqlandi', 'ok'); draw(); } }); };
+    root.querySelectorAll('[data-in]').forEach(b => b.onclick = async () => { const p = P(b.dataset.in); if (attOf(p, t)) return draw(); await save('workerAttendance', { ...(p.kind === 'teacher' ? { teacherId: p.id } : { workerId: p.id }), date: t, came: nowHM(), left: '' }); draw(); });
+    root.querySelectorAll('[data-out]').forEach(b => b.onclick = async () => { const a = attOf(P(b.dataset.out), t); if (a) await save('workerAttendance', { ...a, left: nowHM() }); draw(); });
+    root.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editModal2(P(b.dataset.ed), st.date, draw));
+    root.querySelectorAll('[data-reset]').forEach(b => b.onclick = () => confirmBox("Shu kungi davomat belgisi o'chiriladi", async () => { const a = attOf(P(b.dataset.reset), st.date); if (a) await archive('workerAttendance', a.id); draw(); }, "O'chirish"));
+    root.querySelectorAll('[data-det]').forEach(b => b.onclick = e => { e.preventDefault(); detailModal(P(b.dataset.det), from, to); });
   };
   draw();
 }
