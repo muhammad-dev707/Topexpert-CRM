@@ -92,7 +92,7 @@ export function fieldHTML(f, v) {
     case 'checkbox': return `<div class="fld ${f.full ? 'full' : ''}"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" name="${f.key}" ${val === true || val === 'true' ? 'checked' : ''}> ${f.label}</label></div>`;
     case 'file': {
       const existing = val && typeof val === 'object' ? val : null;
-      inp = `${existing ? `<div class="file-current"><a class="btn sm" href="${esc(existing.data || '#')}" download="${esc(existing.name || f.label)}">${esc(existing.name || 'Yuklangan fayl')}</a></div>` : ''}<input id="${id}" name="${f.key}" type="file" accept="${esc(f.accept || '*')}" data-file-field="${esc(f.key)}"><input type="hidden" name="${f.key}_existing" value="${esc(existing ? JSON.stringify(existing) : '')}">`;
+      inp = `<div class="file-drop" data-file-drop="${esc(f.key)}">${existing ? `<div class="file-current"><a href="${esc(existing.data || '#')}" download="${esc(existing.name || f.label)}" title="Faylni yuklab olish">${ico('download')}<span>${esc(existing.name || 'Yuklangan fayl')}</span></a><button type="button" class="file-remove" data-remove-file="${esc(f.key)}" title="Faylni olib tashlash">${ico('x')}</button></div>` : ''}<label class="file-picker" for="${id}">${ico('upload')}<span><b>Fayl tanlash</b><small>PDF, JPG yoki PNG · max 5 MB</small></span></label><input id="${id}" name="${f.key}" type="file" accept="${esc(f.accept || '*')}" data-file-field="${esc(f.key)}"></div><input type="hidden" name="${f.key}_existing" value="${esc(existing ? JSON.stringify(existing) : '')}">`;
       break;
     }
     case 'district': {
@@ -115,6 +115,17 @@ export function fieldHTML(f, v) {
 export const formHTML = (fields, rec = {}) => {
   const html = `<form class="form-grid" onsubmit="return false">${fields.map(f => fieldHTML(f, rec[f.key])).join('')}</form>`;
   queueMicrotask(() => {
+    document.querySelectorAll('[data-remove-file]').forEach(button => {
+      button.addEventListener('click', () => {
+        const form = button.closest('form');
+        const key = button.dataset.removeFile;
+        const hidden = form?.querySelector(`[name="${key}_existing"]`);
+        if (hidden) hidden.value = '';
+        const input = form?.querySelector(`[name="${key}"]`);
+        if (input) input.value = '';
+        button.closest('.file-current')?.remove();
+      });
+    });
     document.querySelectorAll('[data-file-field]').forEach(input => {
       const f = fields.find(x => x.key === input.dataset.fileField);
       const form = input.closest('form');
@@ -139,6 +150,18 @@ export const formHTML = (fields, rec = {}) => {
         reader.onload = () => {
           const hidden = form?.querySelector(`[name="${f.key}_existing"]`);
           if (hidden) hidden.value = JSON.stringify({ name: file.name, type: file.type, data: reader.result, size: file.size });
+          const drop = input.closest('.file-drop');
+          const oldCurrent = drop?.querySelector('.file-current');
+          oldCurrent?.remove();
+          const current = document.createElement('div');
+          current.className = 'file-current';
+          current.innerHTML = `<a href="${reader.result}" download="${esc(file.name)}">${ico('download')}<span>${esc(file.name)}</span></a><button type="button" class="file-remove" data-remove-file="${esc(f.key)}" title="Faylni olib tashlash">${ico('x')}</button>`;
+          drop?.insertBefore(current, drop.querySelector('.file-picker'));
+          current.querySelector('[data-remove-file]')?.addEventListener('click', () => {
+            if (hidden) hidden.value = '';
+            input.value = '';
+            current.remove();
+          });
         };
         reader.readAsDataURL(file);
       });
