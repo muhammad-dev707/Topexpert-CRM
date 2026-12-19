@@ -6,7 +6,6 @@ export function certificates(root) {
 
   const openAdd = (studentId = null, groupId = null, certificate = null) => {
     const fields = [
-      { key: 'studentSearch', label: 'Talaba F.I.O', required: true },
       { key: 'studentId', label: 'Mos talaba', type: 'select', required: true },
       { key: 'number', label: 'Sertifikat raqami', required: true },
       { key: 'date', label: 'Berilgan sana', type: 'date', required: true, default: todayISO() },
@@ -15,9 +14,8 @@ export function certificates(root) {
     ];
     modal({
       title: certificate ? 'Sertifikatni tahrirlash' : 'Sertifikat qo\'shish', size: 'lg', okText: 'Saqlash',
-      body: formHTML(fields, certificate || { studentSearch: '', studentId: studentId || '', date: todayISO() }),
+      body: formHTML(fields, certificate || { studentId: studentId || '', date: todayISO() }),
       onMount: ov => {
-        const search = ov.querySelector('[name="studentSearch"]');
         const studentSelect = ov.querySelector('[name="studentId"]');
         const details = document.createElement('div');
         details.className = 'student-certificate-details';
@@ -31,25 +29,17 @@ export function certificates(root) {
         };
 
         const updateStudents = () => {
-          const query = String(search.value || '').trim().toLowerCase();
           const current = Number(studentSelect.value);
-          const matches = (S.data.students || []).filter(s => !query || String(s.fullname || '').toLowerCase().includes(query)).sort((a, b) => String(a.fullname).localeCompare(String(b.fullname)));
+          const matches = (S.data.students || []).slice().sort((a, b) => String(a.fullname).localeCompare(String(b.fullname)));
           studentSelect.innerHTML = '<option value="">Talabani tanlang</option>' + matches.slice(0, 100).map(s => `<option value="${s.id}" ${s.id === current ? 'selected' : ''}>${esc(s.fullname)}</option>`).join('');
           if (current && matches.some(s => s.id === current)) studentSelect.value = String(current);
           updateDetails();
         };
 
-        search.addEventListener('input', updateStudents);
         studentSelect.addEventListener('change', updateDetails);
-        if (certificate) {
-          const student = by('students', certificate.studentId);
-          if (student) search.value = student.fullname;
-        } else if (studentId) {
-          const student = by('students', studentId);
-          if (student) search.value = student.fullname;
-        }
         updateStudents();
-        if (studentId) studentSelect.value = String(studentId);
+        if (certificate) studentSelect.value = String(certificate.studentId);
+        else if (studentId) studentSelect.value = String(studentId);
         updateDetails();
       },
       onOk: async (ov, close) => {
