@@ -92,15 +92,36 @@ export function fieldHTML(f, v) {
     case 'checkbox': return `<div class="fld ${f.full ? 'full' : ''}"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" name="${f.key}" ${val === true || val === 'true' ? 'checked' : ''}> ${f.label}</label></div>`;
     default:
       if (f.type === 'tel') {
-        const phoneValue = String(val || '').startsWith('+998') ? String(val).replace(/^\+998\s*/, '') : String(val || '').replace(/\D/g, '').replace(/^998/, '');
-        inp = `<span class="phone-field"><span>+998</span><input id="${id}" name="${f.key}" type="tel" inputmode="numeric" maxlength="9" value="${esc(phoneValue)}" placeholder="${esc(f.placeholder || '90 123-45-67')}" ${f.step ? `step="${f.step}"` : ''}></span>`;
+        const rawPhone = String(val || '').startsWith('+998') ? String(val).replace(/^\+998\s*/, '') : String(val || '').replace(/\D/g, '').replace(/^998/, '').slice(0, 9);
+        const phoneDigits = rawPhone.replace(/\D/g, '').slice(0, 9);
+        const phoneValue = phoneDigits ? phoneDigits.replace(/^(\d{2})(\d{3})(\d{2})(\d{2}).*/, '$1 $2-$3-$4') : '';
+        inp = `<span class="phone-field"><span>+998</span><input id="${id}" name="${f.key}" type="tel" inputmode="numeric" pattern="[0-9 -]*" maxlength="12" value="${esc(phoneValue)}" placeholder="${esc(f.placeholder || '90 123-45-67')}" ${f.step ? `step="${f.step}"` : ''}></span>`;
       } else {
         inp = `<input id="${id}" name="${f.key}" type="${f.type || 'text'}" value="${esc(val)}" placeholder="${esc(f.placeholder || '')}" ${f.step ? `step="${f.step}"` : ''}>`;
       }
   }
   return `<div class="fld ${f.full || ['textarea', 'multi', 'days'].includes(f.type) ? 'full' : ''}">${lab}${inp}</div>`;
 }
-export const formHTML = (fields, rec = {}) => `<form class="form-grid" onsubmit="return false">${fields.map(f => fieldHTML(f, rec[f.key])).join('')}</form>`;
+export const formHTML = (fields, rec = {}) => {
+  const html = `<form class="form-grid" onsubmit="return false">${fields.map(f => fieldHTML(f, rec[f.key])).join('')}</form>`;
+  queueMicrotask(() => {
+    document.querySelectorAll('.phone-field input').forEach(input => {
+      if (input.dataset.phoneBound) return;
+      input.dataset.phoneBound = '1';
+      const formatPhone = () => {
+        const digits = input.value.replace(/\D/g, '').replace(/^998/, '').slice(0, 9);
+        input.value = digits.replace(/^(\d{2})(\d{3})(\d{2})(\d{2}).*/, '$1 $2-$3-$4');
+      };
+      input.addEventListener('input', formatPhone);
+      input.addEventListener('paste', e => {
+        e.preventDefault();
+        const digits = (e.clipboardData?.getData('text') || '').replace(/\D/g, '').replace(/^998/, '').slice(0, 9);
+        input.value = digits.replace(/^(\d{2})(\d{3})(\d{2})(\d{2}).*/, '$1 $2-$3-$4');
+      });
+    });
+  });
+  return html;
+};
 export function readForm(root, fields) {
   const out = {};
   for (const f of fields) {
