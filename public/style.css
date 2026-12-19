@@ -110,6 +110,19 @@ svg.ic{width:1.15em;height:1.15em;flex:none;vertical-align:-0.2em}
 input,select,textarea{font:inherit;border:1px solid #d6dce6;border-radius:8px;padding:8px 10px;background:#fff;color:#334155;outline:none;max-width:100%}
 input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(82,114,190,.12)}
 input[type=checkbox],input[type=radio]{padding:0;width:16px;height:16px;accent-color:var(--primary)}
+.file-drop{display:grid;gap:8px}
+.file-drop input[type=file]{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
+.file-picker{display:flex!important;align-items:center;gap:10px;min-height:62px;padding:10px 12px!important;border:1px dashed #b8c4d8;border-radius:8px;background:#f8fafc;color:#475569!important;cursor:pointer;margin:0!important}
+.file-picker:hover{border-color:var(--primary);background:var(--primary-l)}
+.file-picker svg{width:20px;height:20px;color:var(--primary);flex:none}
+.file-picker span{display:flex;flex-direction:column;gap:2px}
+.file-picker b{color:#334155;font-size:13px}
+.file-picker small{color:#64748b;font-size:11px}
+.file-current{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #dbe3ef;border-radius:8px;background:#fff}
+.file-current>a{display:flex;align-items:center;gap:8px;min-width:0;flex:1;color:var(--primary);text-decoration:none;font-size:12px;font-weight:600}
+.file-current>a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-current svg{width:15px;height:15px;flex:none}
+.file-remove{width:28px;height:28px;padding:0!important;display:inline-flex!important;align-items:center;justify-content:center;border:0!important;border-radius:6px!important;background:#fef2f2!important;color:var(--bad)!important}
 .phone-field{display:flex;align-items:center;width:100%;border:1px solid #d6dce6;border-radius:8px;background:#fff;overflow:hidden}
 .phone-field:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px rgba(82,114,190,.12)}
 .phone-field>span{height:36px;display:flex;align-items:center;padding:0 10px;border-right:1px solid #d6dce6;background:#f8fafc;color:#475569;font-weight:600;white-space:nowrap}
