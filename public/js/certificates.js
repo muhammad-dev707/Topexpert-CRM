@@ -1,22 +1,5 @@
 import { S, esc, ico, load, by, nameOf, table, tableEvents, resetPage, modal, formHTML, readForm, save, archive, confirmBox, toast, todayISO, fdate } from './core.js';
 
-let ocrLoading = null;
-const loadScript = (src, key) => new Promise((resolve, reject) => {
-  if (window[key]) return resolve(window[key]);
-  const existing = [...document.scripts].find(s => s.src === src);
-  if (existing) { existing.addEventListener('load', () => resolve(window[key]), { once: true }); existing.addEventListener('error', reject, { once: true }); return; }
-  const script = document.createElement('script'); script.src = src; script.onload = () => resolve(window[key]); script.onerror = reject; document.head.appendChild(script);
-});
-
-const normalizeText = value => String(value || '').toLocaleLowerCase().replace(/['’`]/g, '').replace(/[^a-zA-Z0-9а-яА-ЯўқғҳЎҚҒҲ\s]/g, ' ').replace(/\s+/g, ' ').trim();
-
-const normalizeDate = value => {
-  const match = String(value || '').match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})/);
-  if (!match) return '';
-  const [, d, m, y] = match;
-  return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
-};
-
 const parseCertificateText = text => {
   const clean = String(text || '').replace(/\r/g, '\n');
   const data = {};
@@ -53,28 +36,6 @@ const parseCertificateText = text => {
   return data;
 };
 
-const renderCertificateCanvas = async file => {
-  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', 'pdfjsLib');
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
-    const page = await pdf.getPage(1);
-    const viewport = page.getViewport({ scale: 2 });
-    const canvas = document.createElement('canvas');
-    canvas.width = viewport.width; canvas.height = viewport.height;
-    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-    return canvas;
-  }
-  return file;
-};
-
-const recognizeCertificate = async file => {
-  await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js', 'Tesseract');
-  const source = await renderCertificateCanvas(file);
-  const result = await window.Tesseract.recognize(source, 'eng+rus', { logger: () => {} });
-  return result.data?.text || '';
-};
-
 export function certificates(root) {
   const st = { groupId: '', q: '' };
   const certs = () => S.data.certificates || [];
@@ -97,7 +58,7 @@ export function certificates(root) {
     ];
     modal({
       title: certificate ? 'Sertifikatni tahrirlash' : 'Sertifikat qo\'shish', size: 'lg', okText: 'Saqlash',
-      body: formHTML(fields, certificate || { studentId: studentId || '', date: todayISO() }) + `<div class="certificate-ocr"><button type="button" class="btn" data-ocr-cert>${ico('search')} Fayldan ma'lumotlarni olish</button><span data-ocr-status class="muted"></span></div>`,
+      body: formHTML(fields, certificate || { studentId: studentId || '', date: todayISO() }),
       onMount: ov => {
         const studentSelect = ov.querySelector('[name="studentId"]');
         const details = document.createElement('div');
@@ -122,55 +83,7 @@ export function certificates(root) {
         studentSelect.addEventListener('change', updateDetails);
         updateStudents();
 
-        const ocrButton = ov.querySelector('[data-ocr-cert]');
-        const ocrStatus = ov.querySelector('[data-ocr-status]');
-        const fileInput = ov.querySelector('[name="file"]');
-        const readCertificate = async () => {
-          const file = fileInput?.files?.[0];
-          if (!file) { if (ocrStatus) ocrStatus.textContent = 'Avval sertifikat faylini tanlang'; return; }
-          if (ocrLoading) return;
-          try {
-            if (ocrStatus) ocrStatus.textContent = 'OCR orqali o‘qilmoqda...';
-            ocrLoading = recognizeCertificate(file);
-            const text = await ocrLoading;
-            const parsed = parseCertificateText(text);
-
-            const setField = (key, value) => { if (value !== undefined && value !== null && value !== '') { const el = ov.querySelector(`[name="${key}"]`); if (el) { el.value = String(value); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } } };
-            setField('number', parsed.number);
-            setField('date', parsed.date);
-            setField('validUntil', parsed.validUntil);
-            setField('course', parsed.course);
-            setField('language', parsed.language);
-            setField('level', parsed.level);
-            setField('listening', parsed.listening);
-            setField('reading', parsed.reading);
-            setField('writing', parsed.writing);
-            setField('speaking', parsed.speaking);
-            setField('overall', parsed.overall);
-
-            const normalizedText = normalizeText(text);
-            let best = null;
-            let bestScore = 0;
-            for (const student of S.data.students || []) {
-              const name = normalizeText(student.fullname);
-              const terms = name.split(' ').filter(Boolean);
-              const score = terms.filter(term => normalizedText.includes(term)).length;
-              if (score > bestScore) { bestScore = score; best = student; }
-            }
-            if (best && bestScore >= 2) {
-              studentSelect.value = String(best.id);
-              updateDetails();
-            }
-            const found = ['number', 'date', 'validUntil', 'language', 'level', 'overall'].filter(key => parsed[key] !== undefined && parsed[key] !== null && parsed[key] !== '').length;
-            if (ocrStatus) ocrStatus.textContent = found ? `Ma’lumotlar topildi: ${found} ta maydon. Tekshirib saqlang.` : 'Matn topildi, ammo maydonlar aniqlanmadi. Ma’lumotlarni qo‘lda tekshiring.';
-          } catch (error) {
-            if (ocrStatus) ocrStatus.textContent = 'OCR bajarilmadi: ' + (error.message || 'Faylni o‘qib bo‘lmadi');
-          } finally {
-            ocrLoading = null;
-          }
-        };
-        ocrButton?.addEventListener('click', readCertificate);
-        fileInput?.addEventListener('change', () => setTimeout(readCertificate, 350));
+        void ov.querySelector('[name="file"]');
         if (certificate) studentSelect.value = String(certificate.studentId);
         else if (studentId) studentSelect.value = String(studentId);
         updateDetails();
