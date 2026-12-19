@@ -90,6 +90,11 @@ export function fieldHTML(f, v) {
       inp = `<div class="chk" data-multi="${f.key}">${opts.map(o => `<label><input type="checkbox" value="${esc(o.value)}" ${cur.includes(String(o.value)) ? 'checked' : ''}>${esc(o.label)}</label>`).join('')}</div>`; break;
     }
     case 'checkbox': return `<div class="fld ${f.full ? 'full' : ''}"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" name="${f.key}" ${val === true || val === 'true' ? 'checked' : ''}> ${f.label}</label></div>`;
+    case 'district': {
+      const districtOptions = val ? [val] : [];
+      inp = `<select id="${id}" name="${f.key}" data-district-region="${esc(f.regionKey || 'region')}" ${f.required ? 'required' : ''}><option value="">${esc(f.placeholder || 'Tumanni tanlang')}</option>${districtOptions.map(x => `<option value="${esc(x)}" selected>${esc(x)}</option>`).join('')}</select>`;
+      break;
+    }
     default:
       if (f.type === 'tel') {
         const rawPhone = String(val || '').startsWith('+998') ? String(val).replace(/^\+998\s*/, '') : String(val || '').replace(/\D/g, '').replace(/^998/, '').slice(0, 9);
@@ -105,6 +110,19 @@ export function fieldHTML(f, v) {
 export const formHTML = (fields, rec = {}) => {
   const html = `<form class="form-grid" onsubmit="return false">${fields.map(f => fieldHTML(f, rec[f.key])).join('')}</form>`;
   queueMicrotask(() => {
+    document.querySelectorAll('select[name="region"][data-district-region], select[name="region"]').forEach(regionSelect => {
+      const form = regionSelect.closest('form');
+      const districtSelect = form?.querySelector('select[name="district"]');
+      if (!districtSelect) return;
+      const updateDistrict = () => {
+        const region = regionSelect.value;
+        const current = districtSelect.value;
+        const districts = globalThis.DISTRICT_OPTIONS?.[region] || [];
+        districtSelect.innerHTML = `<option value="">Tumanni tanlang</option>${districts.map(x => `<option value="${esc(x)}" ${x === current ? 'selected' : ''}>${esc(x)}</option>`).join('')}`;
+      };
+      regionSelect.addEventListener('change', updateDistrict);
+      updateDistrict();
+    });
     document.querySelectorAll('.phone-field input').forEach(input => {
       if (input.dataset.phoneBound) return;
       input.dataset.phoneBound = '1';

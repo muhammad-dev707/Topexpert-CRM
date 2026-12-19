@@ -6,6 +6,23 @@ export const DEPARTMENTS = ['Boshqaruv', 'Moliya', "Sotuv bo'limi", "Marketing b
 export const POSITIONS = ['Direktor', "Direktor o'rinbosari", "O'qituvchi", 'Metodist', 'Kurator', 'Bosh buxgalter', 'Buxgalter', 'Kassir', 'Menejer', 'Administrator', 'HR mutaxassisi', 'Marketolog', 'Texnik xodim', 'Boshqa'];
 export const WORK_FORMS = ['Asosiy ish joyi', "O'rindoshlik (ichki)", "O'rindoshlik (tashqi)", 'Soatbay'];
 export const RATES = ['0.25', '0.5', '0.75', '1', '1.25', '1.5'];
+export const DISTRICTS = {
+  'Toshkent shahri': ['Bektemir tumani', 'Chilonzor tumani', 'Mirobod tumani', 'Mirzo Ulug‘bek tumani', 'Olmazor tumani', 'Sergeli tumani', 'Shayxontohur tumani', 'Uchtepa tumani', 'Yakkasaroy tumani', 'Yangihayot tumani', 'Yashnobod tumani', 'Yunusobod tumani'],
+  'Toshkent viloyati': ['Angren shahri', 'Bekobod tumani', 'Bo‘ka tumani', 'Chinoz tumani', 'Ohangaron tumani', 'Oqqo‘rg‘on tumani', 'Parkent tumani', 'Piskent tumani', 'Qibray tumani', 'Quyichirchiq tumani', 'O‘rtachirchiq tumani', 'Zangiota tumani', 'Yuqorichirchiq tumani'],
+  "Andijon viloyati": ['Andijon tumani', 'Asaka tumani', 'Baliqchi tumani', 'Bo‘z tumani', 'Buloqboshi tumani', 'Izboskan tumani', 'Jalaquduq tumani', 'Marhamat tumani', 'Oltinko‘l tumani', 'Paxtaobod tumani', 'Shahrixon tumani', 'Ulug‘nor tumani', 'Xo‘jaobod tumani'],
+  "Buxoro viloyati": ['Buxoro tumani', 'G‘ijduvon tumani', 'Jondor tumani', 'Kogon tumani', 'Olot tumani', 'Peshku tumani', 'Qorako‘l tumani', 'Qorovulbozor tumani', 'Romitan tumani', 'Shofirkon tumani', 'Vobkent tumani'],
+  "Farg'ona viloyati": ['Beshariq tumani', 'Bog‘dod tumani', 'Buvayda tumani', 'Dang‘ara tumani', 'Farg‘ona tumani', 'Furqat tumani', 'Qo‘shtepa tumani', 'Quva tumani', 'Rishton tumani', 'So‘x tumani', 'Toshloq tumani', 'Uchko‘prik tumani', 'Yozyovon tumani'],
+  "Jizzax viloyati": ['Arnasoy tumani', 'Baxmal tumani', 'Do‘stlik tumani', 'Forish tumani', 'G‘allaorol tumani', 'Jizzax tumani', 'Mirzacho‘l tumani', 'Paxtakor tumani', 'Sharof Rashidov tumani', 'Yangiobod tumani', 'Zarbdor tumani', 'Zafarobod tumani'],
+  "Xorazm viloyati": ['Bog‘ot tumani', 'Gurlan tumani', 'Qo‘shko‘pir tumani', 'Shovot tumani', 'Urganch tumani', 'Xazorasp tumani', 'Xiva tumani', 'Xonqa tumani', 'Yangiariq tumani', 'Yangibozor tumani'],
+  "Namangan viloyati": ['Chortoq tumani', 'Chust tumani', 'Kosonsoy tumani', 'Mingbuloq tumani', 'Namangan tumani', 'Norin tumani', 'Pop tumani', 'To‘raqo‘rg‘on tumani', 'Uchqo‘rg‘on tumani', 'Uychi tumani', 'Yangiqo‘rg‘on tumani'],
+  "Navoiy viloyati": ['Karmana tumani', 'Konimex tumani', 'Navbahor tumani', 'Navoiy tumani', 'Nurota tumani', 'Qiziltepa tumani', 'Tomdi tumani', 'Uchquduq tumani', 'Xatirchi tumani'],
+  "Qashqadaryo viloyati": ['Chiroqchi tumani', 'Dehqonobod tumani', 'G‘uzor tumani', 'Kasbi tumani', 'Kitob tumani', 'Koson tumani', 'Mirishkor tumani', 'Muborak tumani', 'Nishon tumani', 'Qamashi tumani', 'Qarshi tumani', 'Shahrisabz tumani', 'Yakkabog‘ tumani'],
+  "Samarqand viloyati": ['Bulung‘ur tumani', 'Ishtixon tumani', 'Jomboy tumani', 'Kattaqo‘rg‘on tumani', 'Narpay tumani', 'Nurobod tumani', 'Pastdarg‘om tumani', 'Paxtachi tumani', 'Payariq tumani', 'Qo‘shrabot tumani', 'Samarqand tumani', 'Toyloq tumani', 'Urgut tumani'],
+  "Sirdaryo viloyati": ['Boyovut tumani', 'Guliston tumani', 'Mirzaobod tumani', 'Oqoltin tumani', 'Sardoba tumani', 'Sayxunobod tumani', 'Sirdaryo tumani', 'Xovos tumani'],
+  "Surxondaryo viloyati": ['Angor tumani', 'Boysun tumani', 'Denov tumani', 'Jarqo‘rg‘on tumani', 'Muzrabot tumani', 'Oltinsoy tumani', 'Qiziriq tumani', 'Qumqo‘rg‘on tumani', 'Sariosiyo tumani', 'Sherobod tumani', 'Sho‘rchi tumani', 'Termiz tumani', 'Uzun tumani'],
+  "Qoraqalpog‘iston Respublikasi": ['Amudaryo tumani', 'Beruniy tumani', 'Chimboy tumani', 'Ellikqala tumani', 'Kegeyli tumani', 'Mo‘ynoq tumani', 'Nukus tumani', 'Qonliko‘l tumani', 'Qo‘ng‘irot tumani', 'Shumanay tumani', 'Taxtako‘pir tumani', 'To‘rtko‘l tumani', 'Xo‘jayli tumani']
+};
+globalThis.DISTRICT_OPTIONS = DISTRICTS;
 
 export const staffFields = kind => [
   { type: 'section', key: '_s1', label: "Shaxsiy ma'lumotlar" },
@@ -18,17 +35,17 @@ export const staffFields = kind => [
   { key: 'nation', label: 'Millati', type: 'select', options: NATIONS, placeholder: 'Millatni tanlang' },
   { key: 'citizenship', label: 'Fuqarolik', type: 'select', options: CITIZENSHIP, placeholder: 'Fuqarolikni tanlang' },
   { key: 'region', label: 'Viloyat', type: 'select', options: REGIONS, placeholder: 'Viloyatni tanlang' },
-  { key: 'district', label: 'Tuman' },
+  { key: 'district', label: 'Tuman', type: 'district', regionKey: 'region', options: [], placeholder: 'Avval viloyatni tanlang' },
   { key: 'mahalla', label: 'Mahalla' },
   { key: 'gender', label: 'Jinsi', type: 'select', options: ['Erkak', 'Ayol'] },
   { key: 'address', label: 'Manzil', full: true },
   { type: 'section', key: '_s2', label: "Xodim ma'lumotlari" },
-  { key: 'phone', label: 'Telefon raqami', type: 'tel', required: true, placeholder: '+998 (__) ___ __ __' },
+  { key: 'phone', label: 'Telefon raqami', type: 'tel', required: true, placeholder: '90 123-45-67' },
+  { key: 'phone2', label: 'Qo‘shimcha telefon raqami', type: 'tel', placeholder: '90 123-45-67' },
   { key: 'department', label: "Bo'limi", type: 'select', options: DEPARTMENTS, required: true, placeholder: "Bo'limni tanlang" },
   { key: 'position', label: 'Lavozimi', type: 'select', options: POSITIONS, required: true },
   { key: 'workForm', label: 'Mehnat shakli', type: 'select', options: WORK_FORMS, required: true, placeholder: 'Mehnat shaklini tanlang' },
   { key: 'rate', label: 'Mehnat stavkasi', type: 'select', options: RATES, required: true, placeholder: 'Mehnat stavkasini tanlang' },
-  { key: 'roleIds', label: 'Rollar (tizimdagi ruxsatlar)', type: 'multi', ref: 'roles', required: kind === 'worker' },
   { type: 'section', key: '_s3', label: 'Tizim va ish haqi' },
   { key: 'password', label: 'Parol (yangi)', type: 'password', placeholder: "Bo'sh qoldirsangiz o'zgarmaydi" },
   { key: 'salary', label: kind === 'teacher' ? 'Ish haqi (foiz yoki summa)' : 'Ish haqi', type: 'number' },

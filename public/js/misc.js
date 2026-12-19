@@ -83,7 +83,7 @@ export const feedbackPage = crudPage({ id: 'fb', col: 'feedback', title: 'Taklif
 
 // ---- Profil
 export function profile(root) {
-  root.innerHTML = `<div class="page-head"><h2>Profil va hisob</h2></div><div class="card" style="max-width:520px"><dl class="kv" style="margin-bottom:16px"><dt>FISH</dt><dd>${esc(S.user.fullname)}</dd><dt>Telefon</dt><dd>${esc(S.user.phone || '')}</dd><dt>Lavozim</dt><dd>${esc(nameOf('roles', S.user.roleId))}</dd></dl>
+  root.innerHTML = `<div class="page-head"><h2>Profil va hisob</h2></div><div class="card" style="max-width:520px"><dl class="kv" style="margin-bottom:16px"><dt>FISH</dt><dd>${esc(S.user.fullname)}</dd><dt>Telefon</dt><dd>${esc(S.user.phone || '')}${S.user.phone2 ? `<br><small class="muted">Qo‘shimcha: ${esc(S.user.phone2)}</small>` : ''}</dd><dt>Lavozim</dt><dd>${esc(S.user.position || nameOf('roles', S.user.roleId))}</dd></dl>
     <h4 style="margin-bottom:8px">Parolni o'zgartirish</h4><div class="fld"><label>Yangi parol</label><input type="password" id="np" style="width:100%"></div><button class="btn primary" id="sp" style="margin-top:10px">Saqlash</button>
     <hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><button class="btn" id="bk">${ico('download')} Ma'lumotlar zaxira nusxasini yuklab olish (JSON)</button></div>`;
   root.querySelector('#sp').onclick = async () => { const p = root.querySelector('#np').value; if (p.length < 6) return toast("Parol kamida 6 belgi bo'lsin", 'err'); await api('/api/password', 'POST', { col: S.user.isTeacher ? 'teachers' : 'workers', id: S.user.id, password: p }); toast('Parol yangilandi', 'ok'); root.querySelector('#np').value = ''; };
