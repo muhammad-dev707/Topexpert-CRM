@@ -90,7 +90,13 @@ export function fieldHTML(f, v) {
       inp = `<div class="chk" data-multi="${f.key}">${opts.map(o => `<label><input type="checkbox" value="${esc(o.value)}" ${cur.includes(String(o.value)) ? 'checked' : ''}>${esc(o.label)}</label>`).join('')}</div>`; break;
     }
     case 'checkbox': return `<div class="fld ${f.full ? 'full' : ''}"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" name="${f.key}" ${val === true || val === 'true' ? 'checked' : ''}> ${f.label}</label></div>`;
-    default: inp = `<input id="${id}" name="${f.key}" type="${f.type || 'text'}" value="${esc(val)}" placeholder="${esc(f.placeholder || '')}" ${f.step ? `step="${f.step}"` : ''}>`;
+    default:
+      if (f.type === 'tel') {
+        const phoneValue = String(val || '').startsWith('+998') ? String(val).replace(/^\+998\s*/, '') : String(val || '').replace(/\D/g, '').replace(/^998/, '');
+        inp = `<span class="phone-field"><span>+998</span><input id="${id}" name="${f.key}" type="tel" inputmode="numeric" maxlength="9" value="${esc(phoneValue)}" placeholder="${esc(f.placeholder || '90 123-45-67')}" ${f.step ? `step="${f.step}"` : ''}></span>`;
+      } else {
+        inp = `<input id="${id}" name="${f.key}" type="${f.type || 'text'}" value="${esc(val)}" placeholder="${esc(f.placeholder || '')}" ${f.step ? `step="${f.step}"` : ''}>`;
+      }
   }
   return `<div class="fld ${f.full || ['textarea', 'multi', 'days'].includes(f.type) ? 'full' : ''}">${lab}${inp}</div>`;
 }
@@ -102,6 +108,11 @@ export function readForm(root, fields) {
     if (f.type === 'multi' || f.type === 'days') { out[f.key] = [...root.querySelectorAll(`[data-multi="${f.key}"] input:checked`)].map(i => f.ref || (f.options && typeof f.options[0] === 'object') ? Number(i.value) || i.value : i.value); if (f.required && !out[f.key].length) throw new Error(`"${f.label}" tanlanishi shart`); continue; }
     const el = root.querySelector(`[name="${f.key}"]`); if (!el) continue;
     let v = el.type === 'checkbox' ? el.checked : el.value;
+    if (f.type === 'tel') {
+      const digits = String(v || '').replace(/\D/g, '').replace(/^998/, '').slice(0, 9);
+      if (digits) v = '+998 ' + digits;
+      if (f.required && digits.length !== 9) throw new Error(`"${f.label}" to'liq telefon raqam bo'lishi kerak (+998 va 9 raqam)`);
+    }
     if (el.type === 'number') v = v === '' ? null : Number(v);
     else if (f.type === 'select' && f.ref && v !== '') v = Number(v);
     else if (f.type === 'select' && f.numeric && v !== '') v = Number(v);
