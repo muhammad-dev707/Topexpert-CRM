@@ -64,11 +64,35 @@ export function certificates(root) {
 
     root.innerHTML = `<div class="page-head"><h2>Sertifikatlar</h2><div class="sp"></div><button class="btn primary" data-add-global>${ico('plus')} Sertifikat qo‘shish</button></div>
       <div class="card"><div class="filters"><select data-group><option value="">Barcha guruhlar</option>${S.data.groups.map(g => `<option value="${g.id}" ${String(g.id) === String(st.groupId) ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select><input data-q placeholder="Talaba F.I.O bo‘yicha" value="${esc(st.q)}"></div>
-      ${table({ id: 'certificates', cols, rows: studentRows, perPage: 25, empty: 'Talaba topilmadi' })}</div>`;
+      <div data-certificate-table>${table({ id: 'certificates', cols, rows: studentRows, perPage: 25, empty: 'Talaba topilmadi' })}</div></div>`;
 
     tableEvents(root, draw);
     root.querySelector('[data-group]').onchange = e => { st.groupId = e.target.value; resetPage('certificates'); draw(); };
-    root.querySelector('[data-q]').oninput = e => { st.q = e.target.value; resetPage('certificates'); draw(); };
+    const search = root.querySelector('[data-q]');
+    if (search) {
+      search.oninput = e => {
+        st.q = e.target.value;
+        resetPage('certificates');
+        const cursor = search.selectionStart;
+        let filtered = (S.data.students || []).filter(s => {
+          if (st.groupId) {
+            if (!(S.data.enrollments || []).some(enr => Number(enr.studentId) === Number(s.id) && Number(enr.groupId) === Number(st.groupId))) return false;
+          }
+          return !st.q || String(s.fullname || '').toLowerCase().includes(st.q.toLowerCase());
+        }).map(s => {
+          const enr = (S.data.enrollments || []).find(e => Number(e.studentId) === Number(s.id) && (!st.groupId || Number(e.groupId) === Number(st.groupId)));
+          return { ...s, _groupId: enr?.groupId, certificate: certs().find(c => Number(c.studentId) === Number(s.id)) };
+        });
+        const tableHost = root.querySelector('[data-certificate-table]');
+        if (tableHost) tableHost.innerHTML = table({ id: 'certificates', cols, rows: filtered, perPage: 25, empty: 'Talaba topilmadi' });
+        tableEvents(root, draw);
+        root.querySelectorAll('[data-add-cert]').forEach(b => b.onclick = () => { const [studentId, groupId] = b.dataset.addCert.split('|'); openAdd(Number(studentId), Number(groupId)); });
+        root.querySelectorAll('[data-edit-cert]').forEach(b => b.onclick = () => { const certificate = certs().find(c => String(c.id) === b.dataset.editCert); if (certificate) openEdit(certificate); });
+        root.querySelectorAll('[data-del-cert]').forEach(b => b.onclick = () => confirmBox('Sertifikat o‘chirilsinmi?', async () => { await archive('certificates', Number(b.dataset.delCert)); await load(); draw(); }, 'O‘chirish'));
+        search.focus();
+        search.setSelectionRange(cursor, cursor);
+      };
+    }
     root.querySelector('[data-add-global]').onclick = () => openAdd();
     root.querySelectorAll('[data-add-cert]').forEach(b => b.onclick = () => { const [studentId, groupId] = b.dataset.addCert.split('|'); openAdd(Number(studentId), Number(groupId)); });
     root.querySelectorAll('[data-edit-cert]').forEach(b => b.onclick = () => {
