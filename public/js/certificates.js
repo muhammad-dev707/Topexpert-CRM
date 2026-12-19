@@ -75,7 +75,7 @@ export function certificates(root) {
         const updateStudents = () => {
           const current = Number(studentSelect.value);
           const matches = (S.data.students || []).slice().sort((a, b) => String(a.fullname).localeCompare(String(b.fullname)));
-          studentSelect.innerHTML = '<option value="">Talabani tanlang</option>' + matches.slice(0, 100).map(s => `<option value="${s.id}" ${s.id === current ? 'selected' : ''}>${esc(s.fullname)}</option>`).join('');
+          studentSelect.innerHTML = '<option value="">Talabani tanlang</option>' + matches.map(s => `<option value="${s.id}" ${s.id === current ? 'selected' : ''}>${esc(s.fullname)}</option>`).join('');
           if (current && matches.some(s => s.id === current)) studentSelect.value = String(current);
           updateDetails();
         };
@@ -85,7 +85,15 @@ export function certificates(root) {
 
         void ov.querySelector('[name="file"]');
         if (certificate) studentSelect.value = String(certificate.studentId);
-        else if (studentId) studentSelect.value = String(studentId);
+        else if (studentId) {
+          const forcedId = Number(studentId);
+          studentSelect.value = String(forcedId);
+          requestAnimationFrame(() => {
+            studentSelect.value = String(forcedId);
+            studentSelect.dispatchEvent(new Event('change', { bubbles: true }));
+            updateDetails();
+          });
+        }
         updateDetails();
       },
       onOk: async (ov, close) => {
@@ -153,7 +161,10 @@ export function certificates(root) {
         const tableHost = root.querySelector('[data-certificate-table]');
         if (tableHost) tableHost.innerHTML = table({ id: 'certificates', cols, rows: filtered, perPage: 25, empty: 'Talaba topilmadi' });
         tableEvents(root, draw);
-        root.querySelectorAll('[data-add-cert]').forEach(b => b.onclick = () => { const [studentId, groupId] = b.dataset.addCert.split('|'); openAdd(Number(studentId), Number(groupId)); });
+        root.querySelectorAll('[data-add-cert]').forEach(b => b.onclick = () => {
+          const [studentId, groupId] = b.dataset.addCert.split('|');
+          openAdd(Number(studentId), Number(groupId));
+        });
         root.querySelectorAll('[data-edit-cert]').forEach(b => b.onclick = () => { const certificate = certs().find(c => String(c.id) === b.dataset.editCert); if (certificate) openEdit(certificate); });
         root.querySelectorAll('[data-del-cert]').forEach(b => b.onclick = () => confirmBox('Sertifikat o‘chirilsinmi?', async () => { await archive('certificates', Number(b.dataset.delCert)); await load(); draw(); }, 'O‘chirish'));
         search.focus();
