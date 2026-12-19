@@ -49,7 +49,6 @@ export const staffFields = kind => [
   { key: 'rate', label: 'Mehnat stavkasi', type: 'select', options: RATES, required: true, placeholder: 'Mehnat stavkasini tanlang' },
   { type: 'section', key: '_s3', label: 'Tizim va ish haqi' },
   { key: 'password', label: 'Parol (yangi)', type: 'password', placeholder: "Bo'sh qoldirsangiz o'zgarmaydi" },
-  { key: 'salary', label: kind === 'teacher' ? 'Ish haqi (foiz yoki summa)' : 'Ish haqi', type: 'number' },
   ...(kind === 'teacher' ? [{ key: 'tgChatId', label: 'Telegram chat ID' }] : []),
   { key: 'note', label: 'Izoh', type: 'textarea' },
 ];
