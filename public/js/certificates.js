@@ -6,8 +6,8 @@ export function certificates(root) {
 
   const openAdd = (studentId = null, groupId = null, certificate = null) => {
     const fields = [
-      { key: 'groupId', label: 'Guruh', type: 'select', ref: 'groups', required: true },
-      { key: 'studentId', label: 'Talaba', type: 'select', ref: 'students', refLabel: 'fullname', required: true },
+      { key: 'studentSearch', label: 'Talaba F.I.O', required: true },
+      { key: 'studentId', label: 'Mos talaba', type: 'select', required: true },
       { key: 'number', label: 'Sertifikat raqami', required: true },
       { key: 'date', label: 'Berilgan sana', type: 'date', required: true, default: todayISO() },
       { key: 'course', label: 'Yo\'nalish / kurs' },
@@ -15,22 +15,48 @@ export function certificates(root) {
     ];
     modal({
       title: certificate ? 'Sertifikatni tahrirlash' : 'Sertifikat qo\'shish', size: 'lg', okText: 'Saqlash',
-      body: formHTML(fields, certificate || { groupId: groupId || st.groupId || '', studentId: studentId || '', date: todayISO() }),
+      body: formHTML(fields, certificate || { studentSearch: '', studentId: studentId || '', date: todayISO() }),
       onMount: ov => {
-        const groupSelect = ov.querySelector('[name="groupId"]');
+        const search = ov.querySelector('[name="studentSearch"]');
         const studentSelect = ov.querySelector('[name="studentId"]');
-        const updateStudents = () => {
-          const gid = Number(groupSelect.value);
-          const ids = new Set((S.data.enrollments || []).filter(e => Number(e.groupId) === gid).map(e => Number(e.studentId)));
-          const current = studentSelect.value;
-          studentSelect.innerHTML = '<option value="">Talabani tanlang</option>' + (S.data.students || []).filter(s => ids.has(Number(s.id))).sort((a, b) => String(a.fullname).localeCompare(String(b.fullname))).map(s => `<option value="${s.id}" ${String(s.id) === current ? 'selected' : ''}>${esc(s.fullname)}</option>`).join('');
+        const details = document.createElement('div');
+        details.className = 'student-certificate-details';
+        studentSelect.closest('.fld')?.after(details);
+
+        const updateDetails = () => {
+          const student = (S.data.students || []).find(s => Number(s.id) === Number(studentSelect.value));
+          if (!student) { details.innerHTML = ''; return; }
+          const enrollment = (S.data.enrollments || []).find(e => Number(e.studentId) === Number(student.id));
+          details.innerHTML = `<div><b>${esc(student.fullname)}</b><span>${esc(student.phone || 'Telefon yo‘q')}</span></div><div><small>Guruh</small><b>${esc(nameOf('groups', enrollment?.groupId))}</b></div>`;
         };
-        groupSelect.addEventListener('change', updateStudents);
-        if (studentId) updateStudents();
+
+        const updateStudents = () => {
+          const query = String(search.value || '').trim().toLowerCase();
+          const current = Number(studentSelect.value);
+          const matches = (S.data.students || []).filter(s => !query || String(s.fullname || '').toLowerCase().includes(query)).sort((a, b) => String(a.fullname).localeCompare(String(b.fullname)));
+          studentSelect.innerHTML = '<option value="">Talabani tanlang</option>' + matches.slice(0, 100).map(s => `<option value="${s.id}" ${s.id === current ? 'selected' : ''}>${esc(s.fullname)}</option>`).join('');
+          if (current && matches.some(s => s.id === current)) studentSelect.value = String(current);
+          updateDetails();
+        };
+
+        search.addEventListener('input', updateStudents);
+        studentSelect.addEventListener('change', updateDetails);
+        if (certificate) {
+          const student = by('students', certificate.studentId);
+          if (student) search.value = student.fullname;
+        } else if (studentId) {
+          const student = by('students', studentId);
+          if (student) search.value = student.fullname;
+        }
+        updateStudents();
+        if (studentId) studentSelect.value = String(studentId);
+        updateDetails();
       },
       onOk: async (ov, close) => {
         const d = readForm(ov, fields);
-        await save('certificates', { ...(certificate || {}), ...d, groupId: Number(d.groupId), studentId: Number(d.studentId), issuedAt: d.date });
+        const studentIdToSave = Number(d.studentId);
+        const enrollment = (S.data.enrollments || []).find(e => Number(e.studentId) === studentIdToSave);
+        await save('certificates', { ...(certificate || {}), ...d, studentId: studentIdToSave, groupId: enrollment?.groupId || certificate?.groupId || null, issuedAt: d.date });
         await load();
         toast(certificate ? 'Sertifikat yangilandi' : 'Sertifikat qo\'shildi', 'ok');
         setTimeout(draw, 0);
