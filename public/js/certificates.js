@@ -28,12 +28,13 @@ export function certificates(root) {
         groupSelect.addEventListener('change', updateStudents);
         if (studentId) updateStudents();
       },
-      onOk: async ov => {
+      onOk: async (ov, close) => {
         const d = readForm(ov, fields);
         await save('certificates', { ...(certificate || {}), ...d, groupId: Number(d.groupId), studentId: Number(d.studentId), issuedAt: d.date });
         await load();
         toast(certificate ? 'Sertifikat yangilandi' : 'Sertifikat qo\'shildi', 'ok');
-        draw();
+        setTimeout(draw, 0);
+        return true;
       }
     });
   };
