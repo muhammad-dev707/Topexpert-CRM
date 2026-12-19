@@ -24,11 +24,15 @@ function lessonsOn(date, day, sem) {
   const all = TT();
   const ov = all.filter(r => r.date === date);
   const hidden = new Set(ov.map(o => o.baseId).filter(Boolean));
-  const base = all.filter(r => !r.date && semOfRec(r) === sem && r.day === day && (!r.from || r.from <= date) && (!r.to || date <= r.to) && !hidden.has(r.id));
+  const base = all.filter(r => !r.date && !r.cancel && semOfRec(r) === sem && r.day === day && (!r.from || r.from <= date) && (!r.to || date <= r.to) && !hidden.has(r.id));
   return [...base, ...ov.filter(o => !o.cancel)];
 }
 const overlap = (a1, a2, b1, b2) => (a1 || '0000') <= (b2 || '9999') && (b1 || '0000') <= (a2 || '9999');
-const hit = (rec, x) => x.groupId !== rec.groupId && Number(x.slot) === Number(rec.slot) && ((rec.teacherId && x.teacherId === rec.teacherId) || (rec.roomId && x.roomId === rec.roomId));
+const hit = (rec, x) => x.groupId !== rec.groupId && Number(x.slot) === Number(rec.slot) && (
+  (rec.teacherId && (x.teacherId === rec.teacherId || x.teacherIdB === rec.teacherId)) ||
+  (rec.teacherIdB && (x.teacherId === rec.teacherIdB || x.teacherIdB === rec.teacherIdB)) ||
+  (rec.roomId && x.roomId === rec.roomId)
+);
 const clashOnDate = (rec, date, ignore = []) => lessonsOn(date, rec.day, rec.sem).find(x => !ignore.includes(x.id) && hit(rec, x));
 const clashBase = (rec, from, to, ignore = []) => TT().find(x => !x.date && !ignore.includes(x.id) && semOfRec(x) === rec.sem && x.day === rec.day && overlap(x.from, x.to, from, to) && hit(rec, x));
 const clashMsg = (c, d) => `${c.teacherId === d.teacherId ? "O'qituvchi" : 'Xona'} band: ${nameOf('groups', c.groupId)} — ${nameOf('courses', c.courseId)} (${nameOf('rooms', c.roomId)})`;
@@ -204,7 +208,7 @@ function editLesson(r, date, sem, after) {
         toast(`${added} ta dars qo\'shildi${skipped ? `, ${skipped} tasi band yoki mavjud` : ''}`, added ? 'ok' : 'err');
       });
       act('undoOne', async () => { await api(`/api/timetable/${r.id}?hard=1`, 'DELETE'); toast('Asl dars qaytarildi'); });
-      act('cancelOne', async () => { await api(`/api/timetable/${r.id}`, 'PUT', { ...r, cancel: true }); toast(`${fd(date)} kuni dars bekor qilindi`); });
+      act('cancelOne', async () => { await api('/api/timetable', 'POST', { sem, groupId: r.groupId, day: r.day, slot: r.slot, courseId: r.courseId, teacherId: r.teacherId, roomId: r.roomId, sub: r.sub, date, baseId: r.id, cancel: true }); toast(`${fd(date)} kuni dars bekor qilindi`); });
     } });
 }
 

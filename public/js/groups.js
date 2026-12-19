@@ -7,6 +7,8 @@ export const groupFields = () => [
   { key: 'name', label: 'Guruh (sinf) nomi', required: true, placeholder: 'Masalan: 101-guruh' },
   { key: 'directionId', label: "Yo'nalish", type: 'select', ref: 'directions', required: true },
   { key: 'telegram', label: 'Telegram guruhi', placeholder: 'https://t.me/... yoki @guruh' },
+  { key: 'teacherId', label: 'Asosiy o\'qituvchi', type: 'select', ref: 'teachers', refLabel: 'fullname' },
+  { key: 'roomId', label: 'Xona', type: 'select', ref: 'rooms' },
   { key: 'startDate', label: "O'quv yili boshlanishi", type: 'date' }, { key: 'endDate', label: "O'quv yili tugashi", type: 'date' },
   { key: 'days', label: 'Dars kunlari', type: 'days' },
   { key: 'note', label: 'Izoh', type: 'textarea' },

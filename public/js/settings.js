@@ -115,7 +115,7 @@ export function botPermission(root) {
 export function integration(root) {
   const items = [['Telegram bot', "Ota-onalarga baho va davomat xabarlari", 'msg'], ['SMS provayder', 'Eskiz.uz / Playmobile', 'mail'], ['Payme', "Onlayn to'lov", 'money'], ['Click', "Onlayn to'lov", 'money'], ['IP telefoniya', "Qo'ng'iroqlarni yozib olish", 'phone'], ['Google Sheets', 'Hisobotlarni eksport', 'list']];
   root.innerHTML = `<div class="page-head"><h2>Integratsiyalar</h2></div><div class="market">${items.map(([n, d, ic], i) => `<div class="card"><div class="kpi"><span class="ico" style="width:36px;height:36px">${ico(ic)}</span></div><h4>${n}</h4><p class="muted" style="margin:0 0 10px">${d}</p><button class="btn sm ${(S.data.settings[0]?.integr || {})[n] ? 'ok' : ''}" data-i="${n}">${(S.data.settings[0]?.integr || {})[n] ? 'Ulangan ✓' : 'Ulash'}</button></div>`).join('')}</div>`;
-  root.querySelectorAll('[data-i]').forEach(b => b.onclick = async () => { const st = S.data.settings[0]; const cur = { ...(st.integr || {}) }; cur[b.dataset.i] = !cur[b.dataset.i]; await save('settings', { ...st, integr: cur }); integration(root); });
+  root.querySelectorAll('[data-i]').forEach(b => b.onclick = async () => { const st = S.data.settings[0]; const cur = { ...(st.integr || st.integrations || {}) }; cur[b.dataset.i] = !cur[b.dataset.i]; await save('settings', { ...st, integr: cur, integrations: cur }); integration(root); });
 }
 export function billing(root) {
   const st = S.data.settings[0] || {};

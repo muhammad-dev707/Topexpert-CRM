@@ -71,13 +71,13 @@ export function openLid(lid, draw) {
   modal({ title: esc(lid.name), size: 'lg', okText: 'Saqlash', body: formHTML(fields, lid) + `<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ok" data-conv>${ico('grad')} Talabaga aylantirish</button><button class="btn" data-trial style="color:#0369a1">Sinov darsiga qo'shish</button><button class="btn" data-sms>${ico('mail')} SMS jo'natish</button><button class="btn danger" data-rm>${ico('trash')} Arxivga</button></div>`,
     onMount: (ov, close) => {
       ov.querySelector('[data-conv]').onclick = async () => {
-        const s = await save('students', { fullname: lid.name, phone: lid.phone, gender: '', tags: [], balance: 0, coins: 0, crystals: 0, note: lid.note || '', createdAt: new Date().toISOString() });
+        const s = await save('students', { fullname: lid.name, phone: lid.phone, gender: lid.gender || '', pinfl: lid.pinfl || '', passport: lid.passport || '', birthDate: lid.birthDate || '', parentPhone: lid.parentPhone || '', motherPhone: lid.motherPhone || '', directionId: lid.directionId || null, tags: lid.tags || [], balance: 0, coins: 0, crystals: 0, note: lid.note || '', createdAt: new Date().toISOString(), fromLid: lid.id });
         const fin = S.data.stages.find(x => x.name === "To'liq to'lov"); await save('lids', { ...lid, stageId: fin?.id || lid.stageId, stageChangedAt: new Date().toISOString() });
         toast('Talaba yaratildi', 'ok'); close(); location.hash = '#/students/' + s.id;
       };
       // Liddan sinov darsiga: talaba yaratiladi va guruhga «Sinov darsida» holatida qo'shiladi
       ov.querySelector('[data-trial]').onclick = async () => {
-        const s = await save('students', { fullname: lid.name, phone: lid.phone, gender: '', tags: [], balance: 0, coins: 0, crystals: 0, note: lid.note || '', createdAt: new Date().toISOString(), fromLid: lid.id });
+        const s = await save('students', { fullname: lid.name, phone: lid.phone, gender: lid.gender || '', pinfl: lid.pinfl || '', passport: lid.passport || '', birthDate: lid.birthDate || '', parentPhone: lid.parentPhone || '', motherPhone: lid.motherPhone || '', directionId: lid.directionId || null, tags: lid.tags || [], balance: 0, coins: 0, crystals: 0, note: lid.note || '', createdAt: new Date().toISOString(), fromLid: lid.id });
         close(); location.hash = '#/students/' + s.id;
         const { addToGroupModal } = await import('./actions.js'); addToGroupModal({ studentId: s.id, status: 'Sinov' });
       };

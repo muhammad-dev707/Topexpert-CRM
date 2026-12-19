@@ -271,7 +271,7 @@ export function onlinePayments(root) {
     let rows = S.data.payments.filter(p => types.some(t => t.id === p.methodId) && inRange(p.date, st.from, st.to));
     if (st.prov) rows = rows.filter(p => String(p.methodId) === st.prov);
     rows.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.id - a.id);
-    const integ = (S.data.settings[0] || {}).integrations || {};
+    const integ = (S.data.settings[0] || {}).integrations || (S.data.settings[0] || {}).integr || {};
     const card = t => { const r = rows.filter(p => p.methodId === t.id); const on = !!(integ[t.name.toLowerCase()] || {}).merchantId; return `<div class="card kpi" style="border-left:4px solid ${/payme/i.test(t.name) ? '#00baff' : '#0057ff'}"><div class="top">${esc(t.name)} <span class="badge ${on ? 'ok' : 'warn'}" style="margin-left:auto">${on ? 'Ulangan' : 'Ulanmagan'}</span></div><div class="val" style="font-size:20px">${som(sum(r, p => p.amount))}</div><small class="muted">${r.length} ta to'lov</small></div>`; };
     const cols = [{ label: 'T/r', render: (r, i) => i }, { label: 'Sana', sort: r => r.date, render: r => fdate(r.date) },
       { label: 'Talaba', render: r => `<a href="#/students/${r.studentId}">${esc(nameOf('students', r.studentId, 'fullname'))}</a>`, csv: r => nameOf('students', r.studentId, 'fullname') },
