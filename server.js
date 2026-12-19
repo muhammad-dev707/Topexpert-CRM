@@ -113,6 +113,18 @@ const OPS = {
     if (status === 'Aktiv') changed.students = [addBalance(st, -groupPriceOf(g))];
     return { changed };
   },
+  // Sinov yozilishini faol holatga o'tkazish: balansga bir marta guruh narxi yechiladi
+  activateEnrollment(b) {
+    const en = q.list.all('enrollments', 0).map(row).find(e => e.id === Number(b.enrollmentId));
+    if (!en) throw new Bad('Yozilish topilmadi', 404);
+    if (en.status === 'Aktiv') return { changed: { enrollments: [en] } };
+    const g = getRec('groups', en.groupId); if (!g) throw new Bad('Guruh topilmadi', 404);
+    const st = studentOrFail(en.studentId);
+    const mon = todayStr().slice(0, 7);
+    const updated = putRec('enrollments', { ...en, status: 'Aktiv', chargedMonth: mon, monthlyPrice: en.monthlyPrice != null ? en.monthlyPrice : groupPriceOf(g) });
+    const price = en.monthlyPrice != null ? num(en.monthlyPrice) : groupPriceOf(g);
+    return { changed: { enrollments: [updated], students: [addBalance(st, -price)] } };
+  },
   // Oylik hisob-kitob: shu oy hali yechilmagan barcha faol yozilishlardan guruh narxi yechiladi
   billMonth(b) {
     const mon = /^\d{4}-\d{2}$/.test(b.month || '') ? b.month : todayStr().slice(0, 7);
