@@ -121,8 +121,8 @@ export function certificateModal({ studentId = null, certificate = null, after }
 }
 
 export function certificates(root, params = {}) {
-  // /certificates/olganlar — faqat sertifikat olganlar (dashboarddan), /certificates/yoq — sertifikatsizlar
-  const st = { groupId: '', q: '', has: params.filter === 'olganlar' ? 'yes' : params.filter === 'yoq' ? 'no' : '' };
+  // Standart: faqat sertifikat olganlar. /certificates/yoq — sertifikatsizlar
+  const st = { groupId: '', q: '', has: params.filter === 'yoq' ? 'no' : 'yes' };
   const certs = () => S.data.certificates || [];
   const openAdd = (studentId = null, certificate = null) => certificateModal({ studentId, certificate, after: () => draw() });
 
@@ -166,14 +166,15 @@ export function certificates(root, params = {}) {
   };
 
   const draw = () => {
-    const title = st.has === 'yes' ? 'Sertifikat olganlar' : st.has === 'no' ? 'Sertifikat olmaganlar' : 'Sertifikatlar';
-    root.innerHTML = `<div class="page-head"><h2>${title}</h2><div class="sp"></div></div>
+    const title = st.has === 'no' ? 'Sertifikat olmaganlar' : 'Sertifikat olganlar';
+    root.innerHTML = `<div class="page-head"><h2>${title}</h2><div class="sp"></div><button class="btn primary" data-add-new>${ico('plus')} Sertifikat qo‘shish</button></div>
       <div class="card"><div class="filters">
-        <select data-has>${[['', 'Barcha talabalar'], ['yes', 'Sertifikat olganlar'], ['no', 'Sertifikat olmaganlar']].map(([v, l]) => `<option value="${v}" ${st.has === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <select data-has>${[['yes', 'Sertifikat olganlar'], ['no', 'Sertifikat olmaganlar']].map(([v, l]) => `<option value="${v}" ${st.has === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <select data-group><option value="">Barcha guruhlar</option>${S.data.groups.map(g => `<option value="${g.id}" ${String(g.id) === String(st.groupId) ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>
         <input data-q placeholder="Talaba F.I.O bo‘yicha" value="${esc(st.q)}"></div>
       <div data-certificate-table></div></div>`;
     drawTable();
+    root.querySelector('[data-add-new]').onclick = () => openAdd();
     root.querySelector('[data-has]').onchange = e => { st.has = e.target.value; resetPage('certificates'); draw(); };
     root.querySelector('[data-group]').onchange = e => { st.groupId = e.target.value; resetPage('certificates'); drawTable(); };
     root.querySelector('[data-q]').oninput = e => { st.q = e.target.value; resetPage('certificates'); drawTable(); };

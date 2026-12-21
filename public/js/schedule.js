@@ -5,9 +5,11 @@
 import { S, api, load, esc, ico, by, nameOf, modal, formHTML, readForm, confirmBox, save, toast, groupSubjects, todayISO, addDays, balanceSubgroups } from './core.js';
 
 const WDAYS = ['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
-const SLOTS = [['08:30', '09:50'], ['10:00', '11:20'], ['11:30', '12:50'], ['13:30', '14:50'], ['15:00', '16:20'], ['16:30', '17:50']];
+const SLOTS = [['08:30', '09:50'], ['10:00', '11:20'], ['11:30', '12:50'], ['13:30', '14:50'], ['15:00', '16:20'], ['16:30', '17:50'], ['18:00', '19:20'], ['19:30', '20:50'], ['21:00', '22:20']];
 const COLORS = ['#dbeafe', '#dcfce7', '#fef3c7', '#fce7f3', '#e0e7ff', '#ccfbf1', '#ffedd5', '#f3e8ff', '#e2e8f0', '#fee2e2'];
+const DARK = ['#3b82f6', '#22c55e', '#f59e0b', '#ec4899', '#6366f1', '#14b8a6', '#f97316', '#a855f7', '#64748b', '#ef4444'];
 const colorOf = cid => COLORS[(Number(cid) || 0) % COLORS.length];
+const darkOf = cid => DARK[(Number(cid) || 0) % DARK.length];
 const TT = () => S.data.timetable || [];
 const SET = () => (S.data.settings || [])[0] || {};
 const DEF_SEMS = [{ from: '2026-09-02', to: '2027-01-15' }, { from: '2027-01-26', to: '2027-06-30' }, { from: '2027-09-02', to: '2028-01-15' }, { from: '2028-01-26', to: '2028-06-30' }];
@@ -60,14 +62,15 @@ function monthCal(ym, sem, semNo, key, id, mode) {
 
 export function schedule(root) {
   const t = todayISO();
-  const st = { mode: 'group', id: '', sem: Math.max(1, sems().findIndex(s => t <= s.to) + 1), week: '', view: 'week', month: '', date: '' };
+  const st = { mode: 'group', id: 'all', day: Math.min(5, (new Date(t + 'T00:00:00').getDay() + 6) % 7), q: '', ft: '', fr: '', sem: Math.max(1, sems().findIndex(s => t <= s.to) + 1), week: '', view: 'week', month: '', date: '' };
   const fixWeek = () => { const s = sems()[st.sem - 1]; if (!st.week || st.week < mondayOf(s.from) || st.week > s.to) st.week = mondayOf(t >= s.from && t <= s.to ? t : s.from); };
   const fixMonth = () => { const ms = monthsOf(sems()[st.sem - 1]); if (!ms.includes(st.month)) st.month = ms.includes(t.slice(0, 7)) ? t.slice(0, 7) : ms[0]; };
   const draw = () => {
     const D = S.data; fixWeek(); fixMonth();
     const sem = sems()[st.sem - 1];
-    const list = st.mode === 'group' ? D.groups.map(g => ({ id: g.id, name: g.name })) : st.mode === 'teacher' ? D.teachers.map(x => ({ id: x.id, name: x.fullname })) : D.rooms.map(r => ({ id: r.id, name: r.name }));
+    const list = st.mode === 'group' ? [{ id: 'all', name: 'Barcha guruhlar' }, ...D.groups.map(g => ({ id: g.id, name: g.name }))] : st.mode === 'teacher' ? D.teachers.map(x => ({ id: x.id, name: x.fullname })) : [{ id: 'all', name: 'Barcha xonalar' }, ...D.rooms.map(r => ({ id: r.id, name: r.name }))];
     if (!st.id || !list.some(x => String(x.id) === String(st.id))) st.id = list[0] ? String(list[0].id) : '';
+    const isAll = st.id === 'all';
     const key = st.mode === 'group' ? 'groupId' : st.mode === 'teacher' ? 'teacherId' : 'roomId';
     const dates = WDAYS.map((_, i) => addDays(st.week, i));
     const inSem = d => d >= sem.from && d <= sem.to;
@@ -82,29 +85,31 @@ export function schedule(root) {
     };
     const semCount = TT().filter(x => !x.date && semOfRec(x) === st.sem && String(x[key]) === st.id && !x.to).length;
     root.innerHTML = `<div class="page-head"><h2>Dars jadvali</h2><div class="sp"></div>
-        ${st.mode === 'group' ? `<button class="btn" data-copy>${ico('refresh')} Boshqa semestrga o'tkazish</button><button class="btn" data-auto>Avtomatik to'ldirish</button><button class="btn" data-clear style="color:var(--bad)">${ico('trash')} Tozalash</button>` : ''}
+        ${st.mode === 'group' && isAll ? `<button class="btn" data-auto>Avtomatik to'ldirish</button>` : ''}
+        ${st.mode === 'group' && !isAll ? `<button class="btn" data-copy>${ico('refresh')} Boshqa semestrga o'tkazish</button><button class="btn" data-auto>Avtomatik to'ldirish</button><button class="btn" data-clear style="color:var(--bad)">${ico('trash')} Tozalash</button>` : ''}
         <button class="btn" data-sems>${ico('cal')} Semestr sanalari</button><button class="btn" data-print>${ico('print')} Chop etish</button></div>
       <div class="card">
         <div class="seg" style="margin-bottom:12px">${sems().map((s, i) => `<button class="btn sm ${st.sem === i + 1 ? 'primary' : ''}" data-sem="${i + 1}">${i + 1}-semestr <small style="opacity:.75">${fd(s.from)} – ${fd(s.to)}</small></button>`).join('')}</div>
         <div class="filters">
         <div class="seg">${[['group', 'Guruh'], ['teacher', "O'qituvchi"], ['room', 'Xona']].map(([v, l]) => `<button class="btn sm ${st.mode === v ? 'primary' : ''}" data-mode="${v}">${l}</button>`).join('')}</div>
-        <select data-id>${list.map(x => `<option value="${x.id}" ${String(x.id) === st.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+        ${st.mode === 'group' && isAll ? '' : `<select data-id>${list.filter(x => !(st.mode === 'group' && x.id === 'all')).map(x => `<option value="${x.id}" ${String(x.id) === st.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`}
+        ${isAll ? `<label style="display:flex;align-items:center;gap:6px">Sana: <input type="date" data-week value="${dates[st.day]}" min="${sems()[0].from}" max="${sems()[sems().length - 1].to}"></label><button class="btn sm" data-today>Bugun</button><span class="muted">${weeksOf(sem).indexOf(st.week) + 1}-hafta</span></div>${overviewHTML(st, dates, inSem(dates[st.day]))}` : `
         <div class="seg">${[['week', 'Hafta'], ['month', 'Oy'], ['sem', "To'liq semestr"]].map(([v, l]) => `<button class="btn sm ${st.view === v ? 'primary' : ''}" data-view="${v}">${l}</button>`).join('')}</div>
         ${st.view === 'week' ? `<label style="display:flex;align-items:center;gap:6px">Sana: <input type="date" data-week value="${st.date && mondayOf(st.date) === st.week ? st.date : st.week}" min="${sems()[0].from}" max="${sems()[sems().length - 1].to}"></label><button class="btn sm" data-today>Bugun</button><span class="muted">${weeksOf(sem).indexOf(st.week) + 1}-hafta: ${fd(st.week)} – ${fd(addDays(st.week, 5))}</span>` : ''}
         ${st.view === 'month' ? `<select data-month>${monthsOf(sem).map(m => `<option value="${m}" ${m === st.month ? 'selected' : ''}>${monthName(m)}</option>`).join('')}</select>` : ''}
         <span class="badge pri">Haftasiga ${semCount} ta dars</span></div>
         ${st.view === 'week' ? `<div style="overflow-x:auto"><table class="tt"><thead><tr><th style="width:110px">Para</th>${WDAYS.map((d, i) => `<th class="${dates[i] === t || dates[i] === st.date ? 'tt-today' : ''}">${d}<br><small class="muted">${fdm(dates[i])}</small></th>`).join('')}</tr></thead>
-        <tbody>${SLOTS.map(([a, b], i) => `<tr><th><b>${i + 1}-para</b><br><small class="muted">${a}–${b}</small></th>${WDAYS.map((_, di) => cell(di, i + 1)).join('')}</tr>`).join('')}</tbody></table></div>` : st.view === 'month' ? monthCal(st.month, sem, st.sem, key, st.id, st.mode) : monthsOf(sem).map(m => monthCal(m, sem, st.sem, key, st.id, st.mode)).join('')}
+        <tbody>${SLOTS.map(([a, b], i) => `<tr><th><b>${i + 1}-para</b><br><small class="muted">${a}–${b}</small></th>${WDAYS.map((_, di) => cell(di, i + 1)).join('')}</tr>`).join('')}</tbody></table></div>` : st.view === 'month' ? monthCal(st.month, sem, st.sem, key, st.id, st.mode) : monthsOf(sem).map(m => monthCal(m, sem, st.sem, key, st.id, st.mode)).join('')}`}
         <p class="muted" style="font-size:12px;margin:10px 0 0">«+» — dars butun ${st.sem}-semestrga, har hafta shu kun va paraga qo'yiladi. Darsni bosib o'zgartirsangiz, «faqat shu kunga» yoki «semestr oxirigacha» deb so'raladi. <span class="badge warn">shu kun</span> — faqat bitta sanada o'zgargan dars.</p></div>`;
     root.querySelectorAll('[data-sem]').forEach(b => b.onclick = () => { st.sem = Number(b.dataset.sem); st.week = ''; st.date = ''; draw(); });
     root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { st.mode = b.dataset.mode; st.id = ''; draw(); });
-    root.querySelector('[data-id]').onchange = e => { st.id = e.target.value; draw(); };
+    if (root.querySelector('[data-id]')) root.querySelector('[data-id]').onchange = e => { st.id = e.target.value; draw(); };
     root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { st.view = b.dataset.view; draw(); });
     const goDate = d => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) return;
       const i = sems().findIndex(s => d >= mondayOf(s.from) && d <= s.to);
       if (i < 0) return toast("Bu sana hech bir semestrga to'g'ri kelmaydi — «Semestr sanalari»ni tekshiring", 'err');
-      st.sem = i + 1; st.date = d; st.week = mondayOf(d); draw();
+      st.sem = i + 1; st.date = d; st.week = mondayOf(d); st.day = Math.min(5, (new Date(d + 'T00:00:00').getDay() + 6) % 7); draw();
     };
     root.querySelector('[data-week]')?.addEventListener('change', e => goDate(e.target.value));
     root.querySelector('[data-today]')?.addEventListener('click', () => goDate(t));
@@ -114,13 +119,107 @@ export function schedule(root) {
     root.querySelector('[data-sems]').onclick = () => semModal(draw);
     root.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const [di, slot] = b.dataset.add.split('|').map(Number); addLesson({ sem: st.sem, groupId: Number(st.id), day: WDAYS[di], slot }, draw); });
     root.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editLesson(by('timetable', b.dataset.ed), b.dataset.date, st.sem, draw));
-    root.querySelector('[data-auto]')?.addEventListener('click', () => autoFillModal(Number(st.id), st.sem, draw));
+    root.querySelector('[data-auto]')?.addEventListener('click', () => isAll ? confirmBox(`${st.sem}-semestr: barcha guruhlar jadvali fan soatlari bo'yicha avtomatik to'ldiriladi`, () => autoFill(null, st.sem, draw), "To'ldirish") : autoFillModal(Number(st.id), st.sem, draw));
+    if (isAll) {
+      root.querySelectorAll('[data-oday]').forEach(b => b.onclick = () => { st.day = Number(b.dataset.oday); st.date = dates[st.day]; draw(); });
+      root.querySelector('[data-ft]').onchange = e => { st.ft = e.target.value; draw(); };
+      // xona tanlansa — barcha ustunlar qoladi, sahifa o'sha xonaga o'tadi va u belgilanadi
+      root.querySelector('[data-fr]').onchange = e => { st.fr = e.target.value; st.goRoom = !!st.fr; draw(); };
+      root.querySelectorAll('[data-ochip]').forEach(b => b.onclick = () => { st.q = st.q === b.dataset.ochip ? '' : b.dataset.ochip; draw(); });
+      const qi = root.querySelector('[data-q]');
+      qi.oninput = () => { st.q = qi.value; ovSearch(root, st.q, true); };
+      // Enter: bitta guruh topilsa — o'sha guruhning haftalik jadvaliga o'tadi
+      qi.onkeydown = e => {
+        if (e.key !== 'Enter') return;
+        const q = qi.value.trim().toLowerCase(); if (!q) return;
+        const gs = D.groups.filter(g => String(g.name).toLowerCase().includes(q));
+        const g = gs.find(x => String(x.name).toLowerCase() === q) || (gs.length === 1 ? gs[0] : null);
+        if (g) { st.mode = 'group'; st.id = String(g.id); st.view = 'week'; st.q = ''; draw(); }
+      };
+      ovSearch(root, st.q, !!st.q);
+      if (st.goRoom) { st.goRoom = false; (root.querySelector(`th.ov-sel[data-col="${st.fr}"]`) || root.querySelector('.ov-room') || root.querySelector('th.ov-freecol'))?.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'center' }); }
+      if (st.q) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
+    }
     root.querySelector('[data-copy]')?.addEventListener('click', () => copyModal(Number(st.id), st.sem, draw));
     root.querySelector('[data-clear]')?.addEventListener('click', () => confirmBox(`${nameOf('groups', st.id)}: ${st.sem}-semestr jadvali butunlay tozalanadi`, async () => {
       const ids = TT().filter(x => x.groupId === Number(st.id) && semOfRec(x) === st.sem).map(x => x.id);
       for (const id of ids) await api(`/api/timetable/${id}?hard=1`, 'DELETE'); await load(); toast('Tozalandi'); draw(); }, 'Tozalash'));
   };
   draw();
+}
+
+// "Barcha guruhlar / xonalar" — kunlik ko'rinish: ustunlar guruhlar (Guruh rejimi) yoki xonalar (Xona rejimi), qatorlar paralar
+function overviewHTML(st, dates, inSemDay) {
+  const D = S.data; const t = todayISO(); const date = dates[st.day];
+  const byGroup = st.mode === 'group';
+  let ls = inSemDay ? lessonsOn(date, WDAYS[st.day], st.sem) : [];
+  const dayAll = ls;
+  if (st.ft) ls = ls.filter(x => String(x.teacherId) === st.ft || String(x.teacherIdB) === st.ft);
+  const roomKey = x => by('rooms', x.roomId) ? String(x.roomId) : '';
+  // ustunlar: barcha guruhlar (darsi bo'lmasa ham) yoki barcha xonalar
+  const cols = byGroup ? D.groups.map(g => ({ id: String(g.id), name: g.name })) : D.rooms.map(r => ({ id: String(r.id), name: r.name }));
+  if (!byGroup && ls.some(x => !roomKey(x))) cols.push({ id: '', name: 'Xonasiz' });
+  const colOf = x => byGroup ? String(x.groupId) : roomKey(x);
+  // xona rejimida: bir xil fan/o'qituvchi/xona/para — bitta kartochkaga (bir nechta guruh)
+  const cards = {};
+  for (const x of ls) {
+    const k = byGroup ? String(x.id) : [x.slot, roomKey(x), x.courseId, x.teacherId, x.sub || ''].join('|');
+    (cards[k] = cards[k] || { slot: Number(x.slot), col: colOf(x), items: [] }).items.push(x);
+  }
+  const stud = gid => (D.enrollments || []).filter(e => e.groupId === gid).length;
+  const curSlot = date === t ? SLOTS.findIndex(([a, b]) => { const n = new Date().toTimeString().slice(0, 5); return n >= a && n <= b; }) + 1 : 0;
+  const card = c => {
+    const x = c.items[0]; const gids = [...new Set(c.items.map(i => i.groupId))];
+    const gnames = gids.map(g => nameOf('groups', g));
+    const course = nameOf('courses', x.courseId); const teacher = by('teachers', x.teacherId) ? nameOf('teachers', x.teacherId, 'fullname') : '';
+    const room = nameOf('rooms', x.roomId);
+    const n = gids.reduce((s, g) => s + stud(g), 0);
+    const s = [...gnames, course, teacher, room].join(' ').toLowerCase();
+    const roomHit = st.fr && roomKey(x) === st.fr;
+    return `<div class="ov-card ${c.items.some(i => i.date) ? 'tt-one' : ''} ${roomHit ? 'ov-hit ov-room' : ''}" data-ed="${x.id}" data-date="${date}" data-s="${esc(s)}" style="--c:${darkOf(x.courseId)};background:${colorOf(x.courseId)}" title="${esc(gnames.join(', '))} · ${esc(course)} · ${esc(room)}">
+      <b class="ov-t">${byGroup ? esc(course) : `${esc(gnames.join(', '))} | ${esc(course)}`}${x.sub ? ` (${x.sub})` : ''}</b>
+      <span class="ov-c">${byGroup ? `${ico('home')} ${esc(room)}` : esc(course)}</span>
+      ${teacher ? `<small>${ico('user')} ${esc(teacher)}</small>` : '<small style="color:var(--bad)">O\'qituvchi yo\'q</small>'}
+      <small>${SLOTS[c.slot - 1][0]}–${SLOTS[c.slot - 1][1]} · ${n} o'quvchi</small></div>`;
+  };
+  const courseCnt = {}; dayAll.forEach(x => { courseCnt[x.courseId] = (courseCnt[x.courseId] || 0) + 1; });
+  const usedRooms = new Set(dayAll.map(x => String(x.roomId)).filter(id => by('rooms', id)));
+  const gset = new Set(dayAll.map(x => x.groupId));
+  const busy = new Set(dayAll.map(x => x.slot + '|' + x.roomId)).size;
+  const sel = c => !byGroup && st.fr && c.id === st.fr ? 'ov-sel' : '';
+  // «Bo'sh xonalar»: har bir parada band bo'lmagan xonalar (o'qituvchi filtridan qat'i nazar)
+  const freeMode = st.fr === 'free';
+  const busyAt = slot => new Set(dayAll.filter(x => Number(x.slot) === slot).map(x => String(x.roomId)));
+  const freeRooms = slot => { const b = busyAt(slot); return D.rooms.filter(r => !b.has(String(r.id))); };
+  const freeCell = slot => { const fr = freeRooms(slot); return `<td class="ov-freecell"><div class="ov-freen">${fr.length} / ${D.rooms.length} bo'sh</div>${fr.map(r => `<span class="ov-fchip">${esc(r.name)}</span>`).join('') || '<span class="muted">Hammasi band</span>'}</td>`; };
+  const emptyCell = (c, slot) => freeMode && !byGroup && c.id && !busyAt(slot).has(c.id) ? '<span class="ov-free">Bo\'sh</span>' : '';
+  return `<div class="ov-days">${WDAYS.map((d, i) => `<button class="${i === st.day ? 'on' : ''}" data-oday="${i}">${d}<small>${fdm(dates[i])}</small></button>`).join('')}</div>
+    <div class="filters" style="margin-top:10px">
+      <input type="search" data-q value="${esc(st.q)}" placeholder="Guruh, fan yoki o'qituvchi qidirish..." style="min-width:260px">
+      <select data-ft><option value="">Barcha o'qituvchilar</option>${D.teachers.map(x => `<option value="${x.id}" ${String(x.id) === st.ft ? 'selected' : ''}>${esc(x.fullname)}</option>`).join('')}</select>
+      <select data-fr><option value="">Barcha xonalar</option><option value="free" ${freeMode ? 'selected' : ''}>Bo'sh xonalar</option>${D.rooms.map(r => `<option value="${r.id}" ${String(r.id) === st.fr ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>
+      <span class="muted" data-qinfo></span></div>
+    ${Object.keys(courseCnt).length ? `<div class="ov-legend"><span class="muted">Kurslar:</span>${Object.entries(courseCnt).map(([cid, n]) => { const nm = nameOf('courses', cid); return `<button class="ov-chip" data-ochip="${esc(nm)}"><i style="background:${darkOf(cid)}"></i>${esc(nm)} <small>${n}</small></button>`; }).join('')}</div>` : ''}
+    ${!inSemDay ? '<p class="muted">Bu kun semestrdan tashqarida.</p>' : ''}
+    <div class="ov-wrap"><table class="ov"><thead><tr><th class="ov-time">Vaqt</th>${freeMode ? '<th class="ov-freecol">Bo\'sh xonalar</th>' : ''}${cols.map(c => `<th class="${sel(c)}" data-col="${c.id}" data-s="${esc(String(c.name).toLowerCase())}">${esc(c.name)}</th>`).join('')}</tr></thead>
+    <tbody>${SLOTS.map(([a, b], i) => `<tr class="${curSlot === i + 1 ? 'ov-now' : ''}"><th class="ov-time"><b>${i + 1}-para</b><small>${a}–${b}</small></th>${freeMode ? freeCell(i + 1) : ''}${cols.map(c => { const inner = Object.values(cards).filter(k => k.slot === i + 1 && k.col === c.id).map(card).join(''); return `<td class="${sel(c)}">${inner || emptyCell(c, i + 1)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="ov-foot"><b>${gset.size}</b> / ${D.groups.length} guruhda dars bor · <b>${[...gset].reduce((s, g) => s + stud(g), 0)}</b> o'quvchi · <b>${usedRooms.size}</b> / ${D.rooms.length} xona band · o'rtacha bandlik <b>${D.rooms.length ? Math.round(busy / (D.rooms.length * SLOTS.length) * 100) : 0}%</b></div>`;
+}
+// Qidiruv: mos ustun (guruh/xona) va kartochkalar ajratiladi, birinchisiga scroll qilinadi
+function ovSearch(root, q, scroll) {
+  q = (q || '').trim().toLowerCase();
+  const table = root.querySelector('.ov'); if (!table) return;
+  const ths = [...table.querySelectorAll('thead th[data-col]')];
+  const colHits = ths.filter(th => q && th.dataset.s.includes(q));
+  const idx = new Set(colHits.map(th => th.cellIndex));
+  table.querySelectorAll('tr').forEach(tr => [...tr.children].forEach((c, i) => { if (i) c.classList.toggle('ov-qcol', idx.has(i)); }));
+  const cards = [...root.querySelectorAll('.ov-card')];
+  const hits = cards.filter(c => q && c.dataset.s.includes(q));
+  cards.forEach(c => { if (c.classList.contains('ov-room')) return; c.classList.toggle('ov-hit', hits.includes(c)); c.classList.toggle('ov-dim', !!q && !hits.includes(c)); });
+  const info = root.querySelector('[data-qinfo]');
+  if (info) info.textContent = q ? (colHits.length || hits.length ? `${colHits.length ? colHits.length + ' ta ustun, ' : ''}${hits.length} ta dars topildi · Enter — guruh haftalik jadvali` : 'Topilmadi') : '';
+  const target = colHits[0] || hits[0];
+  if (scroll && target) target.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'center' });
 }
 
 function lessonFields(groupId, withSlot) {

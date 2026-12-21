@@ -296,3 +296,41 @@ svg.spark{width:100%;height:34px;margin-top:6px}
 .cd-bar i{display:block;height:100%;border-radius:4px}
 .kpi .cd-bar{width:100%;margin:8px 0 0;display:block}
 .kpi .cd-bar+small{display:none}
+
+/* Dars jadvali — barcha guruhlar/xonalar kunlik ko'rinishi */
+.ov-days{display:inline-flex;gap:2px;background:#f1f5f9;border-radius:10px;padding:3px;flex-wrap:wrap}
+.ov-days button{border:0;background:transparent;padding:6px 14px;border-radius:8px;font-size:13px;color:#475569;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.2}
+.ov-days button small{font-size:10.5px;color:#94a3b8}
+.ov-days button.on{background:#fff;color:var(--primary);font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,.12)}
+.ov-legend{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0;font-size:12px}
+.ov-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid #e2e8f0;background:#fff;border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer}
+.ov-chip i{width:8px;height:8px;border-radius:50%;display:inline-block}.ov-chip small{color:#94a3b8}
+.ov-wrap{overflow-x:auto;border:1px solid #e2e8f0;border-radius:10px}
+.ov{border-collapse:collapse;min-width:100%}
+.ov th,.ov td{border-right:1px solid #eef2f7;border-bottom:1px solid #eef2f7}
+.ov thead th{position:sticky;top:0;z-index:2;background:#f8fafc;font-size:12px;font-weight:600;color:#334155;padding:10px 8px;min-width:170px;white-space:nowrap}
+.ov th.ov-time{position:sticky;left:0;z-index:1;background:#f8fafc;min-width:86px;width:86px;font-size:11.5px;color:#64748b;text-align:left;padding:8px;vertical-align:top}
+.ov thead th.ov-time{z-index:3}
+.ov th.ov-time b{display:block;color:#334155}.ov th.ov-time small{display:block}
+.ov td{vertical-align:top;padding:5px;height:104px;min-width:170px}
+.ov tr.ov-now th.ov-time{color:var(--bad);box-shadow:inset 3px 0 0 var(--bad)}
+.ov tr.ov-now td{background:#fff7f7}
+.ov-card{border:1px solid rgba(15,23,42,.08);border-top:3px solid var(--c);border-radius:9px;padding:6px 8px;margin-bottom:4px;cursor:pointer;font-size:12px;line-height:1.35;transition:opacity .15s,box-shadow .15s}
+.ov-card:hover{box-shadow:0 2px 8px rgba(15,23,42,.15)}
+.ov-card .ov-t{display:block;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+.ov-card .ov-c{display:block;color:var(--c);font-weight:600;font-size:11.5px}
+.ov-card small{display:flex;align-items:center;gap:4px;color:#475569;font-size:11px}
+.ov-card small .ic{width:12px;height:12px}
+.ov-card.ov-dim{opacity:.2}
+.ov-card.ov-hit{box-shadow:0 0 0 2px var(--primary),0 4px 12px rgba(37,99,235,.25)}
+.ov thead th.ov-sel{background:var(--primary);color:#fff}
+.ov td.ov-sel,.ov td.ov-qcol{background:var(--primary-l)}
+.ov thead th.ov-qcol{background:var(--primary);color:#fff}
+.ov-card .ov-c .ic{width:12px;height:12px;vertical-align:-2px}
+.ov-foot{margin-top:8px;font-size:12px;color:#64748b}
+.ov thead th.ov-freecol{background:#16a34a;color:#fff;min-width:200px}
+.ov td.ov-freecell{background:#f0fdf4;min-width:200px;max-width:260px}
+.ov-freen{font-size:11px;font-weight:700;color:#15803d;margin-bottom:4px}
+.ov-fchip{display:inline-block;background:#dcfce7;color:#166534;border:1px solid #bbf7d0;border-radius:6px;padding:1px 6px;margin:0 3px 3px 0;font-size:11px}
+.ov-free{display:inline-block;background:#dcfce7;color:#15803d;border-radius:6px;padding:3px 8px;font-size:11.5px;font-weight:600}
+@media print{.ov-wrap{max-height:none;overflow:visible}}
