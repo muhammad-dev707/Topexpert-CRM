@@ -16,6 +16,7 @@ function loginView() {
   root.innerHTML = `<div class="login"><div class="card"><h2>Tashkent Topexpert Technikum</h2><p>O'quv markaz boshqaruv tizimi</p>
     <div class="fld"><label>Telefon raqam</label><input id="lp" name="phone" autocomplete="username" placeholder="+998 90 123-45-67" style="width:100%"></div>
     <div class="fld"><label>Parol</label><div style="position:relative"><input id="lw" name="password" type="password" autocomplete="current-password" placeholder="Parol" style="width:100%;padding-right:64px"><button type="button" id="lws" class="btn sm" style="position:absolute;right:4px;top:50%;transform:translateY(-50%)">Ko'rsat</button></div></div>
+    <div id="lwarn" style="display:none;margin:-4px 0 10px;padding:7px 10px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:12.5px"></div>
     <button class="btn primary" id="lb" style="width:100%;justify-content:center;padding:10px">Kirish</button>
     </div></div>`;
   const go = async () => {
@@ -26,6 +27,15 @@ function loginView() {
   root.querySelector('#lb').onclick = go; root.querySelector('#lw').onkeydown = e => e.key === 'Enter' && go();
   root.querySelector('#lp').onkeydown = e => e.key === 'Enter' && root.querySelector('#lw').focus();
   root.querySelector('#lp').focus();
+  // Parol yashirin yoziladi — klaviatura kirill (rus) tilida yoki Caps Lock yoqilgan bo'lsa ogohlantiramiz
+  const pw = root.querySelector('#lw'), warn = root.querySelector('#lwarn');
+  const check = e => {
+    const msgs = [];
+    if (/[А-Яа-яЁёЎўҚқҒғҲҳ]/.test(pw.value)) msgs.push("Parolda kirill harflari bor — klaviaturani ingliz (EN) tiliga o'tkazing (Alt+Shift yoki Win+Space)");
+    if (e?.getModifierState?.('CapsLock')) msgs.push('Caps Lock yoqilgan — katta harflar yozilyapti');
+    warn.innerHTML = msgs.map(m => '⚠ ' + m).join('<br>'); warn.style.display = msgs.length ? 'block' : 'none';
+  };
+  pw.addEventListener('input', check); pw.addEventListener('keyup', check); pw.addEventListener('keydown', check);
 }
 
 // ---- Sidebar: ingichka ikonali panel; bo'lim ustiga borilganda (yoki bosilganda) yonida menyu ochiladi.
