@@ -1,4 +1,4 @@
-import { S } from './core.js';
+import { S, branchList } from './core.js';
 // Xodim va o'qituvchi formasi (umumiy): Shaxsiy ma'lumotlar + Xodim ma'lumotlari
 export const REGIONS = ['Toshkent shahri', 'Toshkent viloyati', "Andijon viloyati", "Buxoro viloyati", "Farg'ona viloyati", "Jizzax viloyati", "Xorazm viloyati", "Namangan viloyati", "Navoiy viloyati", "Qashqadaryo viloyati", "Samarqand viloyati", "Sirdaryo viloyati", "Surxondaryo viloyati", "Qoraqalpog'iston Respublikasi"];
 export const NATIONS = ["O'zbek", 'Rus', 'Qozoq', 'Tojik', "Qoraqalpoq", 'Qirg\'iz', 'Turkman', 'Tatar', 'Koreys', 'Boshqa'];
@@ -63,6 +63,7 @@ export const staffFields = kind => [
   { type: 'section', key: '_s2', label: "Xodim ma'lumotlari" },
   { key: 'phone', label: 'Telefon raqami', type: 'tel', required: true, placeholder: '90 123-45-67' },
   { key: 'phone2', label: 'Qo‘shimcha telefon raqami', type: 'tel', placeholder: '90 123-45-67' },
+  { key: 'branch', label: 'Filial', type: 'select', get options() { return branchList(); }, required: true, placeholder: 'Filialni tanlang' }, // getter: navbarda qo'shilgan yangi filial formada darhol chiqadi
   { key: 'department', label: "Bo'limi", type: 'select', options: DEPARTMENTS, required: true, placeholder: "Bo'limni tanlang" },
   { key: 'position', label: 'Lavozimi', type: 'select', options: POSITIONS, required: true, placeholder: 'Lavozimni tanlang', optionsBy: { key: 'department', label: "Bo'lim", fn: positionsOf } },
   { key: 'workForm', label: 'Mehnat shakli', type: 'select', options: WORK_FORMS, required: true, placeholder: 'Mehnat shaklini tanlang' },
@@ -76,6 +77,7 @@ export function staffPrefill(rec = {}, kind) {
   const r = { ...rec };
   if (!r.firstName && r.fullname) { const [l = '', f = '', ...m] = String(r.fullname).trim().split(/\s+/); Object.assign(r, { lastName: l, firstName: f, middleName: m.join(' ') }); }
   if (!r.roleIds && r.roleId) r.roleIds = [r.roleId];
+  if (!r.branch) r.branch = branchList()[0];
   if (!r.position && kind === 'teacher') r.position = "O'qituvchi";
   if (!r.department && kind === 'teacher') r.department = "O'quv bo'limi";
   return r;

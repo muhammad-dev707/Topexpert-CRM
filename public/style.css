@@ -398,3 +398,12 @@ div.ps-debt{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:12.5px}
 .pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted,#94a3b8);cursor:pointer;padding:6px;display:grid;place-items:center}
 .pw-eye svg{width:18px;height:18px}
 .pw-eye.on{color:var(--primary)}
+
+/* Navbar filial tugmasi va Filiallar oynasi */
+.chip-btn{cursor:pointer;font-family:inherit}
+.chip-btn:hover{background:var(--primary);color:#fff}
+.br-list{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow:auto}
+.br-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.br-row b{flex:1;font-weight:600}
+.br-ico{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#eef2ff;color:var(--primary)}
+.br-ico svg{width:16px;height:16px}
