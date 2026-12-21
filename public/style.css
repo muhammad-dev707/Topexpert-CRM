@@ -451,3 +451,6 @@ div.ps-debt{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:12.5px}
 .att-unl{display:flex;flex-direction:column;gap:6px;margin:-2px 0 10px}
 .att-unl-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;padding:6px 10px;border:1px dashed var(--line);border-radius:8px}
 .debt-tbl tr.cur td{background:#f8fafc}
+
+.gr-lock{display:inline-flex;align-items:center;justify-content:center;width:42px;height:28px;border-radius:6px;background:var(--line,#e5e7eb);color:var(--muted,#9ca3af);cursor:not-allowed}
+.gr-lock .ic{width:14px;height:14px}
