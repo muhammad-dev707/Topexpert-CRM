@@ -45,29 +45,59 @@ export function discountModal({ studentId, groupId, after } = {}) {
 
 // Talabani guruhga qo'shish
 export function addToGroupModal({ studentId, groupId, after, status = 'Aktiv' } = {}) {
+  // Bir vaqtda bir nechta talaba: qidiruvli ro'yxatdan belgilanadi
   const fields = [
-    { key: 'studentId', label: 'Talaba', type: 'select', ref: 'students', refLabel: 'fullname', required: true },
     { key: 'groupId', label: 'Guruh', type: 'select', ref: 'groups', required: true },
     { key: 'status', label: 'Holati', type: 'select', options: [{ value: 'Aktiv', label: "O'qimoqda" }, { value: 'Sinov', label: 'Sinov darsida' }], default: 'Aktiv' },
     { key: 'joinedAt', label: "Guruhga qo'shilgan sana", type: 'date', default: todayISO() },
     { key: 'startDate', label: 'Boshlanish sanasi', type: 'date', default: todayISO() },
   ];
-  modal({ title: "Guruhga qo'shish", body: formHTML(fields, { studentId, groupId, status, joinedAt: todayISO(), startDate: todayISO() }),
+  const picked = new Set(studentId ? [Number(studentId)] : []);
+  const inGroup = gid => new Set(S.data.enrollments.filter(e => e.groupId === gid).map(e => e.studentId));
+  const picker = `<div class="fld full"><label>Talabalar * <span class="muted" data-cnt></span></label>
+    <div class="pick"><div class="pick-head"><input data-pq placeholder="Ism yoki telefon bo'yicha qidirish..." autocomplete="off"><label class="pick-all"><input type="checkbox" data-pall> Ko'ringanlarni belgilash</label></div><div class="pick-list" data-plist></div></div></div>`;
+  modal({ title: "Guruhga qo'shish", body: picker + formHTML(fields, { groupId, status, joinedAt: todayISO(), startDate: todayISO() }),
+    onMount: ov => {
+      const q = ov.querySelector('[data-pq]'), list = ov.querySelector('[data-plist]'), all = ov.querySelector('[data-pall]'), cnt = ov.querySelector('[data-cnt]'), gsel = ov.querySelector('[name=groupId]');
+      const draw = () => {
+        const busy = inGroup(Number(gsel.value)); busy.forEach(id => picked.delete(id));
+        const t = q.value.trim().toLowerCase();
+        const rows = S.data.students.filter(x => !t || String(x.fullname || '').toLowerCase().includes(t) || String(x.phone || '').replace(/\D/g, '').includes(t.replace(/\D/g, '') || '\u0000'))
+          .sort((a, b) => (picked.has(b.id) - picked.has(a.id)) || String(a.fullname).localeCompare(String(b.fullname)));
+        list.innerHTML = rows.slice(0, 300).map(x => { const b = busy.has(x.id); return `<label class="pick-row${b ? ' off' : ''}"><input type="checkbox" value="${x.id}" ${picked.has(x.id) ? 'checked' : ''} ${b ? 'disabled' : ''}><span>${esc(x.fullname)}</span><small class="muted">${b ? 'guruhda bor' : esc(x.phone || '')}</small></label>`; }).join('') || '<div class="muted" style="padding:10px">Topilmadi</div>';
+        const free = [...list.querySelectorAll('input:not(:disabled)')];
+        all.checked = free.length > 0 && free.every(i => i.checked);
+        cnt.textContent = picked.size ? `— tanlandi: ${picked.size}` : '';
+      };
+      list.addEventListener('change', e => { const i = e.target; if (i.type !== 'checkbox') return; i.checked ? picked.add(Number(i.value)) : picked.delete(Number(i.value)); draw(); });
+      all.addEventListener('change', () => { list.querySelectorAll('input:not(:disabled)').forEach(i => all.checked ? picked.add(Number(i.value)) : picked.delete(Number(i.value))); draw(); });
+      q.addEventListener('input', draw); gsel.addEventListener('change', draw); draw(); q.focus();
+    },
     onOk: async ov => {
       const d = readForm(ov, fields);
-      // tez tekshiruv (server baribir qayta tekshiradi)
-      if (S.data.enrollments.some(e => e.studentId === d.studentId && e.groupId === d.groupId)) throw new Error('Talaba bu guruhda allaqachon bor');
+      const ids = [...picked].filter(id => !inGroup(d.groupId).has(id));
+      if (!ids.length) throw new Error('Kamida bitta talabani belgilang');
       const g = by('groups', d.groupId); const room = by('rooms', g.roomId);
-      if (room && groupStudents(g.id).length >= room.capacity) throw new Error(`Xona sig'imi (${room.capacity}) to'ldi`);
-      const enroll = async (c) => {
+      if (room && groupStudents(g.id).length + ids.length > room.capacity) throw new Error(`Xona sig'imi (${room.capacity}) yetmaydi: bo'sh joy ${Math.max(0, room.capacity - groupStudents(g.id).length)} ta`);
+      const enroll = async (sid, c) => {
         // shartnoma bo'lsa — oylik to'lov = yillik shartnoma summasi (chegirma bilan) / 10
-        await op('enroll', c ? { ...d, yearly: c.amount, monthlyPrice: Math.round(Number(c.amount || 0) / 10) } : d); // yozilish + oylik narx yechilishi serverda
-        await balanceSubgroups(g.id);
-        toast("Guruhga qo'shildi", 'ok');
+        const body = { ...d, studentId: sid };
+        await op('enroll', c ? { ...body, yearly: c.amount, monthlyPrice: Math.round(Number(c.amount || 0) / 10) } : body); // yozilish + oylik narx yechilishi serverda
       };
-      // «O'qimoqda» — avval shartnoma; «Sinov darsida» — shartnomasiz
-      if (d.status === 'Aktiv') { const { contractModal } = await import('./contracts.js'); contractModal({ studentId: d.studentId, groupId: d.groupId, onSave: enroll, after }); return; }
-      await enroll(); await after?.();
+      // «O'qimoqda» — har bir talabaga shartnoma: oynalar ketma-ket ochiladi
+      if (d.status === 'Aktiv') {
+        const { contractModal } = await import('./contracts.js');
+        const next = i => contractModal({ studentId: ids[i], groupId: d.groupId, title: ids.length > 1 ? `O'qishga qabul — shartnoma (${i + 1}/${ids.length})` : undefined,
+          onSave: async c => { await enroll(ids[i], c); await balanceSubgroups(g.id); toast(`${nameOf('students', ids[i], 'fullname')} guruhga qo'shildi`, 'ok'); },
+          after: async () => { if (i + 1 < ids.length) next(i + 1); else await after?.(); } });
+        next(0); return;
+      }
+      // «Sinov darsida» — shartnomasiz, hammasi birdaniga
+      let ok = 0; const errs = [];
+      for (const sid of ids) { try { await enroll(sid); ok++; } catch (e) { errs.push(`${nameOf('students', sid, 'fullname')}: ${e.message}`); } }
+      if (ok) { await balanceSubgroups(g.id); toast(`${ok} ta talaba guruhga qo'shildi`, 'ok'); }
+      if (errs.length) toast(errs.join('; '), 'err');
+      await after?.();
     } });
 }
 
