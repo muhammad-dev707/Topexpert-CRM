@@ -15,7 +15,7 @@ function loginView() {
   // Telefon + parol (Vercel/production'da parol majburiy; lokal serverda bo'sh qoldirilsa ham kiradi)
   root.innerHTML = `<div class="lg-wrap"><i class="lg-blob b1"></i><i class="lg-blob b2"></i><i class="lg-blob b3"></i>
     <div class="lg-card">
-      <div class="lg-avatar">${ico('user')}</div>
+      <div class="lg-logo"><img src="/img/tt-logo.jpg" alt="Tashkent Topexpert Technikum" draggable="false"></div>
       <div class="lg-title">Tashkent Topexpert Technikum</div>
       <label class="lg-field">${ico('phone')}<input id="lp" name="phone" type="tel" autocomplete="username" placeholder="Telefon raqam"></label>
       <label class="lg-field">${ico('lock')}<input id="lw" name="password" type="password" autocomplete="current-password" placeholder="Parol"><button type="button" id="lws" class="lg-eye" title="Parolni ko'rsatish">${ico('eye')}</button></label>

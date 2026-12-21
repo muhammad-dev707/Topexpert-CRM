@@ -250,7 +250,7 @@ const readBody = req => new Promise((r, rj) => {
   let b = ''; req.on('data', c => { b += c; if (b.length > 25e6) req.destroy(); });
   req.on('end', () => { let v; try { v = JSON.parse(b || '{}'); } catch { return rj(new Bad("So'rov ma'lumoti noto'g'ri (JSON emas)")); } if (!v || typeof v !== 'object' || Array.isArray(v)) return rj(new Bad("So'rov ma'lumoti obyekt bo'lishi kerak")); r(v); });
 });
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json' };
 
 async function handler(req, res) {
   const url = new URL(req.url, 'http://x');
