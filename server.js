@@ -291,6 +291,12 @@ function attGuard(u, date, groupId) {
   if (date === n.date && n.min >= ATT_FROM && n.min < ATT_TO) return;
   throw new Bad(date === n.date ? "Davomat vaqti 08:30–18:00. Hozir davomat yopiq — O'quv bo'limiga murojaat qiling" : "Bu kun davomati yopilgan. Ochib berish uchun O'quv bo'limiga murojaat qiling", 403);
 }
+// Baho faqat davomatda «Keldi» deb belgilangan o'quvchiga, shu kun va shu fan bo'yicha qo'yiladi
+function gradeGuard(g) {
+  if (g.grade == null || g.grade === '') return;
+  const ok = q.list.all('attendance', 0).map(row).some(a => Number(a.groupId) === Number(g.groupId) && Number(a.studentId) === Number(g.studentId) && a.date === g.date && String(a.subjectId ?? '') === String(g.subjectId ?? '') && a.status === 'Keldi');
+  if (!ok) throw new Bad("Baho faqat davomatda «Keldi» deb belgilangan o'quvchiga qo'yiladi. Avval davomat qiling", 400);
+}
 const canWrite = (u, col) => {
   if (col === 'attUnlocks') return canUnlockAtt(u);
   if (ADMIN_COLS.has(col)) return isCeo(u);
@@ -418,6 +424,7 @@ async function handler(req, res) {
         delete body.id; delete body.hasPassword; for (const k of Object.keys(body)) if (k.startsWith('_')) delete body[k];
         if (body.password) body.password = hash(body.password); else delete body.password;
         if (col === 'attendance') attGuard(user, body.date, body.groupId);
+        if (col === 'grades') gradeGuard(body);
         body.createdAt = body.createdAt || new Date().toISOString();
         const nid = create(col, body);
         return send(res, 201, pubRow(col, q.get.get(col, nid)));
@@ -427,6 +434,7 @@ async function handler(req, res) {
         const r = q.get.get(col, id); if (!r) return send(res, 404, { error: 'Topilmadi' });
         const body = await readBody(req); const cur = JSON.parse(r.data);
         if (col === 'attendance') { attGuard(user, cur.date, cur.groupId); if (body.date && body.date !== cur.date) attGuard(user, body.date, body.groupId ?? cur.groupId); }
+        if (col === 'grades' && 'grade' in body) gradeGuard({ ...cur, ...body });
         delete body.id; for (const k of Object.keys(body)) if (k.startsWith('_')) delete body[k];
         if ('password' in body) { if (body.password) body.password = hash(body.password); else delete body.password; }
         delete body.hasPassword;
