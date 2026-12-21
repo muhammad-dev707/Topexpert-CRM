@@ -317,8 +317,18 @@ export function studyMonths(g, ref = todayISO()) {
 export const MAIN_BRANCH = 'Tashkent Topexpert Technikum';
 export const branchList = () => { const st = (S.data.settings || [])[0] || {}; return [...new Set([st.center || MAIN_BRANCH, ...(st.branches || [])].map(x => String(x || '').trim()).filter(Boolean))]; };
 export const teacherGroupIds = tid => { const s = new Set(S.data.groups.filter(g => g.teacherId === tid).map(g => g.id)); (S.data.classSubjects || []).forEach(x => { if (x.teacherId === tid || (x.split && x.teacherIdB === tid)) s.add(x.groupId); }); return s; };
+// Semestrlar (Sozlamalar yoki standart) — dars jadvali bilan umumiy
+const DEF_SEMS = [{ from: '2026-09-02', to: '2027-01-15' }, { from: '2027-01-26', to: '2027-06-30' }, { from: '2027-09-02', to: '2028-01-15' }, { from: '2028-01-26', to: '2028-06-30' }];
+export const semesters = () => { const st = (S.data.settings || [])[0] || {}; return st.semesters && st.semesters.length === 4 ? st.semesters : DEF_SEMS; };
+export const currentSem = (t = todayISO()) => Math.max(1, semesters().findIndex(s => t <= s.to) + 1);
+// Guruh fanining haftalik darslari (para) — joriy semestr dars jadvalidan sanaladi. A/B bo'lsa { a, b }
+export function subjectWeekly(x, sem = currentSem()) {
+  const recs = (S.data.timetable || []).filter(r => !r.date && !r.cancel && r.groupId === x.groupId && r.courseId === x.courseId && (Number(r.sem) || 1) === sem);
+  if (!x.split) return { n: recs.length };
+  return { n: recs.filter(r => r.sub !== 'B').length, a: recs.filter(r => r.sub !== 'B').length, b: recs.filter(r => r.sub === 'B').length };
+}
 // Guruh to'lovlaridan o'qituvchi ulushi koeffitsienti (fan soatlari nisbati)
-export const teacherWeight = (tid, gid) => { const cs = groupSubjects(gid); if (!cs.length) return by('groups', gid)?.teacherId === tid ? 1 : 0; const H = x => Number(x.hours) || 1; const tot = cs.reduce((t, x) => t + H(x), 0); const mine = cs.reduce((t, x) => t + (x.split ? H(x) * ((x.teacherId === tid ? 0.5 : 0) + (x.teacherIdB === tid ? 0.5 : 0)) : (x.teacherId === tid ? H(x) : 0)), 0); return mine / tot; };
+export const teacherWeight = (tid, gid) => { const cs = groupSubjects(gid); if (!cs.length) return by('groups', gid)?.teacherId === tid ? 1 : 0; const H = x => subjectWeekly(x).n || Number(x.hours) || 1; const tot = cs.reduce((t, x) => t + H(x), 0); const mine = cs.reduce((t, x) => t + (x.split ? H(x) * ((x.teacherId === tid ? 0.5 : 0) + (x.teacherIdB === tid ? 0.5 : 0)) : (x.teacherId === tid ? H(x) : 0)), 0); return mine / tot; };
 // Fan A/B guruhga bo'linadigan bo'lsa — o'quvchi qaysi kichik guruhda ekani
 export const subOf = (enr, courseId) => (enr.sub || {})[courseId] || '';
 // Daraja bali (0-100) va chegara: ball >= chegara -> A (kuchli), aks holda B (boshlang'ich)

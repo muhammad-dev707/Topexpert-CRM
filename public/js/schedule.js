@@ -2,7 +2,7 @@
 // timetable yozuvlari:
 //  asosiy dars:  { sem, groupId, day, slot, courseId, sub, teacherId, roomId, from?, to? } — semestr davomida har hafta
 //  bir kunlik:   { date:'YYYY-MM-DD', baseId?, cancel?, ...maydonlar } — faqat shu sanada (asosiy darsni almashtiradi)
-import { S, api, load, esc, ico, by, nameOf, modal, formHTML, readForm, confirmBox, save, toast, groupSubjects, todayISO, addDays, balanceSubgroups } from './core.js';
+import { S, api, load, esc, ico, by, nameOf, modal, formHTML, readForm, confirmBox, save, toast, groupSubjects, todayISO, addDays, balanceSubgroups, semesters } from './core.js';
 
 const WDAYS = ['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
 const SLOTS = [['08:30', '09:50'], ['10:00', '11:20'], ['11:30', '12:50'], ['13:30', '14:50'], ['15:00', '16:20'], ['16:30', '17:50'], ['18:00', '19:20'], ['19:30', '20:50'], ['21:00', '22:20']];
@@ -12,8 +12,8 @@ const colorOf = cid => COLORS[(Number(cid) || 0) % COLORS.length];
 const darkOf = cid => DARK[(Number(cid) || 0) % DARK.length];
 const TT = () => S.data.timetable || [];
 const SET = () => (S.data.settings || [])[0] || {};
-const DEF_SEMS = [{ from: '2026-09-02', to: '2027-01-15' }, { from: '2027-01-26', to: '2027-06-30' }, { from: '2027-09-02', to: '2028-01-15' }, { from: '2028-01-26', to: '2028-06-30' }];
-const sems = () => (SET().semesters && SET().semesters.length === 4 ? SET().semesters : DEF_SEMS);
+
+const sems = semesters;
 const fd = iso => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '—';
 const fdm = iso => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
 const mondayOf = iso => { const d = new Date(iso + 'T00:00:00'); return addDays(iso, -((d.getDay() + 6) % 7)); };
