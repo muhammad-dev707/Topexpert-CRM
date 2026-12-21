@@ -343,3 +343,30 @@ svg.spark{width:100%;height:34px;margin-top:6px}
 .mv-from{color:#64748b;margin-top:6px;text-decoration:line-through}
 .mv-arrow{color:var(--primary);font-weight:700;margin:2px 0}
 .mv-to{color:var(--primary);font-weight:600}
+
+/* Kirish sahifasi — shisha (glass) uslubi */
+.lg-wrap{position:relative;min-height:100vh;display:grid;place-items:center;overflow:hidden;padding:24px;background-color:#1b1530;background-image:radial-gradient(ellipse at 20% 15%,#3a1f4d 0,transparent 55%),radial-gradient(ellipse at 80% 85%,#7b8fd6 0,transparent 50%),radial-gradient(ellipse at 15% 90%,#5c2a3a 0,transparent 45%),linear-gradient(160deg,#241a3d,#3b1f33 45%,#2a2a5a)}
+.lg-blob{position:absolute;border-radius:50%;filter:blur(80px);opacity:.55;pointer-events:none}
+.lg-blob.b1{width:420px;height:420px;background:#8b1e3f;top:-80px;left:35%}
+.lg-blob.b2{width:480px;height:480px;background:#4f5fc2;bottom:-140px;right:-60px}
+.lg-blob.b3{width:360px;height:360px;background:#2d1b5e;top:30%;left:-120px}
+.lg-card{position:relative;width:min(380px,100%);padding:44px 36px 38px;border-radius:44px;background:linear-gradient(160deg,rgba(120,70,160,.45),rgba(170,70,110,.32) 45%,rgba(140,170,255,.42));border:1px solid rgba(255,255,255,.18);box-shadow:0 30px 80px rgba(10,5,30,.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);color:#fff}
+.lg-avatar{width:118px;height:118px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.lg-avatar .ic{width:62px;height:62px;color:rgba(255,255,255,.75);stroke-width:1.5}
+.lg-title{text-align:center;font-size:13px;letter-spacing:.4px;color:rgba(255,255,255,.75);margin-bottom:26px}
+.lg-field{display:flex;align-items:center;gap:12px;border-bottom:1.5px solid rgba(255,255,255,.7);padding:6px 2px;margin-bottom:24px;cursor:text}
+.lg-field>.ic{width:18px;height:18px;flex:none;color:#fff;opacity:.9}
+.lg-field input,.lg-field input:focus{flex:1;min-width:0;border:0;border-radius:0;outline:0;box-shadow:none;background:transparent;color:#fff;font-size:15.5px;padding:8px 0;letter-spacing:.3px}
+.lg-field input::placeholder{color:rgba(255,255,255,.8)}
+.lg-field:focus-within{border-bottom-color:#fff;box-shadow:0 1px 0 0 #fff}
+.lg-field input:-webkit-autofill{-webkit-text-fill-color:#fff;transition:background-color 9999s}
+.lg-eye{border:0;background:transparent;color:rgba(255,255,255,.6);cursor:pointer;padding:2px;display:grid;place-items:center}
+.lg-eye .ic{width:18px;height:18px}.lg-eye.on,.lg-eye:hover{color:#fff}
+.lg-warn{margin:-14px 0 14px;padding:7px 10px;border-radius:10px;background:rgba(254,243,199,.92);color:#92400e;font-size:12px}
+.lg-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:-6px -8px 30px;font-size:12.5px}
+.lg-check{display:flex;align-items:center;gap:7px;cursor:pointer;color:rgba(255,255,255,.85)}
+.lg-check input{width:14px;height:14px;accent-color:#2b2a4a;margin:0}
+.lg-row a{color:rgba(255,255,255,.8);font-style:italic;text-decoration:none}.lg-row a:hover{color:#fff;text-decoration:underline}
+.lg-btn{display:block;width:calc(100% + 24px);margin:0 -12px;padding:15px;border:0;border-radius:14px;cursor:pointer;color:#fff;font-weight:700;letter-spacing:2.5px;font-size:14px;background:linear-gradient(90deg,#4a0f2e,#3a2f8f 55%,#6f86e6);box-shadow:0 10px 30px rgba(40,20,90,.45);transition:filter .15s,transform .1s}
+.lg-btn:hover{filter:brightness(1.12)}.lg-btn:active{transform:translateY(1px)}.lg-btn:disabled{opacity:.7;cursor:wait}
+@media (max-width:420px){.lg-card{padding:36px 24px 30px;border-radius:32px}.lg-btn{width:100%;margin:0}.lg-row{margin:-6px 0 26px}}

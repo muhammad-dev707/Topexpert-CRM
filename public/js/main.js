@@ -12,18 +12,24 @@ function match(path) {
 }
 
 function loginView() {
-  // Telefon + parol (Vercel'da parol majburiy; lokal serverda bo'sh qoldirilsa ham kiradi)
-  root.innerHTML = `<div class="login"><div class="card"><h2>Tashkent Topexpert Technikum</h2><p>O'quv markaz boshqaruv tizimi</p>
-    <div class="fld"><label>Telefon raqam</label><input id="lp" name="phone" autocomplete="username" placeholder="+998 90 123-45-67" style="width:100%"></div>
-    <div class="fld"><label>Parol</label><div style="position:relative"><input id="lw" name="password" type="password" autocomplete="current-password" placeholder="Parol" style="width:100%;padding-right:64px"><button type="button" id="lws" class="btn sm" style="position:absolute;right:4px;top:50%;transform:translateY(-50%)">Ko'rsat</button></div></div>
-    <div id="lwarn" style="display:none;margin:-4px 0 10px;padding:7px 10px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:12.5px"></div>
-    <button class="btn primary" id="lb" style="width:100%;justify-content:center;padding:10px">Kirish</button>
+  // Telefon + parol (Vercel/production'da parol majburiy; lokal serverda bo'sh qoldirilsa ham kiradi)
+  root.innerHTML = `<div class="lg-wrap"><i class="lg-blob b1"></i><i class="lg-blob b2"></i><i class="lg-blob b3"></i>
+    <div class="lg-card">
+      <div class="lg-avatar">${ico('user')}</div>
+      <div class="lg-title">Tashkent Topexpert Technikum</div>
+      <label class="lg-field">${ico('phone')}<input id="lp" name="phone" type="tel" autocomplete="username" placeholder="Telefon raqam"></label>
+      <label class="lg-field">${ico('lock')}<input id="lw" name="password" type="password" autocomplete="current-password" placeholder="Parol"><button type="button" id="lws" class="lg-eye" title="Parolni ko'rsatish">${ico('eye')}</button></label>
+      <div id="lwarn" class="lg-warn" style="display:none"></div>
+      <div class="lg-row"><label class="lg-check"><input type="checkbox" id="lrem" checked><span>Eslab qolish</span></label><a href="#" id="lforgot">Parolni unutdingizmi?</a></div>
+      <button class="lg-btn" id="lb">KIRISH</button>
     </div></div>`;
   const go = async () => {
-    try { S.user = await api('/api/login', 'POST', { phone: root.querySelector('#lp').value, password: root.querySelector('#lw').value }); await load(); location.hash = '#/'; boot(); }
-    catch (e) { toast(e.message, 'err'); }
+    const btn = root.querySelector('#lb'); btn.disabled = true; btn.textContent = 'KIRILMOQDA...';
+    try { S.user = await api('/api/login', 'POST', { phone: root.querySelector('#lp').value, password: root.querySelector('#lw').value, remember: root.querySelector('#lrem').checked }); await load(); location.hash = '#/'; boot(); }
+    catch (e) { toast(e.message, 'err'); btn.disabled = false; btn.textContent = 'KIRISH'; }
   };
-  root.querySelector('#lws').onclick = e => { const i = root.querySelector('#lw'); const h = i.type === 'password'; i.type = h ? 'text' : 'password'; e.target.textContent = h ? 'Yashir' : "Ko'rsat"; i.focus(); };
+  root.querySelector('#lws').onclick = e => { e.preventDefault(); const i = root.querySelector('#lw'); const h = i.type === 'password'; i.type = h ? 'text' : 'password'; e.currentTarget.classList.toggle('on', h); e.currentTarget.title = h ? 'Parolni yashirish' : "Parolni ko'rsatish"; i.focus(); };
+  root.querySelector('#lforgot').onclick = e => { e.preventDefault(); modal({ title: 'Parolni tiklash', size: 'sm', okText: 'Tushunarli', cancelText: 'Yopish', body: "<p style=\"margin-top:0\">Xavfsizlik uchun parolni faqat <b>CEO</b> tiklaydi.</p><p>CEO'ga murojaat qiling: u <b>Sozlamalar → Xodimlar</b> (yoki <b>O'qituvchilar</b>) bo'limida sizga yangi parol qo'yib beradi.</p>", onOk: () => true }); };
   root.querySelector('#lb').onclick = go; root.querySelector('#lw').onkeydown = e => { if (e.key === 'Enter') go(); };
   root.querySelector('#lp').onkeydown = e => { if (e.key === 'Enter') root.querySelector('#lw').focus(); };
   root.querySelector('#lp').focus();

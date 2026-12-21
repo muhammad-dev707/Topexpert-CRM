@@ -193,13 +193,14 @@ const SECRET = process.env.SESSION_SECRET || 'topex-local-secret';
 if (IS_PROD && !process.env.SESSION_SECRET) console.warn("Diqqat: SESSION_SECRET berilmagan — standart kalit ishlatilmoqda, sessiyalarni qalbakilashtirish mumkin. Uzun tasodifiy qiymat bering.");
 const HTTPS = ON_VERCEL || IS_PROD;
 const SESSION_DAYS = 30;
-const COOKIE = (v, maxAge) => `sid=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${HTTPS ? '; Secure' : ''}`;
+// maxAge null — brauzer yopilganda o'chadigan sessiya cookie («Eslab qolish» belgilanmagan)
+const COOKIE = (v, maxAge) => `sid=${v}; Path=/; HttpOnly; SameSite=Lax${maxAge == null ? '' : `; Max-Age=${maxAge}`}${HTTPS ? '; Secure' : ''}`;
 const sign = obj => { const b = Buffer.from(JSON.stringify(obj)).toString('base64url'); return b + '.' + crypto.createHmac('sha256', SECRET).update(b).digest('base64url'); };
 const unsign = t => { const [b, m] = String(t || '').split('.'); if (!b || !m) return null; const ok = crypto.createHmac('sha256', SECRET).update(b).digest('base64url'); if (ok.length !== m.length || !crypto.timingSafeEqual(Buffer.from(ok), Buffer.from(m))) return null; try { return JSON.parse(Buffer.from(b, 'base64url').toString()); } catch { return null; } };
 const parseCookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(s => s.trim().split('=')).filter(a => a[0]));
 // Parol izi: parol almashsa, eski sessiyalar avtomatik bekor bo'ladi
 const pwMark = h => crypto.createHmac('sha256', SECRET).update(String(h || '')).digest('base64url').slice(0, 16);
-const sessionFor = (u, isTeacher) => sign({ id: u.id, t: isTeacher ? 1 : 0, pv: pwMark(u.password), exp: Date.now() + SESSION_DAYS * 864e5 });
+const sessionFor = (u, isTeacher, days = SESSION_DAYS) => sign({ id: u.id, t: isTeacher ? 1 : 0, pv: pwMark(u.password), exp: Date.now() + days * 864e5 });
 // Har so'rovda foydalanuvchi bazadan qayta o'qiladi: o'chirilgan/arxivlangan bo'lsa yoki roli o'zgarsa — darhol kuchga kiradi
 const userOf = req => {
   const t = unsign(parseCookies(req).sid);
@@ -263,7 +264,7 @@ async function handler(req, res) {
         if (origin && origin !== 'null') { let h = ''; try { h = new URL(origin).host; } catch {} if (h !== req.headers.host && h !== req.headers['x-forwarded-host']) return send(res, 403, { error: "Ruxsat etilmagan manba" }); }
       }
       if (parts[0] === 'login' && req.method === 'POST') {
-        const { phone, password } = await readBody(req);
+        const { phone, password, remember } = await readBody(req);
         const norm = phoneKey(phone);
         const ip = clientIp(req), kPhone = 'p:' + ip + ':' + norm, kIp = 'i:' + ip;
         if (failCount(kPhone) >= 10 || failCount(kIp) >= 30) return send(res, 429, { error: "Juda ko'p urinish. 15 daqiqadan keyin qayta urinib ko'ring" });
@@ -276,7 +277,9 @@ async function handler(req, res) {
         if (!OPEN && HTTPS && DEMO_PASSWORDS.includes(String(password))) return send(res, 403, { error: "Bu demo parol — xavfsizlik uchun u bilan kirish taqiqlangan. CEO parolni almashtirsin" });
         FAILS.delete(kPhone);
         const user = { id: u.id, fullname: u.fullname, phone: u.phone, roleId: u.roleId || null, isTeacher: !!u._t };
-        return send(res, 200, user, { 'Set-Cookie': COOKIE(sessionFor(u, u._t), SESSION_DAYS * 86400) });
+        // «Eslab qolish»: 30 kun; aks holda brauzer yopilguncha (ko'pi bilan 12 soat)
+        const keep = remember !== false;
+        return send(res, 200, user, { 'Set-Cookie': COOKIE(sessionFor(u, u._t, keep ? SESSION_DAYS : 0.5), keep ? SESSION_DAYS * 86400 : null) });
       }
       if (parts[0] === 'logout') {
         return send(res, 200, { ok: true }, { 'Set-Cookie': COOKIE('', 0) });
