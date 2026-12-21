@@ -1,4 +1,4 @@
-import { op, balanceSubgroups, S, esc, modal, formHTML, readForm, save, archive, toast, by, nameOf, todayISO, som, money, groupStudents, studentGroups, optionsOf, confirmBox, ico } from './core.js';
+import { op, balanceSubgroups, studyMonths, MONTHS, S, esc, modal, formHTML, readForm, save, archive, toast, by, nameOf, todayISO, som, money, groupStudents, studentGroups, optionsOf, confirmBox, ico } from './core.js';
 
 // To'lov qabul qilish
 export function payModal({ studentId, groupId, after } = {}) {
@@ -8,13 +8,19 @@ export function payModal({ studentId, groupId, after } = {}) {
     { key: 'amount', label: 'Summa', type: 'number', required: true },
     { key: 'methodId', label: "To'lov usuli", type: 'select', ref: 'paymentTypes', required: true },
     { key: 'date', label: 'Sana', type: 'date', default: todayISO() },
+    { key: 'forMonth', label: "Qaysi oy uchun (summa avval shu oyga yoziladi)", type: 'select', options: [] },
     { key: 'comment', label: 'Izoh', type: 'textarea' },
   ];
   modal({ title: "To'lov qilish", body: formHTML(fields, { studentId, groupId, date: todayISO(), methodId: S.data.paymentTypes[0]?.id }),
     onMount: ov => {
       const ss = ov.querySelector('[name=studentId]'), gg = ov.querySelector('[name=groupId]');
       const fill = () => { const sid = Number(ss.value); const gs = sid ? studentGroups(sid).map(e => e.group) : S.data.groups; const cur = gg.value; gg.innerHTML = '<option value="">Tanlang...</option>' + gs.map(g => `<option value="${g.id}" ${String(g.id) === String(cur || groupId) ? 'selected' : ''}>${esc(g.name)}</option>`).join(''); };
-      ss.onchange = fill; fill();
+      ss.onchange = () => { fill(); fillM(); };
+      // «Qaysi oy uchun»: guruhning o'qish oylari; odatda — to'lov sanasining oyi (kunidan qat'i nazar)
+      const ms = ov.querySelector('[name=forMonth]'), dt = ov.querySelector('[name=date]'); let touched = false;
+      const fillM = () => { const g = by('groups', Number(gg.value)) || studentGroups(Number(ss.value))[0]?.group; const list = g ? studyMonths(g) : []; const want = touched ? ms.value : String(dt.value || todayISO()).slice(0, 7);
+        const opts = list.length ? list : [want]; ms.innerHTML = opts.map(m => `<option value="${m}" ${m === want ? 'selected' : ''}>${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</option>`).join(''); if (!opts.includes(want)) ms.value = want < opts[0] ? opts[0] : opts[opts.length - 1]; };
+      gg.addEventListener('change', fillM); dt.addEventListener('change', () => { if (!touched) fillM(); }); ms.addEventListener('change', () => (touched = true)); fillM();
       const sid = Number(ss.value); if (sid) { const b = by('students', sid).balance; if (b < 0) ov.querySelector('[name=amount]').value = -b; }
     },
     onOk: async ov => {

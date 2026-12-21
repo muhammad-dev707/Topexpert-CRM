@@ -313,20 +313,38 @@ export function studyMonths(g, ref = todayISO()) {
   while (out.length < STUDY_MONTHS) { const k = `${y}-${String(m).padStart(2, '0')}`; if (/^\d{4}-\d{2}$/.test(to) && k > to) break; out.push(k); if (++m > 12) { m = 1; y++; } }
   return out;
 }
-// Oyma-oy qarz (bitta yozilish bo'yicha): to'lov (balans + yechilgan oylar) eng eski oydan boshlab taqsimlanadi.
-// cells[m] = { own: shu oyning to'lanmagan qismi, tot: shu oyga qadar yig'ilgan } | null (o'qish boshlanmagan); debt = joriy oygacha jami
+// Oyma-oy qarz (bitta yozilish bo'yicha). Har to'lov «qaysi oy uchun» (forMonth, bo'lmasa to'lov sanasining oyi) — avval
+// shu oyga yoziladi; oylikdan ortig'i avval oldingi oylardagi qarzni, keyin keyingi oylarni yopadi. Kam bo'lsa — qolgani shu oyda qarz.
+// Balansdagi to'lovdan tashqari kredit (import, chegirma) eng eski qarzdan boshlab yopadi.
+// cells[m] = { own: shu oyning to'lanmagan qismi, paid: shu oyga tushgan, tot: shu oyga qadar yig'ilgan qarz } | null; debt = joriy oygacha jami
+export const payMonth = p => /^\d{4}-\d{2}$/.test(p.forMonth || '') ? p.forMonth : String(p.date || '').slice(0, 7);
 export function monthDebts(e, student, months) {
   const g = e.group || by('groups', e.groupId); const allM = studyMonths(g), curM = todayISO().slice(0, 7);
   months = months || allM.filter(m => m <= curM);
   const join = String(e.startDate || e.joinedAt || '').slice(0, 7);
   const ms = e.status === 'Sinov' ? [] : allM.filter(m => !join || m >= join);
   const monthly = e.monthlyPrice != null ? Number(e.monthlyPrice) : groupPrice(g);
+  const rem = Object.fromEntries(ms.map(m => [m, monthly])), got = Object.fromEntries(ms.map(m => [m, 0]));
+  const put = (m, amt) => { const x = Math.min(amt, rem[m]); rem[m] -= x; got[m] += x; return amt - x; };
+  // shu guruhga tegishli to'lovlar (guruhi ko'rsatilmagan bo'lsa — talaba bitta guruhda bo'lsa shu guruhga)
+  const single = (S.data.enrollments || []).filter(x => x.studentId === e.studentId).length <= 1;
+  const pays = (S.data.payments || []).filter(p => p.studentId === e.studentId && (Number(p.groupId) === Number(e.groupId) || (!p.groupId && single))).sort((x, y) => String(x.date).localeCompare(String(y.date)) || x.id - y.id);
+  let total = 0;
+  for (const p of pays) {
+    let amt = Number(p.amount) || 0; total += amt; if (!ms.length || amt <= 0) continue;
+    let t = payMonth(p); if (t < ms[0]) t = ms[0]; if (t > ms[ms.length - 1]) t = ms[ms.length - 1]; if (!(t in rem)) t = ms.find(m => m >= t) || ms[ms.length - 1];
+    amt = put(t, amt);
+    for (const m of ms) { if (amt <= 0) break; if (m < t) amt = put(m, amt); } // oldingi oylardagi qarz
+    for (const m of ms) { if (amt <= 0) break; if (m > t) amt = put(m, amt); } // keyingi oylar
+  }
+  // to'lovdan tashqari kredit: balans + yechilgan oylar − to'lovlar (musbat bo'lsa)
   const charged = ms.filter(m => m <= (e.chargedMonth || '')).length;
-  const credit = Math.max(0, Number(student?.balance || 0) + charged * monthly);
-  const cells = {}; let i = 0;
-  for (const m of months) { if (!ms.includes(m)) { cells[m] = null; continue; } const tot = Math.max(0, (i + 1) * monthly - credit), prev = Math.max(0, i * monthly - credit); cells[m] = { tot, prev, own: tot - prev }; i++; }
-  const last = [...months].reverse().find(m => cells[m]);
-  return { months, cells, monthly, paid: credit, debt: last ? cells[last].tot : 0, yearly: monthly * ms.length, studyMonths: ms };
+  let extra = Math.max(0, Number(student?.balance || 0) + charged * monthly - total);
+  for (const m of ms) { if (extra <= 0) break; extra = put(m, extra); }
+  const cells = {}; let run = 0;
+  for (const m of months) { if (!(m in rem)) { cells[m] = null; continue; } run += rem[m]; cells[m] = { own: rem[m], paid: got[m], tot: run }; }
+  const due = ms.filter(m => m <= curM);
+  return { months, cells, monthly, paid: Object.values(got).reduce((x, y) => x + y, 0), debt: due.reduce((x, m) => x + rem[m], 0), yearly: monthly * ms.length, studyMonths: ms, rem, got };
 }
 // Filiallar: asosiy markaz nomi (Sozlamalar) + navbardagi tugma orqali qo'shilgan filiallar
 export const MAIN_BRANCH = 'Tashkent Topexpert Technikum';
