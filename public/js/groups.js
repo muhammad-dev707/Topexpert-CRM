@@ -1,4 +1,4 @@
-import { groupPrice, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, groupStudents, groupSubjects, teacherGroupIds, subOf, scoreOf, thresholdOf, levelOf, balanceSubgroups, api, load, lessonDates, todayISO, MONTHS, DAYS, sum } from './core.js';
+import { groupPrice, studyMonths, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, groupStudents, groupSubjects, teacherGroupIds, subOf, scoreOf, thresholdOf, levelOf, balanceSubgroups, api, load, lessonDates, todayISO, MONTHS, DAYS, sum } from './core.js';
 import { addToGroupModal, removeFromGroup, discountModal, payModal, statusBadge, balHTML } from './actions.js';
 import { smsModal } from './lids.js';
 import { salaryCats, catName } from './payroll.js';
@@ -105,7 +105,7 @@ export function groups(root) {
 
 export function groupDetail(root, { id }) {
   const g0 = by('groups', id);
-  let tab = 'subj'; let gsub = '';
+  let tab = 'subj'; let gsub = ''; let debtOnly = false;
   const subjOpts = gid => groupSubjects(gid).flatMap(x => (x.split ? ['A', 'B'] : ['']).map(L => ({ v: L ? `${x.courseId}:${L}` : String(x.courseId), x, L }))); const now = new Date(); let year = now.getFullYear(), month = now.getMonth();
   const draw = () => {
     const g = by('groups', id); if (!g) return (root.innerHTML = '<div class="card empty">Guruh topilmadi</div>');
@@ -117,7 +117,7 @@ export function groupDetail(root, { id }) {
     const subjId = cur ? cur.x.courseId : null;
     // DAVOMAT FAN ICHIDA: har yozuv fanga (subjectId) bog'langan
     const att = (sid, d) => S.data.attendance.find(a => a.groupId === g.id && a.studentId === sid && a.date === d && a.subjectId === subjId);
-    const tabs = [['subj', 'Fanlar'], ['att', 'Davomat (fan)'], ['grade', 'Baholash (fan)'], ['tasks', 'Mashqlar'], ['disc', 'Chegirma'], ['rate', 'Reyting'], ['exam', 'Imtihonlar'], ['hist', 'Tarix'], ['note', 'Izoh']];
+    const tabs = [['subj', 'Fanlar'], ['att', 'Davomat (fan)'], ['grade', 'Baholash (fan)'], ['tasks', 'Mashqlar'], ['debt', 'Qarzdorlik'], ['disc', 'Chegirma'], ['rate', 'Reyting'], ['exam', 'Imtihonlar'], ['hist', 'Tarix'], ['note', 'Izoh']];
     let panel = '';
     const monthBar = `<div style="display:flex;gap:8px;margin-bottom:14px;align-items:center"><select id="yr">${[year - 1, year, year + 1].map(y => `<option ${y === year ? 'selected' : ''}>${y}</option>`).join('')}</select><div class="seg">${MONTHS.map((m, i) => `<button class="${i === month ? 'active' : ''}" data-mo="${i}" style="padding:5px 12px">${m}</button>`).join('')}</div></div>`;
     const gL0 = cur?.L || ''; const asts = gL0 ? sts.filter(e => subOf(e, subjId) === gL0) : sts;
@@ -136,6 +136,35 @@ export function groupDetail(root, { id }) {
         return `<div class="card" style="margin-top:12px;padding:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b>${esc(nameOf('courses', x.courseId))} — bilim darajasi bo'yicha A/B <small class="muted">(A: ${thr} ball va yuqori)</small></b><span style="display:flex;gap:6px"><button class="btn sm primary" data-scores="${x.courseId}">Daraja ballarini kiritish</button><button class="btn sm" data-autosplit="${x.courseId}">Ball bo'yicha qayta bo'lish</button></span></div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px">${col('A', 'A guruh (kuchli)', x.teacherId)}${col('B', "B guruh (boshlang'ich)", x.teacherIdB)}${col('', 'Taqsimlanmagan')}</div></div>`;
       }).join('');
       panel = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div class="muted">Fanlar: <b>${cs.length}</b> ta · haftasiga jami <b>${sum(cs, x => x.hours)}</b> soat · guruhdagi <b>${sts.length}</b> ta o'quvchi barcha fanlarga avtomatik kiritiladi</div><button class="btn primary" id="addsub">${ico('plus')} Fan biriktirish</button></div>` + table({ id: 'gsubj', cols: [{ label: 'T/r', render: (r, i) => i }, { label: 'Fan', sort: r => nameOf('courses', r.courseId), render: r => `<b>${esc(nameOf('courses', r.courseId))}</b>` }, { label: 'Fan turi', render: r => { const c = r.salaryCategory || by('courses', r.courseId)?.salaryCategory; return c ? `<span class="badge pri">${esc(catName(c) || c)}</span>` : '<span class="badge warn">belgilanmagan</span>'; } }, { label: 'Format', render: r => r.split ? '<span class="badge pri">A / B</span>' : "Butun sinf" }, { label: "O'qituvchi", render: r => r.split ? `${tl(r.teacherId, 'A')}<br>${tl(r.teacherIdB, 'B')}` : tl(r.teacherId) }, { label: 'Haftasiga soat', num: true, render: r => r.hours || '—' }, { label: "O'quv davri", render: r => r.startDate || g.startDate ? `${fdate(r.startDate || g.startDate)} — ${fdate(r.endDate || g.endDate)}` : '<span class="muted">—</span>' }, { label: 'Fan ichi', render: r => (r.split ? ['A', 'B'] : ['']).map(L => `<button class="btn sm primary" data-in="${L ? r.courseId + ':' + L : r.courseId}">Kirish${L ? ' ' + L : ''}</button>`).join(' ') }, { label: '', render: r => `<button class="btn sm" data-sed="${r.id}">${ico('edit')}</button> <button class="btn sm" data-sdel="${r.id}">${ico('trash')}</button>` }], rows: cs, empty: "Bu guruhga hali fan biriktirilmagan. «Fan biriktirish» tugmasini bosing." }) + splitBlocks;
+    }
+    // QARZDORLIK: oyma-oy. Talaba to'lovi (balans + yechilgan oylar) eng eski oydan boshlab taqsimlanadi;
+    // to'lanmagan oy keyingi oyga qo'shilib boradi — joriy oyda jami qarz chiqadi (talaba sahifasidagi «To'lov jadvali» bilan bir xil hisob)
+    const debtData = () => {
+      const curM = todayISO().slice(0, 7), allM = studyMonths(g), months = allM.filter(m => m <= curM);
+      const rows = sts.map(e => {
+        const join = String(e.startDate || e.joinedAt || '').slice(0, 7);
+        const ms = e.status === 'Sinov' ? [] : allM.filter(m => !join || m >= join);
+        const monthly = e.monthlyPrice != null ? Number(e.monthlyPrice) : groupPrice(g);
+        const charged = ms.filter(m => m <= (e.chargedMonth || '')).length;
+        const credit = Math.max(0, Number(e.student.balance || 0) + charged * monthly);
+        const cells = {}; let i = 0;
+        for (const m of months) { if (!ms.includes(m)) { cells[m] = null; continue; } const tot = Math.max(0, (i + 1) * monthly - credit); const prev = Math.max(0, i * monthly - credit); cells[m] = { tot, prev, own: tot - prev }; i++; }
+        const last = [...months].reverse().find(m => cells[m]); const debt = last ? cells[last].tot : 0;
+        return { e, monthly, cells, debt, unpaid: months.filter(m => cells[m] && cells[m].own > 0).length };
+      });
+      return { months, rows };
+    };
+    if (tab === 'debt') {
+      const { months, rows } = debtData(); const shown = debtOnly ? rows.filter(r => r.debt > 0) : rows;
+      const total = sum(rows, r => r.debt), cnt = rows.filter(r => r.debt > 0).length;
+      const mname = m => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(2, 4)}`;
+      const cell = c => !c ? '<td class="muted" style="text-align:center">—</td>' : !c.tot ? '<td style="text-align:center;color:var(--ok,#16a34a)">✓</td>'
+        : `<td style="text-align:right;white-space:nowrap" title="Shu oy: ${money(c.own)}${c.prev ? ' + o\'tgan oylardan: ' + money(c.prev) : ''}"><b class="neg">${money(c.tot)}</b>${c.prev ? `<br><small class="muted">o'tgan: ${money(c.prev)}</small>` : ''}</td>`;
+      panel = `<div class="stat-row" style="margin-bottom:12px"><div class="stat"><small>Guruh bo'yicha jami qarz</small><b class="${total ? 'neg' : 'pos'}">${money(total)}</b></div><div class="stat"><small>Qarzdorlar</small><b>${cnt} / ${rows.length}</b></div><div class="stat"><small>Oylik to'lov</small><b>${money(groupPrice(g))}</b></div></div>`
+        + `<div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="dbo" ${debtOnly ? 'checked' : ''}> Faqat qarzdorlar</label><span class="muted" style="font-size:12.5px">Har oy katagida — shu oyga qadar yig'ilgan qarz (to'lanmagan oldingi oylar qo'shilib boradi)</span><span style="flex:1"></span><button class="btn sm" id="dbx">${ico('download')} Excelga eksport</button></div>`
+        + (!months.length ? '<div class="empty">Guruhning o\'qish muddati hali boshlanmagan</div>' : `<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>T/r</th><th style="text-align:left">Talaba</th>${months.map(m => `<th>${mname(m)}</th>`).join('')}<th>Jami qarz</th></tr></thead><tbody>`
+        + (shown.map((r, i) => `<tr><td>${i + 1}</td><td><a href="#/students/${r.e.studentId}">${esc(r.e.student.fullname)}</a>${r.e.status === 'Sinov' ? ' <span class="badge info">Sinov</span>' : ''}${r.unpaid > 1 ? `<br><small class="neg">${r.unpaid} oy to'lanmagan</small>` : ''}</td>${months.map(m => cell(r.cells[m])).join('')}<td style="text-align:right"><b class="${r.debt ? 'neg' : 'pos'}">${money(r.debt)}</b></td></tr>`).join('') || `<tr><td colspan="${months.length + 3}" class="muted" style="text-align:center;padding:14px">${debtOnly ? "Qarzdor o'quvchi yo'q" : "Guruhda o'quvchi yo'q"}</td></tr>`)
+        + `</tbody><tfoot><tr><th></th><th style="text-align:left">Jami</th>${months.map(m => `<th style="text-align:right">${money(sum(shown, r => r.cells[m]?.tot || 0))}</th>`).join('')}<th style="text-align:right">${money(sum(shown, r => r.debt))}</th></tr></tfoot></table></div>`);
     }
     if (tab === 'tasks') panel = '<div class="empty" style="color:var(--muted)">Mashqlar kutubxonasidan topshiriq biriktirilmagan. Sozlamalar → Kutubxona bo\'limidan material qo\'shing.</div>';
     if (tab === 'disc') panel = `<button class="btn primary" id="dsc" style="margin-bottom:10px">${ico('plus')} Chegirma qilish</button>` + table({ id: 'gd', cols: [{ label: 'Talaba', render: d => esc(nameOf('students', d.studentId, 'fullname')) }, { label: 'Tur', render: d => esc(nameOf('discountCategories', d.categoryId)) }, { label: 'Miqdor', num: true, render: d => money(d.amount) }, { label: 'Sana', render: d => `${fdate(d.from)} — ${fdate(d.to)}` }, { label: 'Izoh', render: d => esc(d.note || '') }], rows: S.data.discounts.filter(d => d.groupId === g.id) });
@@ -180,6 +209,8 @@ export function groupDetail(root, { id }) {
     root.querySelector('[data-exp]').onclick = () => exportCSV('guruh-' + g.id, [{ label: 'Talaba', key: 'n' }, { label: 'Telefon', key: 'p' }, { label: 'Balans', key: 'b' }], sts.map(e => ({ n: e.student.fullname, p: e.student.phone, b: e.student.balance })));
     root.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => removeFromGroup(by('enrollments', b.dataset.rm), draw));
     root.querySelector('#dsc')?.addEventListener('click', () => discountModal({ groupId: g.id, after: draw }));
+    root.querySelector('#dbo')?.addEventListener('change', e => { debtOnly = e.target.checked; draw(); });
+    root.querySelector('#dbx')?.addEventListener('click', () => { const { months, rows } = debtData(); exportCSV(`qarzdorlik-${g.name}`, [{ label: 'Talaba', csv: r => r.e.student.fullname }, { label: 'Telefon', csv: r => r.e.student.phone || '' }, ...months.map(m => ({ label: `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`, csv: r => r.cells[m] ? r.cells[m].tot : '' })), { label: 'Jami qarz', csv: r => r.debt }], debtOnly ? rows.filter(r => r.debt > 0) : rows); });
     root.querySelector('#gnb')?.addEventListener('click', async () => { await save('groups', { ...g, note: root.querySelector('#gn').value }); toast('Saqlandi', 'ok'); });
     root.querySelector('#exb')?.addEventListener('click', () => { const fields = [{ key: 'templateId', label: 'Imtihon shabloni', type: 'select', ref: 'examTemplates', required: true }, { key: 'studentId', label: 'Talaba', type: 'select', options: sts.map(e => ({ value: e.studentId, label: e.student.fullname })), numeric: true, required: true }, { key: 'score', label: 'Ball', type: 'number', required: true }, { key: 'date', label: 'Sana', type: 'date', default: todayISO() }]; modal({ title: 'Imtihon natijasi', body: formHTML(fields, { date: todayISO() }), onOk: async ov => { const d = readForm(ov, fields); await save('exams', { ...d, groupId: g.id, studentId: Number(d.studentId) }); draw(); } }); });
     // davomat katakchalari
