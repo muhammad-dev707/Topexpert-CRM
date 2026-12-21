@@ -1,4 +1,4 @@
-import { op, balanceSubgroups, studyMonths, MONTHS, S, esc, modal, formHTML, readForm, save, archive, toast, by, nameOf, todayISO, som, money, groupStudents, studentGroups, optionsOf, confirmBox, ico } from './core.js';
+import { op, balanceSubgroups, studyMonths, MONTHS, semesters, currentSem, discMonth, groupPrice, S, esc, modal, formHTML, readForm, save, archive, toast, by, nameOf, todayISO, som, money, groupStudents, studentGroups, optionsOf, confirmBox, ico } from './core.js';
 
 // To'lov qabul qilish
 export function payModal({ studentId, groupId, after } = {}) {
@@ -34,20 +34,75 @@ export async function revertPayment(p) {
 }
 
 // Chegirma
+// Chegirma: summa (oyiga) yoki foiz; muddati — oylik (bir oy), semestr tugaguncha (joriy semestr) yoki yillik (o'quv yili oxirigacha)
+const mLabel = m => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
+const PERIODS = { month: 'Oylik (bir oy)', semester: 'Semestr tugaguncha', year: "Yillik (o'quv yili oxirigacha)" };
 export function discountModal({ studentId, groupId, after } = {}) {
-  const fields = [
-    { key: 'studentId', label: 'Talaba', type: 'select', ref: 'students', refLabel: 'fullname', required: true },
-    { key: 'groupId', label: 'Guruh', type: 'select', ref: 'groups', required: true },
-    { key: 'categoryId', label: 'Chegirma turi', type: 'select', ref: 'discountCategories' },
-    { key: 'amount', label: 'Miqdori', type: 'number', required: true },
-    { key: 'from', label: 'Boshlanish sanasi', type: 'date', default: todayISO() },
-    { key: 'to', label: 'Tugash sanasi', type: 'date' },
-    { key: 'note', label: 'Izoh', type: 'textarea' },
-  ];
-  modal({ title: 'Chegirma qilish', body: formHTML(fields, { studentId, groupId }),
-    onMount: ov => { ov.querySelector('[name=categoryId]').onchange = e => { const c = by('discountCategories', e.target.value); if (c) ov.querySelector('[name=amount]').value = c.amount; }; },
-    onOk: async ov => { const d = readForm(ov, fields); await op('discount', d); toast('Chegirma berildi', 'ok'); await after?.(); } });
+  const st = { sid: studentId ? Number(studentId) : null, gid: groupId ? Number(groupId) : null, kind: 'sum', period: 'month', start: '' };
+  const sem = semesters()[currentSem() - 1] || {}, semEnd = String(sem.to || '').slice(0, 7);
+  const ens = () => st.sid ? S.data.enrollments.filter(e => e.studentId === st.sid && e.status !== 'Sinov' && by('groups', e.groupId)) : [];
+  const stuOpts = groupId ? S.data.enrollments.filter(e => e.groupId === Number(groupId) && e.status !== 'Sinov').map(e => by('students', e.studentId)).filter(Boolean) : S.data.students;
+  const cats = S.data.discountCategories || [];
+  const body = `<div class="form-grid">
+    ${studentId ? '' : `<div class="fld"><label>Talaba *</label><select data-k="sid"><option value="">— tanlang —</option>${stuOpts.map(x => `<option value="${x.id}">${esc(x.fullname)}</option>`).join('')}</select></div>`}
+    <div class="fld"><label>Guruh *</label><select data-k="gid"></select></div>
+    <div class="fld"><label>Chegirma turi (sabab)</label><select data-k="cat"><option value="">—</option>${cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
+    <div class="fld" style="grid-column:1/-1"><label>Chegirma qanday kiritiladi</label><div class="seg" data-seg="kind"><button type="button" data-v="sum" class="active">Summa (so'm)</button><button type="button" data-v="percent">Foiz (%)</button></div></div>
+    <div class="fld"><label data-vlab>Chegirma summasi (oyiga, so'm) *</label><input type="number" min="0" data-k="value" placeholder="masalan 500000"></div>
+    <div class="fld"><label>Qaysi oydan boshlab</label><select data-k="start"></select></div>
+    <div class="fld" style="grid-column:1/-1"><label>Amal qilish muddati</label><div class="seg" data-seg="period">${Object.entries(PERIODS).map(([k, l]) => `<button type="button" data-v="${k}" class="${k === 'month' ? 'active' : ''}">${l}</button>`).join('')}</div></div>
+    <div class="fld" style="grid-column:1/-1"><label>Izoh</label><textarea data-k="note" rows="2"></textarea></div>
+  </div><div class="disc-prev" data-prev></div>`;
+  modal({ title: 'Chegirma qo\'shish', size: 'lg', body, okText: 'Chegirma berish',
+    onMount: ov => {
+      const q = k => ov.querySelector(`[data-k="${k}"]`);
+      const months = () => { const e = ens().find(x => x.groupId === st.gid); return e ? studyMonths(by('groups', e.groupId)) : []; };
+      const fillGroups = () => { const es = ens(); if (!es.some(e => e.groupId === st.gid)) st.gid = es[0]?.groupId || null; q('gid').innerHTML = es.length ? es.map(e => `<option value="${e.groupId}" ${e.groupId === st.gid ? 'selected' : ''}>${esc(by('groups', e.groupId).name)}</option>`).join('') : '<option value="">— faol guruhi yo\'q —</option>'; fillMonths(); };
+      const fillMonths = () => { const ms = months(), cur = todayISO().slice(0, 7); if (!ms.includes(st.start)) st.start = ms.find(m => m >= cur) || ms[ms.length - 1] || ''; q('start').innerHTML = ms.map(m => `<option value="${m}" ${m === st.start ? 'selected' : ''}>${mLabel(m)}</option>`).join(''); prev(); };
+      const calc = () => {
+        const e = ens().find(x => x.groupId === st.gid); if (!e) return null;
+        const g = by('groups', e.groupId), ms = months(), monthly = e.monthlyPrice != null ? Number(e.monthlyPrice) : groupPrice(g), v = Number(q('value').value) || 0;
+        const until = st.period === 'month' ? st.start : st.period === 'year' ? ms[ms.length - 1] : (semEnd || st.start);
+        const per = st.kind === 'percent' ? Math.round(monthly * Math.min(100, v) / 100) : Math.min(v, monthly);
+        const rows = ms.filter(m => m >= st.start && m <= until).map(m => { const left = Math.max(0, monthly - discMonth(st.sid, st.gid, m)); return { m, a: Math.min(per, left), left }; });
+        return { monthly, per, rows, until, total: rows.reduce((x, r) => x + r.a, 0) };
+      };
+      const prev = () => {
+        const c = calc(), el = ov.querySelector('[data-prev]');
+        if (!c) return el.innerHTML = '<div class="muted">Talaba va guruhni tanlang</div>';
+        el.innerHTML = `<div class="stat-row"><div class="stat"><small>Oylik to'lov</small><b>${money(c.monthly)}</b></div><div class="stat"><small>Chegirma (oyiga)</small><b class="pos">${money(c.per)}</b></div><div class="stat"><small>Chegirmadan keyin oyiga</small><b>${money(Math.max(0, c.monthly - c.per))}</b></div><div class="stat"><small>Jami chegirma (${c.rows.length} oy)</small><b class="pos">${money(c.total)}</b></div></div>`
+          + (c.rows.length ? `<div class="muted" style="font-size:12.5px;margin-top:8px">Oylar: ${c.rows.map(r => `${mLabel(r.m)}${r.a < c.per ? ` <small>(${r.a ? money(r.a) : 'to\'liq chegirilgan'})</small>` : ''}`).join(', ')}${st.period === 'semester' ? ` · ${currentSem()}-semestr ${sem.to ? fdateS(sem.to) : ''} gacha` : ''}</div>` : '<div class="muted" style="margin-top:8px">Tanlangan muddatda o\'qish oyi yo\'q</div>');
+      };
+      const fdateS = d => d.split('-').reverse().join('.');
+      ov.querySelectorAll('[data-seg]').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => { sg.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); st[sg.dataset.seg] = b.dataset.v; if (sg.dataset.seg === 'kind') { ov.querySelector('[data-vlab]').textContent = st.kind === 'percent' ? 'Chegirma foizi (%) *' : "Chegirma summasi (oyiga, so'm) *"; q('value').placeholder = st.kind === 'percent' ? 'masalan 10 yoki 15' : 'masalan 500000'; q('value').max = st.kind === 'percent' ? 100 : ''; } prev(); }));
+      q('sid')?.addEventListener('change', e => { st.sid = Number(e.target.value) || null; fillGroups(); });
+      q('gid').onchange = e => { st.gid = Number(e.target.value) || null; fillMonths(); };
+      q('start').onchange = e => { st.start = e.target.value; prev(); };
+      q('value').oninput = prev;
+      q('cat').onchange = e => { const c = by('discountCategories', e.target.value); if (c?.amount && !q('value').value) { q('value').value = c.amount; prev(); } };
+      ov._calc = calc; fillGroups();
+    },
+    onOk: async ov => {
+      const c = ov._calc(); const v = Number(ov.querySelector('[data-k="value"]').value) || 0;
+      if (!st.sid) throw new Error('Talabani tanlang'); if (!c) throw new Error('Guruhni tanlang');
+      if (!(v > 0)) throw new Error('Chegirma miqdorini kiriting'); if (st.kind === 'percent' && v > 100) throw new Error("Foiz 100 dan oshmasin");
+      if (!c.total) throw new Error("Tanlangan oylar uchun chegirma qolmagan");
+      await op('discount', { studentId: st.sid, groupId: st.gid, categoryId: ov.querySelector('[data-k="cat"]').value || null, kind: st.kind, value: v, period: st.period, startMonth: st.start, untilMonth: c.until, note: ov.querySelector('[data-k="note"]').value });
+      toast(`Chegirma berildi: ${money(c.total)}`, 'ok'); await after?.();
+    } });
 }
+// Chegirmalar jadvali (talaba va guruh sahifalari uchun)
+export const discountCols = ({ student = false } = {}) => [
+  ...(student ? [{ label: 'Talaba', render: d => esc(nameOf('students', d.studentId, 'fullname')) }] : []),
+  { label: 'Guruh', render: d => esc(nameOf('groups', d.groupId)) },
+  { label: 'Tur', render: d => d.categoryId ? esc(nameOf('discountCategories', d.categoryId)) : '<span class="muted">—</span>' },
+  { label: 'Chegirma', render: d => d.kind === 'percent' ? `<b>${d.value}%</b>` : d.kind === 'sum' ? `<b>${money(d.value)}</b> <small class="muted">/ oy</small>` : `<b>${money(d.amount)}</b> <small class="muted">bir martalik</small>` },
+  { label: 'Muddat', render: d => d.period ? `${PERIODS[d.period]}<br><small class="muted">${mLabel(d.from.slice(0, 7))}${d.to && d.to !== d.from ? ' — ' + mLabel(d.to.slice(0, 7)) : ''}</small>` : `${d.from || '—'}${d.to ? ' — ' + d.to : ''}` },
+  { label: 'Jami', num: true, render: d => `<b class="pos">${money(d.amount)}</b>` },
+  { label: 'Izoh', render: d => esc(d.note || '') },
+  { label: '', render: d => `<button class="btn sm" data-ddel="${d.id}" title="Chegirmani bekor qilish">${ico('trash')}</button>` },
+];
+export const bindDiscountDel = (root, after) => root.querySelectorAll('[data-ddel]').forEach(b => b.onclick = () => confirmBox("Chegirma bekor qilinadi: o'tgan oylar uchun berilgan summa balansdan qaytarib olinadi, keyingi oylar to'liq narxda yechiladi", async () => { await op('removeDiscount', { id: Number(b.dataset.ddel) }); toast('Chegirma bekor qilindi', 'ok'); await after?.(); }));
 
 // Talabani guruhga qo'shish
 export function addToGroupModal({ studentId, groupId, after, status = 'Aktiv' } = {}) {

@@ -124,6 +124,10 @@ function studyMonths(g, ref = todayStr()) {
 // Yozilish uchun shu oygacha (shu oy ham) hali yechilmagan o'qish oylari
 const dueMonths = (e, g, mon) => { const join = String(e.startDate || e.joinedAt || '').slice(0, 7); return studyMonths(g, mon + '-01').filter(k => k <= mon && k > (e.chargedMonth || '') && (!join || k >= join)); };
 const studentOrFail = id => { const s = getRec('students', id); if (!s) throw new Bad('Talaba topilmadi', 404); return s; };
+// Oylik chegirmalar: discounts.months = { 'YYYY-MM': summa } — shu oy yechiladigan to'lovdan ayiriladi
+const discList = () => q.list.all('discounts', 0).map(row).filter(d => d.months);
+const discOf = (list, sid, gid, m) => list.reduce((x, d) => x + (Number(d.studentId) === Number(sid) && Number(d.groupId) === Number(gid) ? num(d.months[m]) : 0), 0);
+const chargeFor = (list, sid, gid, price, months) => months.reduce((x, m) => x + Math.max(0, price - discOf(list, sid, gid, m)), 0);
 const addBalance = (st, delta) => putRec('students', { ...st, balance: num(st.balance) + delta });
 
 const OPS = {
@@ -167,12 +171,42 @@ const OPS = {
     }
     return { changed };
   },
-  // Chegirma: yoziladi va balansga qo'shiladi
+  // Chegirma: summa (oyiga) yoki foiz; muddati — bir oy, yil oxirigacha yoki semestr oxirigacha.
+  // Har oy uchun chegirma summasi yoziladi; allaqachon yechilgan oylar uchun balansga darhol qaytariladi,
+  // keyingi oylar esa yechilayotganda (billMonth) kamroq yechiladi.
   discount(b) {
-    const st = studentOrFail(b.studentId); const amount = num(b.amount);
-    if (amount <= 0) throw new Bad("Chegirma miqdori 0 dan katta bo'lishi kerak");
-    const d = addRec('discounts', { ...b, studentId: st.id, amount });
-    return { changed: { discounts: [d], students: [addBalance(st, amount)] } };
+    const st = studentOrFail(b.studentId); const g = getRec('groups', b.groupId); if (!g) throw new Bad('Guruh topilmadi', 404);
+    const en = q.list.all('enrollments', 0).map(row).find(e => e.studentId === st.id && e.groupId === g.id);
+    if (!en) throw new Bad("Talaba bu guruhda emas");
+    const kind = b.kind === 'percent' ? 'percent' : 'sum', value = num(b.value);
+    if (!(value > 0)) throw new Bad("Chegirma miqdori 0 dan katta bo'lishi kerak");
+    if (kind === 'percent' && value > 100) throw new Bad("Foiz 100 dan oshmasligi kerak");
+    const period = ['month', 'year', 'semester'].includes(b.period) ? b.period : 'month';
+    const all = studyMonths(g), cur = todayStr().slice(0, 7);
+    const start = all.includes(b.startMonth) ? b.startMonth : all.find(m => m >= cur) || all[all.length - 1];
+    const until = period === 'month' ? start : period === 'year' ? all[all.length - 1] : (/^\d{4}-\d{2}$/.test(b.untilMonth || '') ? b.untilMonth : start);
+    const ms = all.filter(m => m >= start && m <= until);
+    if (!ms.length) throw new Bad("Chegirma muddati o'qish oylariga to'g'ri kelmadi");
+    const monthly = en.monthlyPrice != null ? num(en.monthlyPrice) : groupPriceOf(g);
+    const per = kind === 'percent' ? Math.round(monthly * value / 100) : Math.min(value, monthly);
+    const dl = discList(), months = {};
+    for (const m of ms) { const left = Math.max(0, monthly - discOf(dl, st.id, g.id, m)); const a = Math.min(per, left); if (a > 0) months[m] = a; }
+    const total = Object.values(months).reduce((x, y) => x + y, 0);
+    if (!total) throw new Bad("Bu oylar uchun to'lov allaqachon to'liq chegirilgan");
+    const join = String(en.startDate || en.joinedAt || '').slice(0, 7);
+    const credited = Object.entries(months).reduce((x, [m, a]) => x + (m <= (en.chargedMonth || '') && (!join || m >= join) ? a : 0), 0);
+    const d = addRec('discounts', { studentId: st.id, groupId: g.id, categoryId: b.categoryId || null, kind, value, period, months, amount: total, from: start + '-01', to: ms[ms.length - 1] + '-01', note: b.note || '' });
+    return { changed: { discounts: [d], ...(credited ? { students: [addBalance(st, credited)] } : {}) } };
+  },
+  // Chegirmani bekor qilish: allaqachon yechilgan oylar uchun berilgan summa balansdan qaytarib olinadi
+  removeDiscount(b) {
+    const d = getRec('discounts', b.id); if (!d) throw new Bad('Chegirma topilmadi', 404);
+    const st = studentOrFail(d.studentId);
+    let back = 0;
+    if (d.months) { const en = q.list.all('enrollments', 0).map(row).find(e => e.studentId === st.id && e.groupId === Number(d.groupId)); const join = String(en?.startDate || en?.joinedAt || '').slice(0, 7); back = en ? Object.entries(d.months).reduce((x, [m, a]) => x + (m <= (en.chargedMonth || '') && (!join || m >= join) ? num(a) : 0), 0) : 0; }
+    else back = num(d.amount);
+    q.arch.run('discounts', d.id);
+    return { removed: { discounts: [d.id] }, ...(back ? { changed: { students: [addBalance(st, -back)] } } : {}) };
   },
   // Guruhga qo'shish: takror va xona sig'imi tekshiriladi; «Aktiv» bo'lsa joriy oy narxi yechiladi
   enroll(b) {
@@ -188,7 +222,7 @@ const OPS = {
     const due = status === 'Aktiv' ? dueMonths({ startDate: b.startDate, joinedAt: b.joinedAt, chargedMonth: null }, g, mon) : [];
     const e = addRec('enrollments', { ...b, studentId: st.id, groupId: g.id, status, monthlyPrice, yearly: b.yearly != null ? num(b.yearly) : yearlyOf(g), chargedMonth: due.length ? due[due.length - 1] : null });
     const changed = { enrollments: [e] };
-    if (due.length) changed.students = [addBalance(st, -monthlyPrice * due.length)];
+    if (due.length) changed.students = [addBalance(st, -chargeFor(discList(), st.id, g.id, monthlyPrice, due))];
     return { changed };
   },
   // Sinov yozilishini faol holatga o'tkazish: balansga bir marta guruh narxi yechiladi
@@ -204,12 +238,12 @@ const OPS = {
     // sinovdan o'qishga o'tganda: joriy oydan boshlab yechiladi (sinov oylari to'lanmaydi)
     const due = dueMonths({ startDate: mon, chargedMonth: en.chargedMonth }, g, mon);
     const updated = putRec('enrollments', { ...en, status: 'Aktiv', startDate: en.startDate && en.startDate.slice(0, 7) >= mon ? en.startDate : mon + '-01', chargedMonth: due.length ? due[due.length - 1] : en.chargedMonth || null, monthlyPrice: price, yearly: b.yearly != null ? num(b.yearly) : en.yearly || yearlyOf(g) });
-    return { changed: { enrollments: [updated], ...(due.length ? { students: [addBalance(st, -price * due.length)] } : {}) } };
+    return { changed: { enrollments: [updated], ...(due.length ? { students: [addBalance(st, -chargeFor(discList(), st.id, g.id, price, due))] } : {}) } };
   },
   // Oylik hisob-kitob: shu oy hali yechilmagan barcha faol yozilishlardan guruh narxi yechiladi
   billMonth(b) {
     const mon = /^\d{4}-\d{2}$/.test(b.month || '') ? b.month : todayStr().slice(0, 7);
-    const students = new Map(), enrollments = [];
+    const students = new Map(), enrollments = [], dl = discList();
     for (const e of q.list.all('enrollments', 0).map(row)) {
       if (e.status !== 'Aktiv' || e.chargedMonth === mon) continue;
       const g = getRec('groups', e.groupId); const st = students.get(e.studentId) || getRec('students', e.studentId);
@@ -217,7 +251,7 @@ const OPS = {
       // o'qish muddati ichidagi, hali yechilmagan oylar (server ishlamagan oylar ham qo'shiladi)
       const due = dueMonths(e, g, mon); if (!due.length) continue;
       const price = e.monthlyPrice != null ? num(e.monthlyPrice) : groupPriceOf(g); // shaxsiy (chegirmali) oylik bo'lsa shu
-      students.set(st.id, addBalance(st, -price * due.length));
+      students.set(st.id, addBalance(st, -chargeFor(dl, st.id, g.id, price, due)));
       enrollments.push(putRec('enrollments', { ...e, chargedMonth: due[due.length - 1], monthlyPrice: price }));
     }
     return { changed: { students: [...students.values()], enrollments }, count: enrollments.length, month: mon };
@@ -275,7 +309,7 @@ const ceoAssigned = () => q.list.all('workers', 0).some(r => (getRec('roles', JS
 const isCeo = u => { const p = permsOf(u); return p.includes('ceo') || (p.includes('settings') && !ceoAssigned()); };
 const ADMIN_COLS = new Set(['workers', 'roles', 'settings']);           // faqat CEO o'zgartiradi
 const FINANCE_COLS = new Set(['payments', 'expenses', 'incomes', 'salaries', 'bonuses', 'transfers', 'charges', 'discounts', 'contracts', 'paymentTypes', 'expenseCategories']);
-const FINANCE_OPS = new Set(['pay', 'revertPayment', 'discount', 'billMonth', 'editContract']);
+const FINANCE_OPS = new Set(['pay', 'revertPayment', 'discount', 'removeDiscount', 'billMonth', 'editContract']);
 // ---- Davomat vaqti (Toshkent, UTC+5): o'qituvchi faqat BUGUNGI davomatni 08:30–18:00 oralig'ida belgilaydi.
 // Boshqa paytda — O'quv bo'limi xodimi yoki CEO «ochib bergan» (attUnlocks) sanalar uchun, muddati tugaguncha.
 const ATT_FROM = 8 * 60 + 30, ATT_TO = 18 * 60;

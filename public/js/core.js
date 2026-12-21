@@ -318,13 +318,16 @@ export function studyMonths(g, ref = todayISO()) {
 // Balansdagi to'lovdan tashqari kredit (import, chegirma) eng eski qarzdan boshlab yopadi.
 // cells[m] = { own: shu oyning to'lanmagan qismi, paid: shu oyga tushgan, tot: shu oyga qadar yig'ilgan qarz } | null; debt = joriy oygacha jami
 export const payMonth = p => /^\d{4}-\d{2}$/.test(p.forMonth || '') ? p.forMonth : String(p.date || '').slice(0, 7);
+// Oylik chegirma (discounts.months) — shu oy to'lovidan ayiriladi; server ham xuddi shunday yechadi
+export const discMonth = (sid, gid, m) => (S.data.discounts || []).reduce((x, d) => x + (d.months && Number(d.studentId) === Number(sid) && Number(d.groupId) === Number(gid) ? Number(d.months[m]) || 0 : 0), 0);
 export function monthDebts(e, student, months) {
   const g = e.group || by('groups', e.groupId); const allM = studyMonths(g), curM = todayISO().slice(0, 7);
   months = months || allM.filter(m => m <= curM);
   const join = String(e.startDate || e.joinedAt || '').slice(0, 7);
   const ms = e.status === 'Sinov' ? [] : allM.filter(m => !join || m >= join);
   const monthly = e.monthlyPrice != null ? Number(e.monthlyPrice) : groupPrice(g);
-  const rem = Object.fromEntries(ms.map(m => [m, monthly])), got = Object.fromEntries(ms.map(m => [m, 0]));
+  const fee = Object.fromEntries(ms.map(m => [m, Math.max(0, monthly - discMonth(e.studentId, e.groupId, m))]));
+  const rem = { ...fee }, got = Object.fromEntries(ms.map(m => [m, 0]));
   const put = (m, amt) => { const x = Math.min(amt, rem[m]); rem[m] -= x; got[m] += x; return amt - x; };
   // shu guruhga tegishli to'lovlar (guruhi ko'rsatilmagan bo'lsa — talaba bitta guruhda bo'lsa shu guruhga)
   const single = (S.data.enrollments || []).filter(x => x.studentId === e.studentId).length <= 1;
@@ -338,13 +341,13 @@ export function monthDebts(e, student, months) {
     for (const m of ms) { if (amt <= 0) break; if (m > t) amt = put(m, amt); } // keyingi oylar
   }
   // to'lovdan tashqari kredit: balans + yechilgan oylar − to'lovlar (musbat bo'lsa)
-  const charged = ms.filter(m => m <= (e.chargedMonth || '')).length;
-  let extra = Math.max(0, Number(student?.balance || 0) + charged * monthly - total);
+  const charged = ms.filter(m => m <= (e.chargedMonth || '')).reduce((x, m) => x + fee[m], 0);
+  let extra = Math.max(0, Number(student?.balance || 0) + charged - total);
   for (const m of ms) { if (extra <= 0) break; extra = put(m, extra); }
   const cells = {}; let run = 0;
-  for (const m of months) { if (!(m in rem)) { cells[m] = null; continue; } run += rem[m]; cells[m] = { own: rem[m], paid: got[m], tot: run }; }
+  for (const m of months) { if (!(m in rem)) { cells[m] = null; continue; } run += rem[m]; cells[m] = { own: rem[m], paid: got[m], tot: run, fee: fee[m], disc: monthly - fee[m] }; }
   const due = ms.filter(m => m <= curM);
-  return { months, cells, monthly, paid: Object.values(got).reduce((x, y) => x + y, 0), debt: due.reduce((x, m) => x + rem[m], 0), yearly: monthly * ms.length, studyMonths: ms, rem, got };
+  return { months, cells, monthly, paid: Object.values(got).reduce((x, y) => x + y, 0), debt: due.reduce((x, m) => x + rem[m], 0), yearly: ms.reduce((x, m) => x + fee[m], 0), studyMonths: ms, rem, got, fee };
 }
 // Filiallar: asosiy markaz nomi (Sozlamalar) + navbardagi tugma orqali qo'shilgan filiallar
 export const MAIN_BRANCH = 'Tashkent Topexpert Technikum';
