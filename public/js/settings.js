@@ -50,10 +50,10 @@ export const workers = crudPage({
 });
 export const rooms = crudPage({ id: 'rooms', col: 'rooms', title: 'Xonalar', addLabel: "Xona qo'shish", search: r => r.name, fields: [{ key: 'name', label: 'Nomi', required: true }, { key: 'capacity', label: "Xona sig'imi", type: 'number', required: true }],
   cols: [idx, { label: 'Nomi', key: 'name' }, { label: "Sig'im", key: 'capacity' }, { label: 'Dars jadvalida (haftalik)', render: r => { const n = (S.data.timetable || []).filter(t => !t.date && !t.to && t.roomId === r.id).length; return n ? `${n} ta dars` : '<span class="muted">—</span>'; } }] });
-export const holidays = crudPage({ id: 'holidays', col: 'holidays', title: 'Bayram kunlari', addLabel: "Bayram kuni qo'shish", search: r => r.name,
-  headExtra: () => '<span class="muted" style="font-size:12px">Eslatma: bayram kunlari dars jadvaliga kirmaydi</span>',
-  fields: [{ key: 'name', label: 'Nomi', required: true }, { key: 'date', label: 'Sana', type: 'date', required: true }, { key: 'affectBalance', label: "Balansga ta'sir qilsinmi", type: 'checkbox' }],
-  cols: [idx, { label: 'Nomi', key: 'name' }, { label: 'Sana', sort: r => r.date, render: r => fdate(r.date) }, { label: "Balansga ta'siri", render: r => yn(r.affectBalance) }] });
+export const holidays = crudPage({ id: 'holidays', col: 'holidays', title: 'Bayram va dam olish kunlari', addLabel: "Dam olish qo'shish", search: r => r.name,
+  headExtra: () => '<span class="muted" style="font-size:12px">Eslatma: bu kunlarda dars bo\'lmaydi — dars jadvali va davomatga kirmaydi</span>',
+  fields: [{ key: 'name', label: 'Nomi', required: true }, { key: 'date', label: 'Boshlanish sanasi', type: 'date', required: true }, { key: 'to', label: 'Tugash sanasi (bir kun bo\'lsa bo\'sh qoldiring)', type: 'date' }, { key: 'affectBalance', label: "Balansga ta'sir qilsinmi", type: 'checkbox' }],
+  cols: [idx, { label: 'Nomi', key: 'name' }, { label: 'Sana', sort: r => r.date, render: r => r.to && r.to !== r.date ? `${fdate(r.date)} — ${fdate(r.to)}` : fdate(r.date) }, { label: "Balansga ta'siri", render: r => yn(r.affectBalance) }] });
 export const paymentTypes = crudPage({ id: 'pt', col: 'paymentTypes', title: "To'lov turlari", addLabel: "To'lov turi qo'shish", fields: [{ key: 'name', label: 'Nomi', required: true }, { key: 'type', label: 'Turi', type: 'select', options: ['Naqd', 'Naqdsiz'] }, { key: 'active', label: 'Faol', type: 'checkbox', default: true }],
   cols: [idx, { label: 'Nomi', key: 'name' }, { label: 'Turi', key: 'type' }, active] });
 export const reasons = crudPage({ id: 'reasons', title: 'Sabab sozlamalari',

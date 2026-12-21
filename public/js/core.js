@@ -378,9 +378,11 @@ export function studentStatus(sid, rec) {
   if (es.some(e => e.status === 'Muzlatilgan')) return "Akademik ta'til";
   return 'Boshqa';
 }
+// Dam olish / bayram: { name, date, to? } — date..to oralig'i (to bo'lmasa bir kun). Shu kunlari dars bo'lmaydi
+export const holidayOn = date => (S.data.holidays || []).find(h => h.date && date >= h.date && date <= (h.to || h.date));
 export function lessonDates(group, year, month) {
   const out = []; const days = group.days || []; const n = new Date(year, month + 1, 0).getDate();
-  for (let d = 1; d <= n; d++) { const dt = new Date(Date.UTC(year, month, d)); if (days.includes(DAYS_JS[dt.getUTCDay()])) out.push(dt.toISOString().slice(0, 10)); }
+  for (let d = 1; d <= n; d++) { const dt = new Date(Date.UTC(year, month, d)); const iso = dt.toISOString().slice(0, 10); if (days.includes(DAYS_JS[dt.getUTCDay()]) && !holidayOn(iso)) out.push(iso); }
   return out;
 }
 export function barChart(items, { max, color = 'var(--primary)', green } = {}) {

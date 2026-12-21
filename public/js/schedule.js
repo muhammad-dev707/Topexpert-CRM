@@ -2,7 +2,7 @@
 // timetable yozuvlari:
 //  asosiy dars:  { sem, groupId, day, slot, courseId, sub, teacherId, roomId, from?, to? } — semestr davomida har hafta
 //  bir kunlik:   { date:'YYYY-MM-DD', baseId?, cancel?, ...maydonlar } — faqat shu sanada (asosiy darsni almashtiradi)
-import { S, api, load, esc, ico, by, nameOf, modal, formHTML, readForm, confirmBox, save, toast, groupSubjects, todayISO, addDays, balanceSubgroups, semesters } from './core.js';
+import { S, api, load, esc, ico, by, nameOf, modal, formHTML, readForm, confirmBox, save, toast, groupSubjects, todayISO, addDays, balanceSubgroups, semesters, holidayOn, archive } from './core.js';
 
 const WDAYS = ['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
 const SLOTS = [['08:30', '09:50'], ['10:00', '11:20'], ['11:30', '12:50'], ['13:30', '14:50'], ['15:00', '16:20'], ['16:30', '17:50'], ['18:00', '19:20'], ['19:30', '20:50'], ['21:00', '22:20']];
@@ -23,6 +23,7 @@ const strip = ({ id, _archived, _archivedAt, _createdAt, createdAt, ...rest }) =
 
 // Berilgan sanadagi haqiqiy darslar: asosiy darslar + shu kunga qilingan o'zgarishlar
 function lessonsOn(date, day, sem) {
+  if (holidayOn(date)) return [];
   const all = TT();
   const ov = all.filter(r => r.date === date);
   const hidden = new Set(ov.map(o => o.baseId).filter(Boolean));
@@ -55,6 +56,8 @@ function monthCal(ym, sem, semNo, key, id, mode) {
     const inSem = date >= sem.from && date <= sem.to;
     const day = WDAYS[(new Date(date + 'T00:00:00').getDay() + 6) % 7];
     const rs = inSem ? lessonsOn(date, day, semNo).filter(x => String(x[key]) === id).sort((a, b) => a.slot - b.slot || String(a.sub || '').localeCompare(String(b.sub || ''))) : [];
+    const hol = holidayOn(date);
+    if (hol) return `<td class="cal-hol ${date === t ? 'cal-today' : ''}"><div class="cal-d">${Number(date.slice(8))}</div><div class="hol-tag">Dam olish</div><small class="muted">${esc(hol.name)}</small></td>`;
     return `<td class="${inSem ? '' : 'cal-off'} ${date === t ? 'cal-today' : ''}"><div class="cal-d">${Number(date.slice(8))}</div>${rs.map(r => `<div class="cal-l ${r.date ? 'tt-one' : ''}" data-cal-ed="${r.id}" data-date="${date}" style="background:${colorOf(r.courseId)}" title="${esc(slotLabel(r.slot))} · ${esc(nameOf('courses', r.courseId))}${mode !== 'teacher' ? ' · ' + esc(nameOf('teachers', r.teacherId, 'fullname')) : ''}${mode !== 'room' ? ' · ' + esc(nameOf('rooms', r.roomId)) : ''}${mode !== 'group' ? ' · ' + esc(nameOf('groups', r.groupId)) : ''}"><b>${r.slot}.</b> ${esc(nameOf('courses', r.courseId))}${r.sub ? ` (${r.sub})` : ''}${mode !== 'group' ? ` <small>${esc(nameOf('groups', r.groupId))}</small>` : ''}</div>`).join('')}</td>`;
   };
   return `<h4 style="margin:14px 0 8px">${monthName(ym)}</h4><div style="overflow-x:auto"><table class="tt cal"><thead><tr>${WDAYS.map(d => `<th>${d}</th>`).join('')}</tr></thead><tbody>${weeks.map(w => `<tr>${WDAYS.map((_, i) => dayCell(addDays(w, i))).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -77,6 +80,7 @@ export function schedule(root) {
     const cell = (di, s) => {
       const date = dates[di];
       if (!inSem(date)) return `<td class="tt-off" title="Semestrdan tashqari"></td>`;
+      const hol = holidayOn(date); if (hol) return `<td class="tt-hol" title="${esc(hol.name)}">${s === 1 ? `<div class="hol-tag">Dam olish</div><small class="muted">${esc(hol.name)}</small>` : ''}</td>`;
       const rs = lessonsOn(date, WDAYS[di], st.sem).filter(x => String(x[key]) === st.id && Number(x.slot) === s);
       const body = rs.map(r => `<div class="tt-l ${r.date ? 'tt-one' : ''}" draggable="true" data-ed="${r.id}" data-date="${date}" style="background:${colorOf(r.courseId)}"><b>${esc(nameOf('courses', r.courseId))}${r.sub ? ` <span class="badge pri">${r.sub}</span>` : ''}${r.date ? ' <span class="badge warn">shu kun</span>' : ''}</b>
         <small>${st.mode !== 'group' ? esc(nameOf('groups', r.groupId)) + ' · ' : ''}${st.mode !== 'teacher' ? (by('teachers', r.teacherId) ? esc(nameOf('teachers', r.teacherId, 'fullname')) : '<span style="color:var(--bad)">O\'qituvchi yo\'q</span>') : ''}${st.mode !== 'room' ? ' · ' + esc(nameOf('rooms', r.roomId)) : ''}</small></div>`).join('');
@@ -87,7 +91,7 @@ export function schedule(root) {
     root.innerHTML = `<div class="page-head"><h2>Dars jadvali</h2><div class="sp"></div>
         ${st.mode === 'group' && isAll ? `<button class="btn" data-auto>Avtomatik to'ldirish</button>` : ''}
         ${st.mode === 'group' && !isAll ? `<button class="btn" data-copy>${ico('refresh')} Boshqa semestrga o'tkazish</button><button class="btn" data-auto>Avtomatik to'ldirish</button><button class="btn" data-clear style="color:var(--bad)">${ico('trash')} Tozalash</button>` : ''}
-        <button class="btn" data-sems>${ico('cal')} Semestr sanalari</button><button class="btn" data-print>${ico('print')} Chop etish</button></div>
+        <button class="btn" data-hols>${ico('cal')} Dam olish kunlari</button><button class="btn" data-sems>${ico('cal')} Semestr sanalari</button><button class="btn" data-print>${ico('print')} Chop etish</button></div>
       <div class="card">
         <div class="seg" style="margin-bottom:12px">${sems().map((s, i) => `<button class="btn sm ${st.sem === i + 1 ? 'primary' : ''}" data-sem="${i + 1}">${i + 1}-semestr <small style="opacity:.75">${fd(s.from)} – ${fd(s.to)}</small></button>`).join('')}</div>
         <div class="filters">
@@ -98,7 +102,7 @@ export function schedule(root) {
         ${st.view === 'week' ? `<label style="display:flex;align-items:center;gap:6px">Sana: <input type="date" data-week value="${st.date && mondayOf(st.date) === st.week ? st.date : st.week}" min="${sems()[0].from}" max="${sems()[sems().length - 1].to}"></label><button class="btn sm" data-today>Bugun</button><span class="muted">${weeksOf(sem).indexOf(st.week) + 1}-hafta: ${fd(st.week)} – ${fd(addDays(st.week, 5))}</span>` : ''}
         ${st.view === 'month' ? `<select data-month>${monthsOf(sem).map(m => `<option value="${m}" ${m === st.month ? 'selected' : ''}>${monthName(m)}</option>`).join('')}</select>` : ''}
         <span class="badge pri">Haftasiga ${semCount} ta dars</span></div>
-        ${st.view === 'week' ? `<div style="overflow-x:auto"><table class="tt"><thead><tr><th style="width:110px">Para</th>${WDAYS.map((d, i) => `<th class="${dates[i] === t || dates[i] === st.date ? 'tt-today' : ''}">${d}<br><small class="muted">${fdm(dates[i])}</small></th>`).join('')}</tr></thead>
+        ${st.view === 'week' ? `<div style="overflow-x:auto"><table class="tt"><thead><tr><th style="width:110px">Para</th>${WDAYS.map((d, i) => `<th class="${dates[i] === t || dates[i] === st.date ? 'tt-today' : ''}">${d}<br><small class="muted">${fdm(dates[i])}</small>${holidayOn(dates[i]) ? '<br><span class="hol-tag">Dam olish</span>' : ''}</th>`).join('')}</tr></thead>
         <tbody>${SLOTS.map(([a, b], i) => `<tr><th><b>${i + 1}-para</b><br><small class="muted">${a}–${b}</small></th>${WDAYS.map((_, di) => cell(di, i + 1)).join('')}</tr>`).join('')}</tbody></table></div>` : st.view === 'month' ? monthCal(st.month, sem, st.sem, key, st.id, st.mode) : monthsOf(sem).map(m => monthCal(m, sem, st.sem, key, st.id, st.mode)).join('')}`}
         <p class="muted" style="font-size:12px;margin:10px 0 0">«+» — dars butun ${st.sem}-semestrga, har hafta shu kun va paraga qo'yiladi. Darsni bosib o'zgartirsangiz, «faqat shu kunga» yoki «semestr oxirigacha» deb so'raladi. <span class="badge warn">shu kun</span> — faqat bitta sanada o'zgargan dars.</p></div>`;
     root.querySelectorAll('[data-sem]').forEach(b => b.onclick = () => { st.sem = Number(b.dataset.sem); st.week = ''; st.date = ''; draw(); });
@@ -117,6 +121,7 @@ export function schedule(root) {
     root.querySelectorAll('[data-cal-ed]').forEach(b => b.onclick = () => editLesson(by('timetable', b.dataset.calEd), b.dataset.date, st.sem, draw));
     root.querySelector('[data-print]').onclick = () => window.print();
     root.querySelector('[data-sems]').onclick = () => semModal(draw);
+    root.querySelector('[data-hols]').onclick = () => holidayModal(draw);
     root.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const [di, slot] = b.dataset.add.split('|').map(Number); addLesson({ sem: st.sem, groupId: Number(st.id), day: WDAYS[di], slot }, draw); });
     root.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editLesson(by('timetable', b.dataset.ed), b.dataset.date, st.sem, draw));
     // sichqoncha bilan ko'chirish: haftalikda — kun/para, umumiy ko'rinishda — para (xona rejimida xona ham)
@@ -161,6 +166,8 @@ export function schedule(root) {
 function overviewHTML(st, dates, inSemDay) {
   const D = S.data; const t = todayISO(); const date = dates[st.day];
   const byGroup = st.mode === 'group';
+  const hol = holidayOn(date);
+  if (hol) return `<div class="card empty" style="margin-top:10px"><span class="hol-tag">Dam olish</span> ${fd(date)} — <b>${esc(hol.name)}</b>. Bu kunda dars yo'q.</div>`;
   let ls = inSemDay ? lessonsOn(date, WDAYS[st.day], st.sem) : [];
   const dayAll = ls;
   if (st.ft) ls = ls.filter(x => String(x.teacherId) === st.ft || String(x.teacherIdB) === st.ft);
@@ -457,6 +464,25 @@ function copyModal(gid, sem, after) {
       }
       await load(); toast(`${n} ta dars ${d.to}-semestrga o'tkazildi${skip ? `, ${skip} tasi o'sha vaqt band bo'lgani uchun o'tmadi` : ''}`, n ? 'ok' : 'err'); after();
     } });
+}
+
+// Dam olish kunlari: ro'yxat + qo'shish (holidays). Shu kunlari darslar jadvalda va davomatda chiqmaydi
+function holidayModal(after) {
+  const F = [{ key: 'name', label: 'Nomi', required: true, placeholder: "Masalan: Qishki ta'til" }, { key: 'date', label: 'Boshlanish sanasi', type: 'date', required: true }, { key: 'to', label: "Tugash sanasi (bir kun bo'lsa bo'sh)", type: 'date' }];
+  const list = () => { const hs = (S.data.holidays || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    return hs.length ? hs.map(h => `<div class="br-row"><b>${esc(h.name)}</b><span class="muted">${h.to && h.to !== h.date ? `${fd(h.date)} — ${fd(h.to)}` : fd(h.date)}</span><button type="button" class="btn sm" data-hdel="${h.id}" title="O'chirish">${ico('trash')}</button></div>`).join('') : '<div class="muted">Hali dam olish kuni kiritilmagan</div>'; };
+  const m = modal({ title: 'Dam olish kunlari', okText: "Qo'shish",
+    body: `<div class="br-list" data-hlist>${list()}</div><h4 style="margin:16px 0 8px">Yangi dam olish</h4>` + formHTML(F, {}),
+    onMount: ov => { const wire = () => ov.querySelectorAll('[data-hdel]').forEach(b => b.onclick = () => confirmBox("Dam olish kuni o'chiriladi", async () => { await archive('holidays', b.dataset.hdel); ov.querySelector('[data-hlist]').innerHTML = list(); wire(); after?.(); })); wire(); },
+    onOk: async ov => {
+      const d = readForm(ov, F); d.name = String(d.name).trim();
+      if (d.to && d.to < d.date) throw new Error("Tugash sanasi boshlanishidan oldin bo'lmasin");
+      await save('holidays', { name: d.name, date: d.date, to: d.to && d.to !== d.date ? d.to : null, affectBalance: false });
+      toast(`«${d.name}» qo'shildi`, 'ok');
+      ov.querySelector('[data-hlist]').innerHTML = list(); ov.querySelectorAll('input').forEach(i => (i.value = '')); after?.();
+      return false; // oyna ochiq qoladi — yana qo'shish mumkin
+    } });
+  return m;
 }
 
 function semModal(after) {
