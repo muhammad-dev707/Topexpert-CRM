@@ -269,7 +269,8 @@ async function handler(req, res) {
         const OPEN = ON_VERCEL || IS_PROD ? process.env.REQUIRE_PASSWORD === '0' : process.env.REQUIRE_PASSWORD !== '1'; // Vercel/production'da parol majburiy; lokalda parolsiz kirish (parol yoqish: REQUIRE_PASSWORD=1)
         let u = all.find(w => String(w.phone || '').replace(/\D/g, '') === norm && w.password && (OPEN || verify(password, w.password)));
         if (!u && OPEN && !password) u = all.find(w => w._t === 0 && w.roleId) || all[0];
-        if (!u) { addFail(kPhone); addFail(kIp); return send(res, 401, { error: "Telefon raqam yoki parol noto'g'ri" }); }
+        // bo'sh so'rov (sahifa ochilganda avtomatik kirish urinishi) xato urinish sanalmaydi
+        if (!u) { if (norm || password) { addFail(kPhone); addFail(kIp); } return send(res, 401, { error: "Telefon raqam yoki parol noto'g'ri" }); }
         if (!OPEN && HTTPS && DEMO_PASSWORDS.includes(String(password))) return send(res, 403, { error: "Bu demo parol — xavfsizlik uchun u bilan kirish taqiqlangan. CEO parolni almashtirsin" });
         FAILS.delete(kPhone);
         const user = { id: u.id, fullname: u.fullname, phone: u.phone, roleId: u.roleId || null, isTeacher: !!u._t };

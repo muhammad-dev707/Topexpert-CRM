@@ -24,8 +24,8 @@ function loginView() {
     catch (e) { toast(e.message, 'err'); }
   };
   root.querySelector('#lws').onclick = e => { const i = root.querySelector('#lw'); const h = i.type === 'password'; i.type = h ? 'text' : 'password'; e.target.textContent = h ? 'Yashir' : "Ko'rsat"; i.focus(); };
-  root.querySelector('#lb').onclick = go; root.querySelector('#lw').onkeydown = e => e.key === 'Enter' && go();
-  root.querySelector('#lp').onkeydown = e => e.key === 'Enter' && root.querySelector('#lw').focus();
+  root.querySelector('#lb').onclick = go; root.querySelector('#lw').onkeydown = e => { if (e.key === 'Enter') go(); };
+  root.querySelector('#lp').onkeydown = e => { if (e.key === 'Enter') root.querySelector('#lw').focus(); };
   root.querySelector('#lp').focus();
   // Parol yashirin yoziladi — klaviatura kirill (rus) tilida yoki Caps Lock yoqilgan bo'lsa ogohlantiramiz
   const pw = root.querySelector('#lw'), warn = root.querySelector('#lwarn');
