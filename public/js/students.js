@@ -152,7 +152,8 @@ export function studentDetail(root, { id }) {
     if (tab === 'exams') panel = table({ id: 'se', cols: [{ label: 'Imtihon', render: x => esc(nameOf('examTemplates', x.templateId)) }, { label: 'Guruh', render: x => esc(nameOf('groups', x.groupId)) }, { label: 'Ball', render: x => x.score }, { label: 'Sana', render: x => fdate(x.date) }], rows: S.data.exams.filter(x => x.studentId === s.id), empty: 'Imtihonlar topilmadi' });
     if (tab === 'certs') panel = `<div style="margin-bottom:10px"><button class="btn primary" data-cert-add>${ico('plus')} Sertifikat qo'shish</button></div>` + table({ id: 'scert', cols: [
       { label: 'Raqami', render: c => `<b>${esc(c.number || '—')}</b>` },
-      { label: 'Til / daraja', render: c => `${esc(c.language || c.course || '—')}${c.level ? ` · ${esc(c.level)}` : ''}` },
+      { label: 'Til', render: c => esc(c.language || c.course || '—') },
+      { label: 'Daraja', render: c => c.level ? `<span class="lvl-b lvl-${esc(String(c.level).toUpperCase().replace(/[^A-Z0-9]/g, ''))}">${esc(c.level)}</span>` : '<span class="muted">—</span>' },
       { label: 'Umumiy ball', render: c => c.overall != null ? esc(c.overall) : '—' },
       { label: 'Berilgan sana', render: c => fdate(c.date || c.issuedAt) },
       { label: 'Amal qilish muddati', render: c => c.validUntil ? fdate(c.validUntil) : '—' },

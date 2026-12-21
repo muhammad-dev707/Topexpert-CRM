@@ -464,3 +464,10 @@ div.ps-debt{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:12.5px}
 
 .debt-tbl td.dpaid{color:#16a34a;font-weight:700}
 .debt-tbl th+th,.debt-tbl td+td{border-left:1px solid var(--line,#e5e7eb)}
+
+.lvl-b{display:inline-block;min-width:38px;text-align:center;padding:3px 10px;border-radius:8px;font-weight:800;font-size:13px;letter-spacing:.3px;background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+.lvl-A1,.lvl-A2{background:#f1f5f9;color:#334155;border-color:#cbd5e1}
+.lvl-B1{background:#ecfeff;color:#0e7490;border-color:#a5f3fc}
+.lvl-B2{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+.lvl-C1{background:#f0fdf4;color:#15803d;border-color:#bbf7d0}
+.lvl-C2{background:#fefce8;color:#a16207;border-color:#fde68a}

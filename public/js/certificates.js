@@ -36,6 +36,7 @@ const parseCertificateText = text => {
   return data;
 };
 
+const lvlBadge = v => v ? `<span class="lvl-b lvl-${esc(String(v).toUpperCase().replace(/[^A-Z0-9]/g, ""))}">${esc(v)}</span>` : '<span class="muted">—</span>';
 // Sertifikat faylini (rasm yoki PDF) oynada ko'rsatish
 export async function viewCertificate(certificate) {
   const student = (S.data.students || []).find(s => Number(s.id) === Number(certificate?.studentId));
@@ -142,7 +143,8 @@ export function certificates(root, params = {}) {
   const cols = [
     { label: 'F.I.O', sort: r => r.fullname, render: r => `<a href="#/students/${r.id}"><b>${esc(r.fullname)}</b></a><br><small class="muted">${esc(nameOf('groups', r._groupId))}</small>` },
     { label: 'Sertifikat', render: r => r.certificate ? `<span class="badge ok">Berilgan · ${esc(r.certificate.number || '')}</span>` : '<span class="badge warn">Yo‘q</span>' },
-    { label: 'Til / daraja', render: r => r.certificate ? `${esc(r.certificate.language || r.certificate.course || '—')}${r.certificate.level ? ` · ${esc(r.certificate.level)}` : ''}` : '—' },
+    { label: 'Til', render: r => r.certificate ? esc(r.certificate.language || r.certificate.course || '—') : '—' },
+    { label: 'Daraja', sort: r => r.certificate?.level || '', render: r => lvlBadge(r.certificate?.level) },
     { label: 'Umumiy ball', render: r => r.certificate?.overall != null ? `<b>${esc(r.certificate.overall)}</b>` : '—' },
     { label: 'Berilgan sana', sort: r => r.certificate?.date || '', render: r => r.certificate ? esc(fdate(r.certificate.date || r.certificate.issuedAt)) : '—' },
     { label: 'Amal qilish muddati', render: r => r.certificate?.validUntil ? esc(fdate(r.certificate.validUntil)) : '—' },
