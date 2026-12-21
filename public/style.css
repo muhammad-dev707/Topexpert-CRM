@@ -461,3 +461,5 @@ div.ps-debt{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:12.5px}
 .att th.att-hol-h{color:#64748b}
 .att th.att-hol-h .hol-tag{font-size:9.5px;padding:1px 4px;margin-top:2px}
 .att-pop .ap-h{width:auto;padding:0 8px;font-size:12px;background:#fff7ed;color:#c2410c;border-color:#fed7aa}
+
+.debt-tbl td.dpaid{background:#dcfce7;color:#15803d;font-weight:600}
