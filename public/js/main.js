@@ -14,16 +14,18 @@ function match(path) {
 function loginView() {
   // Telefon + parol (Vercel'da parol majburiy; lokal serverda bo'sh qoldirilsa ham kiradi)
   root.innerHTML = `<div class="login"><div class="card"><h2>Tashkent Topexpert Technikum</h2><p>O'quv markaz boshqaruv tizimi</p>
-    <div class="fld"><label>Telefon raqam</label><input id="lp" name="phone" autocomplete="username" placeholder="+998 90 123-45-67" value="+998 90 123-45-67" style="width:100%"></div>
-    <div class="fld"><label>Parol</label><div style="position:relative"><input id="lw" name="password" type="password" autocomplete="current-password" placeholder="Parol" value="admin123" style="width:100%;padding-right:64px"><button type="button" id="lws" class="btn sm" style="position:absolute;right:4px;top:50%;transform:translateY(-50%)">Ko'rsat</button></div></div>
+    <div class="fld"><label>Telefon raqam</label><input id="lp" name="phone" autocomplete="username" placeholder="+998 90 123-45-67" style="width:100%"></div>
+    <div class="fld"><label>Parol</label><div style="position:relative"><input id="lw" name="password" type="password" autocomplete="current-password" placeholder="Parol" style="width:100%;padding-right:64px"><button type="button" id="lws" class="btn sm" style="position:absolute;right:4px;top:50%;transform:translateY(-50%)">Ko'rsat</button></div></div>
     <button class="btn primary" id="lb" style="width:100%;justify-content:center;padding:10px">Kirish</button>
-    <p class="muted" style="margin-top:12px;font-size:12px;text-align:center">Admin login oldindan yozilgan — «Kirish» ni bosing</p></div></div>`;
+    </div></div>`;
   const go = async () => {
     try { S.user = await api('/api/login', 'POST', { phone: root.querySelector('#lp').value, password: root.querySelector('#lw').value }); await load(); location.hash = '#/'; boot(); }
     catch (e) { toast(e.message, 'err'); }
   };
   root.querySelector('#lws').onclick = e => { const i = root.querySelector('#lw'); const h = i.type === 'password'; i.type = h ? 'text' : 'password'; e.target.textContent = h ? 'Yashir' : "Ko'rsat"; i.focus(); };
   root.querySelector('#lb').onclick = go; root.querySelector('#lw').onkeydown = e => e.key === 'Enter' && go();
+  root.querySelector('#lp').onkeydown = e => e.key === 'Enter' && root.querySelector('#lw').focus();
+  root.querySelector('#lp').focus();
 }
 
 // ---- Sidebar: ingichka ikonali panel; bo'lim ustiga borilganda (yoki bosilganda) yonida menyu ochiladi.
