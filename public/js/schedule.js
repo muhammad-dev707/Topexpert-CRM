@@ -28,7 +28,7 @@ function lessonsOn(date, day, sem) {
   const ov = all.filter(r => r.date === date);
   const hidden = new Set(ov.map(o => o.baseId).filter(Boolean));
   const base = all.filter(r => !r.date && !r.cancel && semOfRec(r) === sem && r.day === day && (!r.from || r.from <= date) && (!r.to || date <= r.to) && !hidden.has(r.id));
-  return [...base, ...ov.filter(o => !o.cancel)];
+  return [...base, ...ov.filter(o => !o.cancel)].filter(r => !holidayOn(date, r.groupId)); // guruhning o'z dam olishi
 }
 const overlap = (a1, a2, b1, b2) => (a1 || '0000') <= (b2 || '9999') && (b1 || '0000') <= (a2 || '9999');
 const hit = (rec, x) => x.groupId !== rec.groupId && Number(x.slot) === Number(rec.slot) && (
@@ -80,7 +80,7 @@ export function schedule(root) {
     const cell = (di, s) => {
       const date = dates[di];
       if (!inSem(date)) return `<td class="tt-off" title="Semestrdan tashqari"></td>`;
-      const hol = holidayOn(date); if (hol) return `<td class="tt-hol" title="${esc(hol.name)}">${s === 1 ? `<div class="hol-tag">Dam olish</div><small class="muted">${esc(hol.name)}</small>` : ''}</td>`;
+      const hol = holidayOn(date, key === 'groupId' && !isAll ? st.id : null); if (hol) return `<td class="tt-hol" title="${esc(hol.name)}">${s === 1 ? `<div class="hol-tag">Dam olish</div><small class="muted">${esc(hol.name)}</small>` : ''}</td>`;
       const rs = lessonsOn(date, WDAYS[di], st.sem).filter(x => String(x[key]) === st.id && Number(x.slot) === s);
       const body = rs.map(r => `<div class="tt-l ${r.date ? 'tt-one' : ''}" draggable="true" data-ed="${r.id}" data-date="${date}" style="background:${colorOf(r.courseId)}"><b>${esc(nameOf('courses', r.courseId))}${r.sub ? ` <span class="badge pri">${r.sub}</span>` : ''}${r.date ? ' <span class="badge warn">shu kun</span>' : ''}</b>
         <small>${st.mode !== 'group' ? esc(nameOf('groups', r.groupId)) + ' · ' : ''}${st.mode !== 'teacher' ? (by('teachers', r.teacherId) ? esc(nameOf('teachers', r.teacherId, 'fullname')) : '<span style="color:var(--bad)">O\'qituvchi yo\'q</span>') : ''}${st.mode !== 'room' ? ' · ' + esc(nameOf('rooms', r.roomId)) : ''}</small></div>`).join('');
@@ -467,19 +467,20 @@ function copyModal(gid, sem, after) {
 }
 
 // Dam olish kunlari: ro'yxat + qo'shish (holidays). Shu kunlari darslar jadvalda va davomatda chiqmaydi
-function holidayModal(after) {
-  const F = [{ key: 'name', label: 'Nomi', required: true, placeholder: "Masalan: Qishki ta'til" }, { key: 'date', label: 'Boshlanish sanasi', type: 'date', required: true }, { key: 'to', label: "Tugash sanasi (bir kun bo'lsa bo'sh)", type: 'date' }];
+export function holidayModal(after, { groupId = null, date = '' } = {}) {
+  const F = [{ key: 'name', label: 'Nomi', required: true, placeholder: "Masalan: Qishki ta'til" }, { key: 'date', label: 'Boshlanish sanasi', type: 'date', required: true }, { key: 'to', label: "Tugash sanasi (bir kun bo'lsa bo'sh)", type: 'date' }, { key: 'scope', label: 'Kimlar uchun', type: 'select', required: true, options: [{ value: 'all', label: 'Barcha guruhlar' }, ...(S.data.groups || []).map(g => ({ value: String(g.id), label: `Faqat ${g.name}` }))] }];
   const list = () => { const hs = (S.data.holidays || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    return hs.length ? hs.map(h => `<div class="br-row"><b>${esc(h.name)}</b><span class="muted">${h.to && h.to !== h.date ? `${fd(h.date)} — ${fd(h.to)}` : fd(h.date)}</span><button type="button" class="btn sm" data-hdel="${h.id}" title="O'chirish">${ico('trash')}</button></div>`).join('') : '<div class="muted">Hali dam olish kuni kiritilmagan</div>'; };
+    return hs.length ? hs.map(h => `<div class="br-row"><b>${esc(h.name)}${h.groupId ? ` <small class="badge pri">${esc(nameOf('groups', h.groupId))}</small>` : ''}</b><span class="muted">${h.to && h.to !== h.date ? `${fd(h.date)} — ${fd(h.to)}` : fd(h.date)}</span><button type="button" class="btn sm" data-hdel="${h.id}" title="O'chirish">${ico('trash')}</button></div>`).join('') : '<div class="muted">Hali dam olish kuni kiritilmagan</div>'; };
+  const wireDel = ov => ov.querySelectorAll('[data-hdel]').forEach(b => b.onclick = () => confirmBox("Dam olish kuni o'chiriladi", async () => { await archive('holidays', b.dataset.hdel); ov.querySelector('[data-hlist]').innerHTML = list(); wireDel(ov); after?.(); }));
   const m = modal({ title: 'Dam olish kunlari', okText: "Qo'shish",
-    body: `<div class="br-list" data-hlist>${list()}</div><h4 style="margin:16px 0 8px">Yangi dam olish</h4>` + formHTML(F, {}),
-    onMount: ov => { const wire = () => ov.querySelectorAll('[data-hdel]').forEach(b => b.onclick = () => confirmBox("Dam olish kuni o'chiriladi", async () => { await archive('holidays', b.dataset.hdel); ov.querySelector('[data-hlist]').innerHTML = list(); wire(); after?.(); })); wire(); },
+    body: `<div class="br-list" data-hlist>${list()}</div><h4 style="margin:16px 0 8px">Yangi dam olish</h4>` + formHTML(F, { date, scope: groupId ? String(groupId) : 'all' }),
+    onMount: ov => wireDel(ov),
     onOk: async ov => {
       const d = readForm(ov, F); d.name = String(d.name).trim();
       if (d.to && d.to < d.date) throw new Error("Tugash sanasi boshlanishidan oldin bo'lmasin");
-      await save('holidays', { name: d.name, date: d.date, to: d.to && d.to !== d.date ? d.to : null, affectBalance: false });
+      await save('holidays', { name: d.name, date: d.date, to: d.to && d.to !== d.date ? d.to : null, groupId: d.scope && d.scope !== 'all' ? Number(d.scope) : null, affectBalance: false });
       toast(`«${d.name}» qo'shildi`, 'ok');
-      ov.querySelector('[data-hlist]').innerHTML = list(); ov.querySelectorAll('input').forEach(i => (i.value = '')); after?.();
+      ov.querySelector('[data-hlist]').innerHTML = list(); wireDel(ov); ov.querySelectorAll('input').forEach(i => (i.value = '')); after?.();
       return false; // oyna ochiq qoladi — yana qo'shish mumkin
     } });
   return m;

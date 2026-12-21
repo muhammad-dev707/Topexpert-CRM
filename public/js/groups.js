@@ -1,6 +1,7 @@
-import { groupPrice, studyMonths, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, groupStudents, groupSubjects, teacherGroupIds, subOf, scoreOf, thresholdOf, levelOf, balanceSubgroups, api, load, lessonDates, todayISO, MONTHS, DAYS, sum, subjectWeekly, currentSem, attState, canUnlockAtt, activeUnlocks, tashNow, tashMs, hms, ATT_FROM, ATT_TO, monthDebts } from './core.js';
+import { groupPrice, studyMonths, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, groupStudents, groupSubjects, teacherGroupIds, subOf, scoreOf, thresholdOf, levelOf, balanceSubgroups, api, load, lessonDates, todayISO, MONTHS, DAYS, sum, subjectWeekly, currentSem, attState, canUnlockAtt, activeUnlocks, tashNow, tashMs, hms, ATT_FROM, ATT_TO, monthDebts , holidayOn } from './core.js';
 import { addToGroupModal, removeFromGroup, discountModal, discountCols, bindDiscountDel, payModal, statusBadge, balHTML } from './actions.js';
 import { smsModal } from './lids.js';
+import { holidayModal } from './schedule.js';
 import { salaryCats, catName } from './payroll.js';
 
 const tgUrl = v => /^https?:/.test(v) ? v : 'https://t.me/' + String(v).replace(/^@|^t\.me\//, '');
@@ -82,11 +83,11 @@ function attUnlockModal(g, after) {
 
 // Davomat tanlov paneli (katak yoki sana ustida): ✓ keldi, S sababli, ✕ kelmadi, ⟲ tozalash
 const ATT_LBL = { Keldi: 'Keldi', Sababli: 'Sababli', Kelmadi: 'Kelmadi' };
-function attPop(anchor, curV, onPick, all = false) {
+function attPop(anchor, curV, onPick, all = false, hol = false) {
   document.querySelector('.att-pop')?.remove();
   const opts = [['Keldi', '✓', 'y'], ['Sababli', 'S', 's'], ['Kelmadi', '✕', 'n'], ['', '⟲', 'c']];
   const p = document.createElement('div'); p.className = 'att-pop';
-  p.innerHTML = (all ? '<small>Hammasi:</small>' : '') + opts.map(([v, t, k]) => `<button type="button" class="ap-${k}${v && v === curV ? ' on' : ''}" data-v="${v}" title="${all ? 'Hammasi — ' : ''}${v ? ATT_LBL[v] : 'Tozalash'}">${t}</button>`).join('');
+  p.innerHTML = (all ? '<small>Hammasi:</small>' : '') + opts.map(([v, t, k]) => `<button type="button" class="ap-${k}${v && v === curV ? ' on' : ''}" data-v="${v}" title="${all ? 'Hammasi — ' : ''}${v ? ATT_LBL[v] : 'Tozalash'}">${t}</button>`).join('') + (hol ? '<button type="button" class="ap-h" data-v="__hol" title="Shu kunni dam olish qilish">Dam olish</button>' : '');
   document.body.appendChild(p);
   const r = anchor.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
   p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
@@ -170,6 +171,7 @@ export function groupDetail(root, { id }) {
     const g = by('groups', id); if (!g) return (root.innerHTML = '<div class="card empty">Guruh topilmadi</div>');
     const sts = groupStudents(g.id).sort((a, b) => a.student.fullname.localeCompare(b.student.fullname));
     const dates = lessonDates(g, year, month);
+    const attDates = lessonDates(g, year, month, true), holOf = d => holidayOn(d, g.id), canHol = !S.user?.isTeacher;
     const opts = subjOpts(g.id);
     if ((tab === 'att' || tab === 'grade') && !opts.some(o => o.v === String(gsub))) gsub = opts[0]?.v || '';
     const cur = opts.find(o => o.v === String(gsub));
@@ -184,7 +186,7 @@ export function groupDetail(root, { id }) {
     const monthBar = `<div style="display:flex;gap:8px;margin-bottom:14px;align-items:center"><select id="yr">${[year - 1, year, year + 1].map(y => `<option ${y === year ? 'selected' : ''}>${y}</option>`).join('')}</select><div class="seg">${MONTHS.map((m, i) => `<button class="${i === month ? 'active' : ''}" data-mo="${i}" style="padding:5px 12px">${m}</button>`).join('')}</div></div>`;
     const gL0 = cur?.L || ''; const asts = gL0 ? sts.filter(e => subOf(e, subjId) === gL0) : sts;
     const subjHead = cur ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;padding:10px;border:1px solid var(--line);border-radius:10px"><select id="gsub">${opts.map(o => `<option value="${o.v}" ${o.v === String(gsub) ? 'selected' : ''}>${esc(nameOf('courses', o.x.courseId))}${o.L ? ' — ' + o.L + ' guruh' : ''}</option>`).join('')}</select><b>${esc(nameOf('courses', subjId))}${gL0 ? ` <span class="badge pri">${gL0} guruh</span>` : ''}</b><span class="muted">O'qituvchi: ${esc(nameOf('teachers', gL0 === 'B' ? cur.x.teacherIdB : cur.x.teacherId, 'fullname'))} · ${asts.length} ta o'quvchi</span></div>` : '<div class="empty">Avval «Fanlar» tabida guruhga fan biriktiring</div>';
-    if (tab === 'att') panel = !cur ? subjHead : subjHead + attTimerBar(g) + monthBar + (dates.length ? `<div style="overflow-x:auto"><table class="att"><thead><tr><th style="text-align:left">TALABALAR</th>${dates.map(d => `<th>${!edOk(d) ? '' : `<button type="button" class="att-day" data-day="${d}" title="Shu kun barcha o'quvchilarni belgilash">`}${d.slice(8)} ${MONTHS[Number(d.slice(5, 7)) - 1].toLowerCase()}${!edOk(d) ? '' : '</button>'}</th>`).join('')}</tr></thead><tbody>${asts.map((e, i) => `<tr><td class="nm">${i + 1} ${esc(e.student.fullname)}</td>${dates.map(d => { const a = att(e.studentId, d); const cls = a ? (a.status === 'Keldi' ? 'y' : a.status === 'Kelmadi' ? 'n' : 's') : ''; const fut = !edOk(d); return `<td class="c"><div class="cell ${cls} ${fut ? 'dis' : ''}" data-cell data-sid="${e.studentId}" data-d="${d}">${cls === 'y' ? '✓' : cls === 'n' ? '✕' : cls === 's' ? 'S' : ''}</div></td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p class="muted" style="font-size:12px">Katakni bosing — ✓ keldi, S sababli, ✕ kelmadi yoki tozalash. Sanani bosing — shu kun barcha o'quvchilarni birdaniga belgilash.</p>` : '<div class="empty">Bu oyda dars kunlari yo\'q</div>');
+    if (tab === 'att') panel = !cur ? subjHead : subjHead + attTimerBar(g) + (canHol ? `<div style="display:flex;justify-content:flex-end;margin-bottom:6px"><button class="btn sm" data-hols>${ico('calDays')} Dam olish kunlari</button></div>` : '') + monthBar + (attDates.length ? `<div style="overflow-x:auto"><table class="att"><thead><tr><th style="text-align:left">TALABALAR</th>${attDates.map(d => holOf(d) ? `<th class="att-hol-h" title="${esc(holOf(d).name)}">${canHol ? `<button type="button" class="att-day" data-hday="${d}" title="Dam olishni bekor qilish">` : ''}${d.slice(8)} ${MONTHS[Number(d.slice(5, 7)) - 1].toLowerCase()}<div class="hol-tag">Dam olish</div>${canHol ? '</button>' : ''}</th>` : `<th>${!edOk(d) ? '' : `<button type="button" class="att-day" data-day="${d}" title="Shu kun barcha o'quvchilarni belgilash">`}${d.slice(8)} ${MONTHS[Number(d.slice(5, 7)) - 1].toLowerCase()}${!edOk(d) ? '' : '</button>'}</th>`).join('')}</tr></thead><tbody>${asts.map((e, i) => `<tr><td class="nm">${i + 1} ${esc(e.student.fullname)}</td>${attDates.map(d => { if (holOf(d)) return `<td class="c"><div class="cell hol" title="Dam olish: ${esc(holOf(d).name)}">—</div></td>`; const a = att(e.studentId, d); const cls = a ? (a.status === 'Keldi' ? 'y' : a.status === 'Kelmadi' ? 'n' : 's') : ''; const fut = !edOk(d); return `<td class="c"><div class="cell ${cls} ${fut ? 'dis' : ''}" data-cell data-sid="${e.studentId}" data-d="${d}">${cls === 'y' ? '✓' : cls === 'n' ? '✕' : cls === 's' ? 'S' : ''}</div></td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p class="muted" style="font-size:12px">Katakni bosing — ✓ keldi, S sababli, ✕ kelmadi yoki tozalash. Sanani bosing — shu kun barcha o'quvchilarni birdaniga belgilash yoki kunni dam olish qilish.</p>` : '<div class="empty">Bu oyda dars kunlari yo\'q</div>');
     const gsts = asts;
     const gget = (sid, d) => (S.data.grades || []).find(x => x.groupId === g.id && x.studentId === sid && x.subjectId === subjId && x.date === d);
     // baho katagi faqat davomatda «Keldi» bo'lgan o'quvchiga chiqadi; kelmagan / sababli / davomat qilinmaganlarga — belgi
@@ -284,7 +286,12 @@ export function groupDetail(root, { id }) {
     });
     root.querySelectorAll('[data-day]').forEach(b => b.onclick = e => {
       e.stopPropagation(); const d = b.dataset.day;
-      attPop(b, '', async v => { await Promise.all(asts.map(x => setAtt(x.studentId, d, v))); toast(v ? `${fdate(d)}: ${asts.length} ta o'quvchi — ${ATT_LBL[v].toLowerCase()}` : `${fdate(d)}: davomat tozalandi`, 'ok'); draw(); }, true);
+      attPop(b, '', async v => { if (v === '__hol') return holidayModal(draw, { groupId: g.id, date: d }); await Promise.all(asts.map(x => setAtt(x.studentId, d, v))); toast(v ? `${fdate(d)}: ${asts.length} ta o'quvchi — ${ATT_LBL[v].toLowerCase()}` : `${fdate(d)}: davomat tozalandi`, 'ok'); draw(); }, true, canHol);
+    });
+    root.querySelector('[data-hols]')?.addEventListener('click', () => holidayModal(draw, { groupId: g.id }));
+    root.querySelectorAll('[data-hday]').forEach(b => b.onclick = e => {
+      e.stopPropagation(); const h = holOf(b.dataset.hday); if (!h) return;
+      confirmBox(`«${h.name}» dam olishi bekor qilinadi${h.to && h.to !== h.date ? ` (${fdate(h.date)} — ${fdate(h.to)} — butun oraliq)` : ''}${h.groupId ? '' : ' — bu barcha guruhlar uchun umumiy dam olish'}`, async () => { await archive('holidays', h.id); toast('Dam olish bekor qilindi', 'ok'); draw(); });
     });
     root.querySelectorAll('[data-gr]').forEach(i => i.onchange = async () => {
       const sid = Number(i.dataset.sid), d = i.dataset.d; const v = i.value === '' ? null : Math.min(5, Math.max(1, Number(i.value)));

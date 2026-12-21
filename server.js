@@ -333,6 +333,7 @@ function gradeGuard(g) {
 }
 const canWrite = (u, col) => {
   if (col === 'attUnlocks') return canUnlockAtt(u);
+  if (col === 'holidays') return !u.isTeacher; // dam olishni o'qituvchi kirita olmaydi
   if (ADMIN_COLS.has(col)) return isCeo(u);
   if (col === 'teachers') return isCeo(u) || permsOf(u).includes('teachers');
   if (FINANCE_COLS.has(col)) return !u.isTeacher;

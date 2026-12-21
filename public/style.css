@@ -456,3 +456,8 @@ div.ps-debt{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:12.5px}
 .gr-lock .ic{width:14px;height:14px}
 
 .disc-prev{margin-top:12px;padding:12px;border:1px dashed var(--line);border-radius:10px;background:#f8fafc}
+
+.att .cell.hol{background:#f1f5f9;border-color:#e2e8f0;color:#94a3b8;cursor:not-allowed}
+.att th.att-hol-h{color:#64748b}
+.att th.att-hol-h .hol-tag{font-size:9.5px;padding:1px 4px;margin-top:2px}
+.att-pop .ap-h{width:auto;padding:0 8px;font-size:12px;background:#fff7ed;color:#c2410c;border-color:#fed7aa}

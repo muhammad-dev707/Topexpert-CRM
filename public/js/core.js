@@ -446,10 +446,11 @@ export function attState(date, groupId) {
 }
 export const hms = ms => { const t = Math.max(0, Math.floor(ms / 1000)); const d = Math.floor(t / 86400), h = Math.floor(t % 86400 / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (d ? d + ' kun ' : '') + [h, m, s].map(x => String(x).padStart(2, '0')).join(':'); };
 // Dam olish / bayram: { name, date, to? } — date..to oralig'i (to bo'lmasa bir kun). Shu kunlari dars bo'lmaydi
-export const holidayOn = date => (S.data.holidays || []).find(h => h.date && date >= h.date && date <= (h.to || h.date));
-export function lessonDates(group, year, month) {
+// Dam olish: umumiy (groupId yo'q) yoki faqat bitta guruh uchun (groupId). gid berilmasa — faqat umumiylar
+export const holidayOn = (date, gid = null) => (S.data.holidays || []).find(h => h.date && date >= h.date && date <= (h.to || h.date) && (!h.groupId || (gid != null && Number(h.groupId) === Number(gid))));
+export function lessonDates(group, year, month, withHolidays = false) {
   const out = []; const days = group.days || []; const n = new Date(year, month + 1, 0).getDate();
-  for (let d = 1; d <= n; d++) { const dt = new Date(Date.UTC(year, month, d)); const iso = dt.toISOString().slice(0, 10); if (days.includes(DAYS_JS[dt.getUTCDay()]) && !holidayOn(iso)) out.push(iso); }
+  for (let d = 1; d <= n; d++) { const dt = new Date(Date.UTC(year, month, d)); const iso = dt.toISOString().slice(0, 10); if (days.includes(DAYS_JS[dt.getUTCDay()]) && (withHolidays || !holidayOn(iso, group.id))) out.push(iso); }
   return out;
 }
 export function barChart(items, { max, color = 'var(--primary)', green } = {}) {
