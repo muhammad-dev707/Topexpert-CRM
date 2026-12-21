@@ -256,16 +256,16 @@ export function readForm(root, fields) {
 // Yaratish/tahrirlash modalini ochadi
 export function editModal({ col, title, fields, rec = {}, size, after, transform, extraBody = '' }) {
   // Xodim/o'qituvchi tahrirlanganda: «+ Parolni tahrirlash» tugmasi (yangi qo'shishda parol maydoni yo'q)
-  const pwEdit = !!rec.id && (col === 'teachers' || col === 'workers');
-  const pwHTML = pwEdit ? `<div class="pw-edit"><button type="button" class="btn sm pw-toggle" data-pw-toggle>+ Parolni tahrirlash</button>
-    <div class="pw-box" hidden><label class="pw-inp"><input type="password" data-pw-new autocomplete="new-password" placeholder="Yangi parol qo'shish"><button type="button" class="pw-eye" data-pw-eye title="Parolni ko'rsatish">${ico('eye')}</button></label>
-    <small class="muted">Kamida 6 belgi. Saqlangach eski parol bilan kirib bo'lmaydi — faqat shu yangi parol ishlaydi.</small></div></div>` : '';
+  const pwEdit = col === 'teachers' || col === 'workers', isNew = !rec.id;
+  const pwHTML = pwEdit ? `<div class="pw-edit">${isNew ? '<label style="font-weight:600">Parol (tizimga kirish uchun)</label>' : '<button type="button" class="btn sm pw-toggle" data-pw-toggle>+ Parolni tahrirlash</button>'}
+    <div class="pw-box" ${isNew ? '' : 'hidden'}><label class="pw-inp"><input type="password" data-pw-new autocomplete="new-password" placeholder="Yangi parol qo'shish"><button type="button" class="pw-eye" data-pw-eye title="Parolni ko'rsatish">${ico('eye')}</button></label>
+    <small class="muted">${isNew ? "Kamida 6 belgi. Parol qo'yilmasa, xodim tizimga kira olmaydi (keyin «Tahrirlash»da qo'yish mumkin)." : "Kamida 6 belgi. Saqlangach eski parol bilan kirib bo'lmaydi — faqat shu yangi parol ishlaydi."}</small></div></div>` : '';
   return modal({
     title: title || (rec.id ? 'Tahrirlash' : "Yangi qo'shish"), size, body: formHTML(fields, rec) + extraBody + pwHTML,
     onMount: ov => {
       if (!pwEdit) return;
       const box = ov.querySelector('.pw-box'), inp = ov.querySelector('[data-pw-new]'), tg = ov.querySelector('[data-pw-toggle]');
-      tg.onclick = () => { box.hidden = !box.hidden; tg.textContent = box.hidden ? '+ Parolni tahrirlash' : '− Parolni o\'zgartirmaslik'; if (box.hidden) inp.value = ''; else inp.focus(); };
+      if (tg) tg.onclick = () => { box.hidden = !box.hidden; tg.textContent = box.hidden ? '+ Parolni tahrirlash' : '− Parolni o\'zgartirmaslik'; if (box.hidden) inp.value = ''; else inp.focus(); };
       ov.querySelector('[data-pw-eye]').onclick = e => { const h = inp.type === 'password'; inp.type = h ? 'text' : 'password'; e.currentTarget.classList.toggle('on', h); };
     },
     onOk: async ov => {
@@ -274,7 +274,7 @@ export function editModal({ col, title, fields, rec = {}, size, after, transform
       let d = readForm(ov, fields); if (transform) d = transform(d, rec) || d;
       const obj = { ...rec, ...d }; delete obj.password;
       const saved = await save(col, obj);
-      if (np) await api('/api/password', 'POST', { col, id: rec.id, password: np });
+      if (np) await api('/api/password', 'POST', { col, id: rec.id || saved?.id, password: np });
       toast(np ? 'Saqlandi, parol yangilandi' : 'Saqlandi', 'ok'); await after?.(saved); return true;
     },
   });
