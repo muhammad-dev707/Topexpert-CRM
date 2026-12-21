@@ -163,7 +163,7 @@ export function tariffPanel(root, redraw) {
       { key: 'categoryName', label: 'Yangi fan turi nomi' },
       { key: 'qualification', label: 'Malaka darajasi (faqat malakaga bog\'liq turlar uchun)', type: 'select', options: [{ value: '', label: 'Malakaga bog\'liq emas' }, ...Object.entries(QUAL).map(([value, label]) => ({ value, label }))] },
       { key: 'formula', label: 'Hisoblash formulasi', type: 'select', options: Object.entries(FORMULA).map(([value, label]) => ({ value, label })), required: true },
-      { key: 'amount', label: "Tarif (so'm)", type: 'number', required: true },
+      { key: 'amount', label: "Tarif (so'm)", type: 'money', required: true },
       { key: 'from', label: 'Qaysi oydan kuchga kiradi', type: 'month', required: true },
     ];
     modal({ title: 'Yangi tarif', body: formHTML(f, { from: cm, formula: 'per_student' }), onMount: ov => { const s = ov.querySelector('[name=cat]'), n = ov.querySelector('[name=categoryName]').closest('.fld'); const sy = () => n.style.display = s.value === '_new' ? '' : 'none'; s.addEventListener('change', sy); sy(); },
@@ -171,7 +171,7 @@ export function tariffPanel(root, redraw) {
   };
   root.querySelectorAll('[data-tedit]').forEach(b => b.onclick = () => {
     const t = by('salaryTariffs', b.dataset.tedit);
-    const f = [{ key: 'amount', label: "Yangi tarif (so'm)", type: 'number', required: true }, { key: 'from', label: 'Qaysi oydan kuchga kiradi', type: 'month', required: true }];
+    const f = [{ key: 'amount', label: "Yangi tarif (so'm)", type: 'money', required: true }, { key: 'from', label: 'Qaysi oydan kuchga kiradi', type: 'month', required: true }];
     modal({ title: `${esc(t.categoryName)}${t.qualification ? ' — ' + esc(QUAL[t.qualification]) : ''}`, size: 'sm', body: `<p class="muted" style="margin-top:0">Hozirgi: <b>${money(t.amount)}</b>. Boshqa oy tanlansa — yangi versiya yaratiladi, oldingi oylar eski narxda qoladi.</p>` + formHTML(f, { amount: t.amount, from: t.from <= cm ? cm : t.from }), onOk: async ov => { const d = readForm(ov, f); await run('tariffSave', { id: t.id, amount: d.amount, from: d.from }); } });
   });
   root.querySelectorAll('[data-ttog]').forEach(b => b.onclick = () => { const t = by('salaryTariffs', b.dataset.ttog); run('tariffToggle', { id: t.id, active: t.active === false }).catch(e => toast(e.message, 'err')); });

@@ -6,7 +6,7 @@ const dirFields = () => [
   { key: 'name', label: "1. Yo'nalish nomi", required: true, placeholder: 'Masalan: Aniq fanlar', full: true },
   { key: 'startDate', label: "2. O'qish boshlanish sanasi", type: 'date', required: true },
   { key: 'endDate', label: "O'qish tugash sanasi", type: 'date', required: true },
-  { key: 'price', label: "3. Yillik to'lov summasi (so'm) — 10 oyga bo'linadi: oylik = yillik / 10", type: 'number', required: true, full: true },
+  { key: 'price', label: "3. Yillik to'lov summasi (so'm) — 10 oyga bo'linadi: oylik = yillik / 10", type: 'money', required: true, full: true },
 ];
 const fd = d => d ? d.split('-').reverse().join('.') : '';
 

@@ -76,6 +76,16 @@ export function optionsOf(f) {
   if (f.ref) return (S.data[f.ref] || []).filter(x => !f.filter || f.filter(x)).map(x => ({ value: x.id, label: x[f.refLabel || 'name'] ?? x.fullname ?? x.name }));
   return [];
 }
+// Summa maydoni: yozish davomida xonalarga bo'linadi (7 500 000); qiymati — raqam
+export const numOf = v => Number(String(v ?? '').replace(/[^\d.-]/g, '')) || 0;
+export const fmtMoney = v => { const d = String(v ?? '').replace(/\D/g, ''); return d ? d.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : ''; };
+export function moneyInput(el) {
+  const pos = el.selectionStart ?? el.value.length, before = el.value.slice(0, pos).replace(/\D/g, '').length;
+  const nv = fmtMoney(el.value); if (nv === el.value) return; el.value = nv;
+  let i = 0, seen = 0; while (i < nv.length && seen < before) { if (/\d/.test(nv[i])) seen++; i++; }
+  try { el.setSelectionRange(i, i); } catch {}
+}
+if (typeof document !== 'undefined') document.addEventListener('input', e => { if (e.target?.matches?.('input[data-money]')) moneyInput(e.target); });
 export function fieldHTML(f, v) {
   const id = 'f_' + f.key; const req = f.required ? ' *' : '';
   const lab = `<label for="${id}">${f.label}${req}</label>`;
@@ -101,7 +111,9 @@ export function fieldHTML(f, v) {
       break;
     }
     default:
-      if (f.type === 'tel') {
+      if (f.type === 'money') {
+        inp = `<input id="${id}" name="${f.key}" type="text" inputmode="numeric" autocomplete="off" data-money value="${esc(fmtMoney(val))}" placeholder="${esc(f.placeholder || '0')}">`;
+      } else if (f.type === 'tel') {
         const rawPhone = String(val || '').startsWith('+998') ? String(val).replace(/^\+998\s*/, '') : String(val || '').replace(/\D/g, '').replace(/^998/, '').slice(0, 9);
         const phoneDigits = rawPhone.replace(/\D/g, '').slice(0, 9);
         const phoneValue = phoneDigits ? phoneDigits.replace(/^(\d{2})(\d{3})(\d{2})(\d{2}).*/, '$1 $2-$3-$4') : '';
@@ -232,7 +244,8 @@ export function readForm(root, fields) {
       if (digits) v = '+998 ' + digits;
       if (f.required && digits.length !== 9) throw new Error(`"${f.label}" to'liq telefon raqam bo'lishi kerak (+998 va 9 raqam)`);
     }
-    if (el.type === 'number') v = v === '' ? null : Number(v);
+    if (f.type === 'money') v = String(v).replace(/\D/g, '') === '' ? null : numOf(v);
+    else if (el.type === 'number') v = v === '' ? null : Number(v);
     else if (f.type === 'select' && f.ref && v !== '') v = Number(v);
     else if (f.type === 'select' && f.numeric && v !== '') v = Number(v);
     if (f.required && (v === '' || v === null)) throw new Error(`"${f.label}" to'ldirilishi shart`);

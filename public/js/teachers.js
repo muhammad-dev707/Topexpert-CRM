@@ -82,7 +82,7 @@ export function salaryModal(rec = {}, after) {
   const fields = [
     { key: 'ownerType', label: 'Turi', type: 'select', options: [{ value: 'teacher', label: "O'qituvchi" }, { value: 'worker', label: 'Xodim' }] },
     { key: 'ownerId', label: 'Xodim / ustoz', type: 'select', options: [...S.data.teachers.map(t => ({ value: 't' + t.id, label: t.fullname + " (o'qituvchi)" })), ...S.data.workers.map(t => ({ value: 'w' + t.id, label: t.fullname + ' (xodim)' }))], required: true },
-    { key: 'amount', label: 'Summa', type: 'number', required: true }, { key: 'methodId', label: "To'lov usuli", type: 'select', ref: 'paymentTypes', required: true },
+    { key: 'amount', label: 'Summa', type: 'money', required: true }, { key: 'methodId', label: "To'lov usuli", type: 'select', ref: 'paymentTypes', required: true },
     { key: 'date', label: 'Sana', type: 'date' }, { key: 'note', label: 'Izoh', type: 'textarea' },
   ].filter(f => f.key !== 'ownerType');
   const pre = { ...rec, ownerId: (rec.ownerType === 'worker' ? 'w' : 't') + rec.ownerId, date: todayISO(), methodId: S.data.paymentTypes[0]?.id };

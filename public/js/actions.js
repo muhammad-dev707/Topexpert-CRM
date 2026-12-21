@@ -1,11 +1,11 @@
-import { op, balanceSubgroups, studyMonths, MONTHS, semesters, currentSem, discMonth, groupPrice, S, esc, modal, formHTML, readForm, save, archive, toast, by, nameOf, todayISO, som, money, groupStudents, studentGroups, optionsOf, confirmBox, ico } from './core.js';
+import { op, numOf, fmtMoney, balanceSubgroups, studyMonths, MONTHS, semesters, currentSem, discMonth, groupPrice, S, esc, modal, formHTML, readForm, save, archive, toast, by, nameOf, todayISO, som, money, groupStudents, studentGroups, optionsOf, confirmBox, ico } from './core.js';
 
 // To'lov qabul qilish
 export function payModal({ studentId, groupId, after } = {}) {
   const fields = [
     { key: 'studentId', label: 'Talaba', type: 'select', ref: 'students', refLabel: 'fullname', required: true },
     { key: 'groupId', label: 'Guruh', type: 'select', ref: 'groups' },
-    { key: 'amount', label: 'Summa', type: 'number', required: true },
+    { key: 'amount', label: 'Summa', type: 'money', required: true },
     { key: 'methodId', label: "To'lov usuli", type: 'select', ref: 'paymentTypes', required: true },
     { key: 'date', label: 'Sana', type: 'date', default: todayISO() },
     { key: 'forMonth', label: "Qaysi oy uchun (summa avval shu oyga yoziladi)", type: 'select', options: [] },
@@ -21,7 +21,8 @@ export function payModal({ studentId, groupId, after } = {}) {
       const fillM = () => { const g = by('groups', Number(gg.value)) || studentGroups(Number(ss.value))[0]?.group; const list = g ? studyMonths(g) : []; const want = touched ? ms.value : String(dt.value || todayISO()).slice(0, 7);
         const opts = list.length ? list : [want]; ms.innerHTML = opts.map(m => `<option value="${m}" ${m === want ? 'selected' : ''}>${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</option>`).join(''); if (!opts.includes(want)) ms.value = want < opts[0] ? opts[0] : opts[opts.length - 1]; };
       gg.addEventListener('change', fillM); dt.addEventListener('change', () => { if (!touched) fillM(); }); ms.addEventListener('change', () => (touched = true)); fillM();
-      const sid = Number(ss.value); if (sid) { const b = by('students', sid).balance; if (b < 0) ov.querySelector('[name=amount]').value = -b; }
+      const amt = ov.querySelector('[name=amount]'), hint = document.createElement('small'); hint.className = 'muted fld-hint'; amt.after(hint);
+      const showDebt = () => { const b = by('students', Number(ss.value))?.balance; hint.innerHTML = b < 0 ? `Joriy qarz: <b class="neg">${money(-b)} so'm</b>` : ''; }; ss.addEventListener('change', showDebt); showDebt();
     },
     onOk: async ov => {
       const d = readForm(ov, fields); if (d.amount <= 0) throw new Error("Summa 0 dan katta bo'lishi kerak");
@@ -48,7 +49,7 @@ export function discountModal({ studentId, groupId, after } = {}) {
     <div class="fld"><label>Guruh *</label><select data-k="gid"></select></div>
     <div class="fld"><label>Chegirma turi (sabab)</label><select data-k="cat"><option value="">—</option>${cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
     <div class="fld" style="grid-column:1/-1"><label>Chegirma qanday kiritiladi</label><div class="seg" data-seg="kind"><button type="button" data-v="sum" class="active">Summa (so'm)</button><button type="button" data-v="percent">Foiz (%)</button></div></div>
-    <div class="fld"><label data-vlab>Chegirma summasi (oyiga, so'm) *</label><input type="number" min="0" data-k="value" placeholder="masalan 500000"></div>
+    <div class="fld"><label data-vlab>Chegirma summasi (oyiga, so'm) *</label><input type="text" inputmode="numeric" autocomplete="off" data-money data-k="value" placeholder="masalan 500 000"></div>
     <div class="fld"><label>Qaysi oydan boshlab</label><select data-k="start"></select></div>
     <div class="fld" style="grid-column:1/-1"><label>Amal qilish muddati</label><div class="seg" data-seg="period">${Object.entries(PERIODS).map(([k, l]) => `<button type="button" data-v="${k}" class="${k === 'month' ? 'active' : ''}">${l}</button>`).join('')}</div></div>
     <div class="fld" style="grid-column:1/-1"><label>Izoh</label><textarea data-k="note" rows="2"></textarea></div>
@@ -61,7 +62,7 @@ export function discountModal({ studentId, groupId, after } = {}) {
       const fillMonths = () => { const ms = months(), cur = todayISO().slice(0, 7); if (!ms.includes(st.start)) st.start = ms.find(m => m >= cur) || ms[ms.length - 1] || ''; q('start').innerHTML = ms.map(m => `<option value="${m}" ${m === st.start ? 'selected' : ''}>${mLabel(m)}</option>`).join(''); prev(); };
       const calc = () => {
         const e = ens().find(x => x.groupId === st.gid); if (!e) return null;
-        const g = by('groups', e.groupId), ms = months(), monthly = e.monthlyPrice != null ? Number(e.monthlyPrice) : groupPrice(g), v = Number(q('value').value) || 0;
+        const g = by('groups', e.groupId), ms = months(), monthly = e.monthlyPrice != null ? Number(e.monthlyPrice) : groupPrice(g), v = numOf(q('value').value);
         const until = st.period === 'month' ? st.start : st.period === 'year' ? ms[ms.length - 1] : (semEnd || st.start);
         const per = st.kind === 'percent' ? Math.round(monthly * Math.min(100, v) / 100) : Math.min(v, monthly);
         const rows = ms.filter(m => m >= st.start && m <= until).map(m => { const left = Math.max(0, monthly - discMonth(st.sid, st.gid, m)); return { m, a: Math.min(per, left), left }; });
@@ -74,16 +75,16 @@ export function discountModal({ studentId, groupId, after } = {}) {
           + (c.rows.length ? `<div class="muted" style="font-size:12.5px;margin-top:8px">Oylar: ${c.rows.map(r => `${mLabel(r.m)}${r.a < c.per ? ` <small>(${r.a ? money(r.a) : 'to\'liq chegirilgan'})</small>` : ''}`).join(', ')}${st.period === 'semester' ? ` · ${currentSem()}-semestr ${sem.to ? fdateS(sem.to) : ''} gacha` : ''}</div>` : '<div class="muted" style="margin-top:8px">Tanlangan muddatda o\'qish oyi yo\'q</div>');
       };
       const fdateS = d => d.split('-').reverse().join('.');
-      ov.querySelectorAll('[data-seg]').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => { sg.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); st[sg.dataset.seg] = b.dataset.v; if (sg.dataset.seg === 'kind') { ov.querySelector('[data-vlab]').textContent = st.kind === 'percent' ? 'Chegirma foizi (%) *' : "Chegirma summasi (oyiga, so'm) *"; q('value').placeholder = st.kind === 'percent' ? 'masalan 10 yoki 15' : 'masalan 500000'; q('value').max = st.kind === 'percent' ? 100 : ''; } prev(); }));
+      ov.querySelectorAll('[data-seg]').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => { sg.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); st[sg.dataset.seg] = b.dataset.v; if (sg.dataset.seg === 'kind') { ov.querySelector('[data-vlab]').textContent = st.kind === 'percent' ? 'Chegirma foizi (%) *' : "Chegirma summasi (oyiga, so'm) *"; q('value').placeholder = st.kind === 'percent' ? 'masalan 10 yoki 15' : 'masalan 500 000'; if (st.kind === 'percent') { q('value').removeAttribute('data-money'); q('value').value = String(numOf(q('value').value) || '').slice(0, 3); } else { q('value').setAttribute('data-money', ''); q('value').value = fmtMoney(q('value').value); } } prev(); }));
       q('sid')?.addEventListener('change', e => { st.sid = Number(e.target.value) || null; fillGroups(); });
       q('gid').onchange = e => { st.gid = Number(e.target.value) || null; fillMonths(); };
       q('start').onchange = e => { st.start = e.target.value; prev(); };
       q('value').oninput = prev;
-      q('cat').onchange = e => { const c = by('discountCategories', e.target.value); if (c?.amount && !q('value').value) { q('value').value = c.amount; prev(); } };
+      q('cat').onchange = e => { const c = by('discountCategories', e.target.value); if (c?.amount && !q('value').value) { q('value').value = st.kind === 'percent' ? c.amount : fmtMoney(c.amount); prev(); } };
       ov._calc = calc; fillGroups();
     },
     onOk: async ov => {
-      const c = ov._calc(); const v = Number(ov.querySelector('[data-k="value"]').value) || 0;
+      const c = ov._calc(); const v = numOf(ov.querySelector('[data-k="value"]').value);
       if (!st.sid) throw new Error('Talabani tanlang'); if (!c) throw new Error('Guruhni tanlang');
       if (!(v > 0)) throw new Error('Chegirma miqdorini kiriting'); if (st.kind === 'percent' && v > 100) throw new Error("Foiz 100 dan oshmasin");
       if (!c.total) throw new Error("Tanlangan oylar uchun chegirma qolmagan");

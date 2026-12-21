@@ -6,7 +6,8 @@ import { groupYearly, S, op, esc, ico, by, nameOf, modal, formHTML, readForm, sa
 export const DISCOUNTS = [['0', "Chegirmasiz"], ['5', '5% chegirma'], ['10', '10% chegirma'], ['15', '15% chegirma'], ['20', '20% chegirma'], ['25', '25% chegirma'], ['50', '50% chegirma'], ['grant', 'Grant (bepul)'], ['manual', "Summani qo'lda yozish"]];
 export const discLabel = v => (DISCOUNTS.find(d => d[0] === String(v)) || [, '—'])[1];
 const SET = () => (S.data.settings || [])[0] || {};
-export const finalAmount = (base, disc, manual) => disc === 'grant' ? 0 : disc === 'manual' ? Number(manual) || 0 : Math.round((Number(base) || 0) * (1 - (Number(disc) || 0) / 100));
+const nOf = v => Number(String(v ?? '').replace(/\s/g, '')) || 0;
+export const finalAmount = (base, disc, manual) => disc === 'grant' ? 0 : disc === 'manual' ? nOf(manual) : Math.round(nOf(base) * (1 - (Number(disc) || 0) / 100));
 const fd = iso => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '';
 
 export const DEFAULT_TEMPLATE = `<h2 style="text-align:center">TA'LIM XIZMATLARINI KO'RSATISH TO'G'RISIDA<br>SHARTNOMA № {raqam}</h2>
@@ -42,9 +43,9 @@ export function contractModal({ studentId, groupId, onSave, title, after }) {
   const F = [
     { key: 'number', label: 'Shartnoma raqami', required: true, placeholder: 'masalan 2026/125' },
     { key: 'date', label: 'Shartnoma sanasi', type: 'date', required: true },
-    { key: 'baseAmount', label: "Yillik shartnoma summasi (qog'ozda yozilgani), so'm — oylik = yillik / 10", type: 'number', required: true },
+    { key: 'baseAmount', label: "Yillik shartnoma summasi (qog'ozda yozilgani), so'm — oylik = yillik / 10", type: 'money', required: true },
     { key: 'discount', label: 'Holati (chegirma)', type: 'select', options: DISCOUNTS.map(([value, label]) => ({ value, label })), required: true },
-    { key: 'manual', label: "Summa (qo'lda), so'm", type: 'number' },
+    { key: 'manual', label: "Summa (qo'lda), so'm", type: 'money' },
     { key: 'note', label: 'Izoh', type: 'textarea', full: true },
   ];
   modal({ title: title || "O'qishga qabul — shartnoma", okText: 'Saqlash va shartnomani chiqarish',
@@ -82,9 +83,9 @@ export function contractEditModal(c, after) {
   const F = [
     { key: 'number', label: 'Shartnoma raqami', required: true },
     { key: 'date', label: 'Shartnoma sanasi', type: 'date', required: true },
-    { key: 'baseAmount', label: "Yillik shartnoma summasi, so'm — oylik = yillik / 10", type: 'number', required: true },
+    { key: 'baseAmount', label: "Yillik shartnoma summasi, so'm — oylik = yillik / 10", type: 'money', required: true },
     { key: 'discount', label: 'Holati (chegirma)', type: 'select', options: DISCOUNTS.map(([value, label]) => ({ value, label })), required: true },
-    { key: 'manual', label: "Summa (qo'lda), so'm", type: 'number' },
+    { key: 'manual', label: "Summa (qo'lda), so'm", type: 'money' },
     { key: 'note', label: 'Izoh', type: 'textarea', full: true },
   ];
   modal({ title: `Shartnoma № ${esc(c.number)} — tahrirlash`, okText: 'Saqlash',

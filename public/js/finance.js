@@ -27,11 +27,11 @@ export function kassa(root) {
     tableEvents(root, draw);
     root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => confirmBox("O'tkazma arxivga o'tkaziladi", async () => { await archive('transfers', b.dataset.del); draw(); }));
     root.querySelector('[data-cash]').onclick = () => {
-      const f = [{ key: 'type', label: 'Amal', type: 'select', options: ["Kassaga qo'yildi", 'Kassadan olindi'], required: true }, { key: 'methodId', label: 'Kassa', type: 'select', ref: 'paymentTypes', required: true }, { key: 'amount', label: 'Narx', type: 'number', required: true }, { key: 'reason', label: 'Sabab', type: 'textarea' }];
+      const f = [{ key: 'type', label: 'Amal', type: 'select', options: ["Kassaga qo'yildi", 'Kassadan olindi'], required: true }, { key: 'methodId', label: 'Kassa', type: 'select', ref: 'paymentTypes', required: true }, { key: 'amount', label: 'Narx', type: 'money', required: true }, { key: 'reason', label: 'Sabab', type: 'textarea' }];
       modal({ title: "Pul olish yoki qo'yish", body: formHTML(f, { methodId: S.data.paymentTypes[0]?.id }), onOk: async ov => { const d = readForm(ov, f); await save('transfers', { ...d, date: todayISO(), workerId: S.user.id }); draw(); } });
     };
     root.querySelector('[data-move]').onclick = () => {
-      const f = [{ key: 'from', label: 'Qaysidan', type: 'select', ref: 'paymentTypes', required: true }, { key: 'to', label: 'Qayerga', type: 'select', ref: 'paymentTypes', required: true }, { key: 'amount', label: 'Narx', type: 'number', required: true }, { key: 'reason', label: 'Sabab', type: 'textarea' }];
+      const f = [{ key: 'from', label: 'Qaysidan', type: 'select', ref: 'paymentTypes', required: true }, { key: 'to', label: 'Qayerga', type: 'select', ref: 'paymentTypes', required: true }, { key: 'amount', label: 'Narx', type: 'money', required: true }, { key: 'reason', label: 'Sabab', type: 'textarea' }];
       modal({ title: "Kassadagi pulni hisobga o'tkazish", body: formHTML(f), onOk: async ov => { const d = readForm(ov, f); if (d.from === d.to) throw new Error('Kassalar har xil bo\'lishi kerak'); const base = { amount: d.amount, reason: d.reason || "Hisobga o'tkazish", date: todayISO(), workerId: S.user.id }; await save('transfers', { ...base, type: 'Kassadan olindi', methodId: d.from }); await save('transfers', { ...base, type: "Kassaga qo'yildi", methodId: d.to }); draw(); } });
     };
   };
@@ -74,10 +74,10 @@ export const incomes = crudPage({
   id: 'incomes', col: 'incomes', title: "Qo'shimcha daromadlar", addLabel: "Yangi daromad qo'shish", search: r => (r.product || '') + (r.buyer || ''),
   tabs: [
     { key: 'inc', label: 'Daromadlar', col: 'incomes', title: "Qo'shimcha daromadlar", addLabel: "Yangi daromad qo'shish",
-      fields: [{ key: 'product', label: 'Mahsulot / xizmat', required: true }, { key: 'amount', label: 'Narx', type: 'number', required: true }, { key: 'methodId', label: "To'lov usuli", type: 'select', ref: 'paymentTypes' }, { key: 'date', label: 'Sana', type: 'date', default: todayISO() }, { key: 'buyer', label: 'Xaridor FISH' }, { key: 'note', label: 'Izoh', type: 'textarea' }],
+      fields: [{ key: 'product', label: 'Mahsulot / xizmat', required: true }, { key: 'amount', label: 'Narx', type: 'money', required: true }, { key: 'methodId', label: "To'lov usuli", type: 'select', ref: 'paymentTypes' }, { key: 'date', label: 'Sana', type: 'date', default: todayISO() }, { key: 'buyer', label: 'Xaridor FISH' }, { key: 'note', label: 'Izoh', type: 'textarea' }],
       cols: [{ label: 'T/r', render: (r, i) => i }, { label: 'Mahsulot', key: 'product', sort: r => r.product }, { label: 'Narx', num: true, sort: r => r.amount, render: r => money(r.amount) }, { label: 'Sana', sort: r => r.date, render: r => fdate(r.date) }, { label: "To'lov usuli", render: r => esc(nameOf('paymentTypes', r.methodId)) }, { label: 'Xaridor', key: 'buyer' }, { label: 'Izoh', key: 'note' }] },
     { key: 'prod', label: 'Mahsulotlar', col: 'products', title: 'Mahsulotlar', addLabel: "Yangi mahsulot qo'shish",
-      fields: [{ key: 'name', label: 'Nomi', required: true }, { key: 'price', label: 'Narx', type: 'number', required: true }, { key: 'coins', label: 'Tanga narxi', type: 'number' }],
+      fields: [{ key: 'name', label: 'Nomi', required: true }, { key: 'price', label: 'Narx', type: 'money', required: true }, { key: 'coins', label: 'Tanga narxi', type: 'number' }],
       cols: [{ label: 'T/r', render: (r, i) => i }, { label: 'Nomi', key: 'name' }, { label: 'Narx', num: true, render: r => money(r.price) }, { label: 'Tanga', key: 'coins' }] },
   ],
   defaults: { date: todayISO() },
@@ -87,7 +87,7 @@ export const expenses = crudPage({
   id: 'expenses', title: 'Xarajatlar', search: r => (r.reason || ''),
   tabs: [
     { key: 'exp', label: 'Xarajatlar ro\'yhati', col: 'expenses', addLabel: "Yangi xarajat qo'shish",
-      fields: [{ key: 'reason', label: 'Sabab', required: true }, { key: 'categoryId', label: "Bo'lim", type: 'select', ref: 'expenseCategories', required: true }, { key: 'amount', label: 'Narx', type: 'number', required: true }, { key: 'methodId', label: "To'lov usuli", type: 'select', ref: 'paymentTypes', required: true }, { key: 'source', label: 'Qayerdan olinganligi', type: 'select', options: ['kassa', 'hisob'] }, { key: 'date', label: 'Sana', type: 'date', default: todayISO() }, { key: 'workerId', label: 'Xodim', type: 'select', ref: 'workers', refLabel: 'fullname' }],
+      fields: [{ key: 'reason', label: 'Sabab', required: true }, { key: 'categoryId', label: "Bo'lim", type: 'select', ref: 'expenseCategories', required: true }, { key: 'amount', label: 'Narx', type: 'money', required: true }, { key: 'methodId', label: "To'lov usuli", type: 'select', ref: 'paymentTypes', required: true }, { key: 'source', label: 'Qayerdan olinganligi', type: 'select', options: ['kassa', 'hisob'] }, { key: 'date', label: 'Sana', type: 'date', default: todayISO() }, { key: 'workerId', label: 'Xodim', type: 'select', ref: 'workers', refLabel: 'fullname' }],
       cols: [{ label: 'T/r', render: (r, i) => i }, { label: 'Sabab', key: 'reason', sort: r => r.reason }, { label: 'Xarajat turlari', render: r => esc(nameOf('expenseCategories', r.categoryId)) }, { label: 'Sana', sort: r => r.date, render: r => fdate(r.date) }, { label: 'Narx', num: true, sort: r => r.amount, render: r => `<b class="neg">${money(r.amount)}</b>` }, { label: 'Hodim', render: r => esc(nameOf('workers', r.workerId, 'fullname')) }, { label: "To'lov usuli", render: r => esc(nameOf('paymentTypes', r.methodId)) }, { label: 'Qayerdan', key: 'source' }] },
     { key: 'cat', label: 'Xarajat turlari', col: 'expenseCategories', addLabel: "Tur qo'shish", fields: [{ key: 'name', label: 'Nomi', required: true }], cols: [{ label: 'T/r', render: (r, i) => i }, { label: 'Nomi', key: 'name' }] },
   ],
@@ -121,7 +121,7 @@ export function salaries(root) {
   draw();
 }
 export function bonusModal(after) {
-  const f = [{ key: 'kind', label: 'Turi', type: 'select', options: ['bonus', 'jarima'], required: true }, { key: 'workerId', label: 'Xodim', type: 'select', ref: 'workers', refLabel: 'fullname', required: true }, { key: 'amount', label: 'Summa', type: 'number', required: true }, { key: 'date', label: 'Sana', type: 'date', default: todayISO() }, { key: 'note', label: 'Izoh', type: 'textarea' }];
+  const f = [{ key: 'kind', label: 'Turi', type: 'select', options: ['bonus', 'jarima'], required: true }, { key: 'workerId', label: 'Xodim', type: 'select', ref: 'workers', refLabel: 'fullname', required: true }, { key: 'amount', label: 'Summa', type: 'money', required: true }, { key: 'date', label: 'Sana', type: 'date', default: todayISO() }, { key: 'note', label: 'Izoh', type: 'textarea' }];
   modal({ title: "Yangi qo'shish", body: formHTML(f, { date: todayISO() }), onOk: async ov => { const d = readForm(ov, f); await save('bonuses', { ...d, amount: d.kind === 'jarima' ? -Math.abs(d.amount) : Math.abs(d.amount) }); await after?.(); } });
 }
 
@@ -211,7 +211,7 @@ export const bonusFine = crudPage({
   id: 'bonusfine', title: 'Bonus va jarimalar', search: r => r.note || r.name || '',
   tabs: [
     { key: 'b', label: 'Bonus va jarimalar', col: 'bonuses', addLabel: "Yangi qo'shish", noEdit: false,
-      fields: [{ key: 'kind', label: 'Turi', type: 'select', options: ['bonus', 'jarima'], required: true }, { key: 'workerId', label: 'Xodim', type: 'select', ref: 'workers', refLabel: 'fullname', required: true }, { key: 'amount', label: 'Summa', type: 'number', required: true }, { key: 'date', label: 'Sana', type: 'date', default: todayISO() }, { key: 'note', label: 'Izoh', type: 'textarea' }],
+      fields: [{ key: 'kind', label: 'Turi', type: 'select', options: ['bonus', 'jarima'], required: true }, { key: 'workerId', label: 'Xodim', type: 'select', ref: 'workers', refLabel: 'fullname', required: true }, { key: 'amount', label: 'Summa', type: 'money', required: true }, { key: 'date', label: 'Sana', type: 'date', default: todayISO() }, { key: 'note', label: 'Izoh', type: 'textarea' }],
       cols: [{ label: 'T/r', render: (r, i) => i }, { label: 'Sana', render: r => fdate(r.date) }, { label: 'Turi', render: r => `<span class="badge ${r.kind === 'jarima' ? 'bad' : 'ok'}">${esc(r.kind || '')}</span>` }, { label: 'Xodim', render: r => esc(nameOf('workers', r.workerId, 'fullname')) }, { label: 'Summa', num: true, render: r => money(r.amount) }, { label: 'Izoh', key: 'note' }] },
     { key: 't', label: 'Turlar', col: 'bonusTypes', addLabel: "Tur qo'shish", fields: [{ key: 'name', label: 'Nomi', required: true }, { key: 'valueType', label: 'Qiymat turi', type: 'select', options: ['Summa', 'Foiz'] }, { key: 'value', label: "Summa (so'm)", type: 'number' }], cols: [{ label: 'T/r', render: (r, i) => i }, { label: 'Nomi', key: 'name' }, { label: 'Qiymat turi', key: 'valueType' }, { label: 'Qiymat', render: r => money(r.value) }] },
   ],
