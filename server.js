@@ -93,6 +93,25 @@ function initIfEmpty() {
   }
 }
 initIfEmpty();
+// ADMIN_PHONE da vergul bilan bir nechta raqam berilishi mumkin: har biri CEO sifatida kira oladi.
+// Raqamli xodim bo'lmasa — CEO yaratiladi (parol ADMIN_PASSWORD); bor, lekin paroli yo'q bo'lsa — parol va CEO roli beriladi.
+// Paroli bor xodimga tegilmaydi (parolni o'zi o'zgartirgan bo'lishi mumkin).
+function ensureAdmins() {
+  const phones = String(process.env.ADMIN_PHONE || '').split(',').map(x => x.trim()).filter(Boolean);
+  const pass = String(process.env.ADMIN_PASSWORD || '');
+  if (!phones.length || !pass || q.count.get().c === 0) return;
+  const roles = q.list.all('roles', 0).map(row);
+  let cid = null;
+  const ceoRole = () => cid ??= roles.find(r => (r.permissions || []).includes('ceo'))?.id
+    || create('roles', { name: 'CEO', department: 'Boshqaruv', permissions: ['students', 'groups', 'teachers', 'finance', 'lids', 'reports', 'settings', 'archive', 'salary', 'ceo'], createdAt: new Date().toISOString() });
+  for (const ph of phones) {
+    const norm = phoneKey(ph); if (!norm) continue;
+    const w = q.list.all('workers', 0).map(row).find(x => phoneKey(x.phone) === norm);
+    if (!w) { const roleId = ceoRole(); create('workers', { fullname: 'CEO', position: 'CEO', department: 'Boshqaruv', phone: '+998 ' + norm.slice(3).replace(/^(\d{2})(\d{3})(\d{2})(\d{2})$/, '$1 $2-$3-$4'), password: hash(pass), salary: 0, salaryType: 'Oylik', roleId, roleIds: [roleId], createdAt: new Date().toISOString() }); console.log('CEO hisobi yaratildi: ' + norm); }
+    else if (!w.password) { const roleId = ceoRole(); const d = { ...w, password: hash(pass), roleId, roleIds: [...new Set([roleId, ...(w.roleIds || [])])] }; for (const k of Object.keys(d)) if (k === 'id' || k.startsWith('_')) delete d[k]; q.upd.run(JSON.stringify(d), 'workers', w.id); console.log('CEO paroli qo\'yildi: ' + norm); }
+  }
+}
+ensureAdmins();
 // «CEO» lavozimi (roli) bo'lmasa — yaratiladi; uni xodimga CEO (yoki CEO tayinlanmaguncha Administrator) biriktiradi
 if (!q.list.all('roles', 0).some(r => (JSON.parse(r.data).permissions || []).includes('ceo')))
   create('roles', { name: 'CEO', department: 'Boshqaruv', permissions: ['students', 'groups', 'teachers', 'finance', 'lids', 'reports', 'settings', 'archive', 'salary', 'ceo'], createdAt: new Date().toISOString() });
