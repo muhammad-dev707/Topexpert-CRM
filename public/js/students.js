@@ -187,6 +187,7 @@ export function studentDetail(root, { id }) {
         // Sinov darsidan O'qimoqdaga o'tishda shartnoma so'raladi
         if (nv.status === 'Aktiv' && en.status !== 'Aktiv') { const { contractModal } = await import('./contracts.js'); contractModal({ studentId: en.studentId, groupId: en.groupId, title: "Sinov darsidan O'qimoqdaga — shartnoma", onSave: async c => { await op('activateEnrollment', { enrollmentId: en.id, yearly: c.amount, monthlyPrice: Math.round(Number(c.amount || 0) / 10) }); }, after: draw }); return; }
         await save('enrollments', { ...en, ...nv }); draw(); } }); });
+    root.querySelectorAll('[data-cedit]').forEach(b => b.onclick = async () => { const { contractEditModal } = await import('./contracts.js'); contractEditModal(by('contracts', b.dataset.cedit), draw); });
     root.querySelectorAll('[data-cprint]').forEach(b => b.onclick = async () => { const { printContract } = await import('./contracts.js'); printContract(by('contracts', b.dataset.cprint)); });
     // Akademik qarzdorlik: fanlar bo'yicha, balansga tegmaydi
     root.querySelector('[data-acad]')?.addEventListener('click', () => { const F = [{ key: 'courses', label: 'Qarz fanlar', type: 'multi', ref: 'courses', full: true }, { key: 'note', label: 'Izoh (masalan: qayta topshirish muddati)', type: 'textarea', full: true }];

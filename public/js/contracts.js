@@ -1,7 +1,7 @@
 // Shartnomalar: o'quvchi «Sinov darsida» dan «O'qimoqda» ga o'tganda (yoki guruhga to'g'ridan-to'g'ri «O'qimoqda» qo'shilganda)
 // shartnoma raqami, summasi va chegirma holati so'raladi, shablondan shartnoma chiqariladi.
 // contracts: { studentId, groupId, number, date, baseAmount, discount: '0'|'5'|..|'50'|'grant'|'manual', amount, note }
-import { groupYearly, S, esc, ico, by, nameOf, modal, formHTML, readForm, save, toast, todayISO, money, table, tableEvents } from './core.js';
+import { groupYearly, S, op, esc, ico, by, nameOf, modal, formHTML, readForm, save, toast, todayISO, money, table, tableEvents } from './core.js';
 
 export const DISCOUNTS = [['0', "Chegirmasiz"], ['5', '5% chegirma'], ['10', '10% chegirma'], ['15', '15% chegirma'], ['20', '20% chegirma'], ['25', '25% chegirma'], ['50', '50% chegirma'], ['grant', 'Grant (bepul)'], ['manual', "Summani qo'lda yozish"]];
 export const discLabel = v => (DISCOUNTS.find(d => d[0] === String(v)) || [, '—'])[1];
@@ -75,7 +75,33 @@ export function contractsPanel(studentId) {
   const rows = (S.data.contracts || []).filter(c => c.studentId === studentId).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   return table({ id: 'sc', cols: [{ label: '№', render: c => `<b>${esc(c.number)}</b>` }, { label: 'Sana', render: c => fd(c.date) }, { label: 'Guruh', render: c => esc(nameOf('groups', c.groupId)) },
     { label: 'Asl summa', num: true, render: c => money(c.baseAmount) }, { label: 'Holati', render: c => `<span class="badge ${c.discount === 'grant' ? 'ok' : c.discount === '0' ? '' : 'warn'}">${esc(discLabel(c.discount))}</span>` },
-    { label: 'Summa', num: true, render: c => `<b>${money(c.amount)}</b>` }, { label: '', render: c => `<button class="btn sm" data-cprint="${c.id}">${ico('print')} Shartnoma</button>` }], rows, empty: "Shartnoma yo'q" });
+    { label: 'Summa', num: true, render: c => `<b>${money(c.amount)}</b>` }, { label: '', render: c => `<button class="btn sm" data-cedit="${c.id}" title="Tahrirlash">${ico('edit')} Tahrirlash</button> <button class="btn sm" data-cprint="${c.id}">${ico('print')} Shartnoma</button>` }], rows, empty: "Shartnoma yo'q" });
+}
+// Shartnomani tahrirlash: summa o'zgarsa oylik to'lov (yillik / 10) va yechilgan oylar bo'yicha balans serverda qayta hisoblanadi
+export function contractEditModal(c, after) {
+  const F = [
+    { key: 'number', label: 'Shartnoma raqami', required: true },
+    { key: 'date', label: 'Shartnoma sanasi', type: 'date', required: true },
+    { key: 'baseAmount', label: "Yillik shartnoma summasi, so'm — oylik = yillik / 10", type: 'number', required: true },
+    { key: 'discount', label: 'Holati (chegirma)', type: 'select', options: DISCOUNTS.map(([value, label]) => ({ value, label })), required: true },
+    { key: 'manual', label: "Summa (qo'lda), so'm", type: 'number' },
+    { key: 'note', label: 'Izoh', type: 'textarea', full: true },
+  ];
+  modal({ title: `Shartnoma № ${esc(c.number)} — tahrirlash`, okText: 'Saqlash',
+    body: `<p class="muted" style="margin-top:0">${esc(nameOf('students', c.studentId, 'fullname'))} — ${esc(nameOf('groups', c.groupId))}</p>` + formHTML(F, { ...c, discount: String(c.discount ?? '0'), manual: c.discount === 'manual' ? c.amount : '' })
+      + `<div class="card" style="margin-top:12px;padding:12px;background:#f0fdf4;border-color:#bbf7d0"><b>To'lanadigan summa: <span data-fin>—</span> so'm</b> <span class="muted">· oylik: <span data-mon>—</span></span><div class="muted" data-chg style="font-size:12.5px;margin-top:4px"></div></div>`,
+    onMount: ov => {
+      const man = ov.querySelector('#f_manual').closest('.fld');
+      const upd = () => { const disc = ov.querySelector('#f_discount').value; man.style.display = disc === 'manual' ? '' : 'none'; const fin = finalAmount(ov.querySelector('#f_baseAmount').value, disc, ov.querySelector('#f_manual').value);
+        ov.querySelector('[data-fin]').textContent = money(fin); ov.querySelector('[data-mon]').textContent = money(Math.round(fin / 10));
+        ov.querySelector('[data-chg]').textContent = fin !== Number(c.amount) ? "Summa o'zgaradi: o'quvchining oylik to'lovi yangilanadi, allaqachon yechilgan oylar farqi balansga tuzatiladi." : ''; };
+      ov.querySelectorAll('input,select').forEach(i => i.addEventListener('input', upd)); ov.querySelector('#f_discount').addEventListener('change', upd); upd();
+    },
+    onOk: async ov => {
+      const d = readForm(ov, F);
+      await op('editContract', { id: c.id, ...d, number: String(d.number).trim() });
+      toast(`Shartnoma № ${d.number} saqlandi`, 'ok'); await after?.();
+    } });
 }
 
 // Texnik bo'lim → Shartnoma shabloni

@@ -142,6 +142,31 @@ const OPS = {
     const st = getRec('students', p.studentId);
     return { changed: st ? { students: [addBalance(st, -num(p.amount))] } : {}, removed: { payments: [p.id] } };
   },
+  // Shartnomani tahrirlash: summa o'zgarsa — yozilishning oylik narxi (yillik / 10) yangilanadi va
+  // allaqachon yechilgan oylar farqi balansga tuzatiladi (bitta tranzaksiyada)
+  editContract(b) {
+    const c = getRec('contracts', b.id); if (!c) throw new Bad('Shartnoma topilmadi', 404);
+    const number = String(b.number ?? c.number).trim(); if (!number) throw new Bad('Shartnoma raqamini kiriting');
+    if (q.list.all('contracts', 0).map(row).some(x => x.id !== c.id && String(x.number).toLowerCase() === number.toLowerCase())) throw new Bad('Bu raqamli shartnoma allaqachon bor');
+    const baseAmount = num(b.baseAmount), discount = String(b.discount ?? c.discount ?? '0');
+    if (!(baseAmount > 0) && discount !== 'grant') throw new Bad('Shartnoma summasini kiriting');
+    const amount = discount === 'grant' ? 0 : discount === 'manual' ? num(b.manual) : Math.round(baseAmount * (1 - (num(discount) || 0) / 100));
+    if (discount === 'manual' && !(amount >= 0)) throw new Bad("Summani qo'lda yozing");
+    const nc = putRec('contracts', { ...c, number, date: b.date || c.date, baseAmount, discount, amount, note: b.note ?? c.note ?? '' });
+    const changed = { contracts: [nc] };
+    if (amount !== num(c.amount)) {
+      const g = getRec('groups', c.groupId);
+      const en = q.list.all('enrollments', 0).map(row).find(e => e.studentId === c.studentId && e.groupId === c.groupId);
+      if (en && g) {
+        const oldM = en.monthlyPrice != null ? num(en.monthlyPrice) : groupPriceOf(g), newM = Math.round(amount / STUDY_MONTHS);
+        const chargedN = en.chargedMonth ? dueMonths({ ...en, chargedMonth: null }, g, en.chargedMonth).length : 0;
+        changed.enrollments = [putRec('enrollments', { ...en, monthlyPrice: newM, yearly: amount })];
+        const delta = (newM - oldM) * chargedN; const st = getRec('students', c.studentId);
+        if (delta && st) changed.students = [addBalance(st, -delta)];
+      }
+    }
+    return { changed };
+  },
   // Chegirma: yoziladi va balansga qo'shiladi
   discount(b) {
     const st = studentOrFail(b.studentId); const amount = num(b.amount);
@@ -250,7 +275,7 @@ const ceoAssigned = () => q.list.all('workers', 0).some(r => (getRec('roles', JS
 const isCeo = u => { const p = permsOf(u); return p.includes('ceo') || (p.includes('settings') && !ceoAssigned()); };
 const ADMIN_COLS = new Set(['workers', 'roles', 'settings']);           // faqat CEO o'zgartiradi
 const FINANCE_COLS = new Set(['payments', 'expenses', 'incomes', 'salaries', 'bonuses', 'transfers', 'charges', 'discounts', 'contracts', 'paymentTypes', 'expenseCategories']);
-const FINANCE_OPS = new Set(['pay', 'revertPayment', 'discount', 'billMonth']);
+const FINANCE_OPS = new Set(['pay', 'revertPayment', 'discount', 'billMonth', 'editContract']);
 // ---- Davomat vaqti (Toshkent, UTC+5): o'qituvchi faqat BUGUNGI davomatni 08:30–18:00 oralig'ida belgilaydi.
 // Boshqa paytda — O'quv bo'limi xodimi yoki CEO «ochib bergan» (attUnlocks) sanalar uchun, muddati tugaguncha.
 const ATT_FROM = 8 * 60 + 30, ATT_TO = 18 * 60;
