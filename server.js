@@ -107,7 +107,22 @@ const getRec = (col, id) => { const r = id ? q.get.get(col, Number(id)) : null; 
 const putRec = (col, rec) => { q.upd.run(JSON.stringify(cleanIn(rec)), col, rec.id); return row(q.get.get(col, rec.id)); };
 const addRec = (col, d) => row(q.get.get(col, create(col, { ...cleanIn(d), createdAt: d.createdAt || new Date().toISOString() })));
 function tx(fn) { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } }
-const groupPriceOf = g => num(getRec('directions', g?.directionId)?.price) || num(g?.price);
+// Yo'nalish narxi — YILLIK kontrakt; o'quv yili 10 oy, oylik to'lov = yillik / 10
+const STUDY_MONTHS = 10;
+const yearlyOf = g => num(getRec('directions', g?.directionId)?.price) || num(g?.price);
+const groupPriceOf = g => Math.round(yearlyOf(g) / STUDY_MONTHS);
+// Yo'nalishning o'qish oylari (YYYY-MM): boshlanish–tugash sanasi oralig'i, ko'pi bilan 10 oy.
+// Sana berilmagan bo'lsa — joriy o'quv yili (sentabr–iyun).
+function studyMonths(g, ref = todayStr()) {
+  const d = getRec('directions', g?.directionId) || {};
+  let from = String(d.startDate || '').slice(0, 7), to = String(d.endDate || '').slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(from)) { const [y, m] = ref.slice(0, 7).split('-').map(Number); const sy = m >= 9 ? y : y - 1; from = `${sy}-09`; to = `${sy + 1}-06`; }
+  const out = []; let [y, m] = from.split('-').map(Number);
+  while (out.length < STUDY_MONTHS) { const k = `${y}-${String(m).padStart(2, '0')}`; if (/^\d{4}-\d{2}$/.test(to) && k > to) break; out.push(k); if (++m > 12) { m = 1; y++; } }
+  return out;
+}
+// Yozilish uchun shu oygacha (shu oy ham) hali yechilmagan o'qish oylari
+const dueMonths = (e, g, mon) => { const join = String(e.startDate || e.joinedAt || '').slice(0, 7); return studyMonths(g, mon + '-01').filter(k => k <= mon && k > (e.chargedMonth || '') && (!join || k >= join)); };
 const studentOrFail = id => { const s = getRec('students', id); if (!s) throw new Bad('Talaba topilmadi', 404); return s; };
 const addBalance = (st, delta) => putRec('students', { ...st, balance: num(st.balance) + delta });
 
@@ -142,9 +157,13 @@ const OPS = {
     const room = getRec('rooms', g.roomId);
     if (room && num(room.capacity) && ens.length >= num(room.capacity)) throw new Bad(`Xona sig'imi (${room.capacity}) to'ldi`);
     const status = b.status || 'Aktiv';
-    const e = addRec('enrollments', { ...b, studentId: st.id, groupId: g.id, status, chargedMonth: todayStr().slice(0, 7) });
+    const mon = todayStr().slice(0, 7);
+    const monthlyPrice = b.monthlyPrice != null ? num(b.monthlyPrice) : groupPriceOf(g);
+    // o'qish boshlangan oydan joriy oygacha (muddat ichida) yechiladi; muddat boshlanmagan bo'lsa — birinchi oyda avtomatik
+    const due = status === 'Aktiv' ? dueMonths({ startDate: b.startDate, joinedAt: b.joinedAt, chargedMonth: null }, g, mon) : [];
+    const e = addRec('enrollments', { ...b, studentId: st.id, groupId: g.id, status, monthlyPrice, yearly: b.yearly != null ? num(b.yearly) : yearlyOf(g), chargedMonth: due.length ? due[due.length - 1] : null });
     const changed = { enrollments: [e] };
-    if (status === 'Aktiv') changed.students = [addBalance(st, -groupPriceOf(g))];
+    if (due.length) changed.students = [addBalance(st, -monthlyPrice * due.length)];
     return { changed };
   },
   // Sinov yozilishini faol holatga o'tkazish: balansga bir marta guruh narxi yechiladi
@@ -155,9 +174,12 @@ const OPS = {
     const g = getRec('groups', en.groupId); if (!g) throw new Bad('Guruh topilmadi', 404);
     const st = studentOrFail(en.studentId);
     const mon = todayStr().slice(0, 7);
-    const updated = putRec('enrollments', { ...en, status: 'Aktiv', chargedMonth: mon, monthlyPrice: en.monthlyPrice != null ? en.monthlyPrice : groupPriceOf(g) });
-    const price = en.monthlyPrice != null ? num(en.monthlyPrice) : groupPriceOf(g);
-    return { changed: { enrollments: [updated], students: [addBalance(st, -price)] } };
+    // shartnoma summasi (chegirma bilan) berilgan bo'lsa — oylik shundan
+    const price = b.monthlyPrice != null ? num(b.monthlyPrice) : en.monthlyPrice != null ? num(en.monthlyPrice) : groupPriceOf(g);
+    // sinovdan o'qishga o'tganda: joriy oydan boshlab yechiladi (sinov oylari to'lanmaydi)
+    const due = dueMonths({ startDate: mon, chargedMonth: en.chargedMonth }, g, mon);
+    const updated = putRec('enrollments', { ...en, status: 'Aktiv', startDate: en.startDate && en.startDate.slice(0, 7) >= mon ? en.startDate : mon + '-01', chargedMonth: due.length ? due[due.length - 1] : en.chargedMonth || null, monthlyPrice: price, yearly: b.yearly != null ? num(b.yearly) : en.yearly || yearlyOf(g) });
+    return { changed: { enrollments: [updated], ...(due.length ? { students: [addBalance(st, -price * due.length)] } : {}) } };
   },
   // Oylik hisob-kitob: shu oy hali yechilmagan barcha faol yozilishlardan guruh narxi yechiladi
   billMonth(b) {
@@ -167,8 +189,11 @@ const OPS = {
       if (e.status !== 'Aktiv' || e.chargedMonth === mon) continue;
       const g = getRec('groups', e.groupId); const st = students.get(e.studentId) || getRec('students', e.studentId);
       if (!g || !st) continue;
-      students.set(st.id, addBalance(st, -(e.monthlyPrice != null ? num(e.monthlyPrice) : groupPriceOf(g)))); // shaxsiy (chegirmali) oylik bo'lsa shu
-      enrollments.push(putRec('enrollments', { ...e, chargedMonth: mon }));
+      // o'qish muddati ichidagi, hali yechilmagan oylar (server ishlamagan oylar ham qo'shiladi)
+      const due = dueMonths(e, g, mon); if (!due.length) continue;
+      const price = e.monthlyPrice != null ? num(e.monthlyPrice) : groupPriceOf(g); // shaxsiy (chegirmali) oylik bo'lsa shu
+      students.set(st.id, addBalance(st, -price * due.length));
+      enrollments.push(putRec('enrollments', { ...e, chargedMonth: due[due.length - 1], monthlyPrice: price }));
     }
     return { changed: { students: [...students.values()], enrollments }, count: enrollments.length, month: mon };
   },
@@ -186,6 +211,14 @@ const OPS = {
 const PAY = require('./payroll')({ q, row, getRec, putRec, addRec, Bad, num });
 tx(() => PAY.init());
 Object.assign(OPS, PAY.ops);
+
+// O'quvchilar oylik to'lovini avtomatik yechish: soatiga ko'pi bilan bir marta tekshiriladi
+let lastBill = 0;
+function billTick() {
+  if (Date.now() - lastBill < 3600e3) return; lastBill = Date.now();
+  try { const r = tx(() => OPS.billMonth({})); if (r.count) console.log(`Oylik to'lov yechildi: ${r.count} ta yozilish (${r.month})`); }
+  catch (e) { console.error("Oylik to'lov hisobi:", e.message); }
+}
 
 // ---- sessions
 // Sessiya imzolangan cookie'da (serverless'da ham saqlanadi)
@@ -288,6 +321,7 @@ async function handler(req, res) {
       if (!user) return send(res, 401, { error: 'Kirish talab qilinadi' });
       if (parts[0] === 'me') return send(res, 200, user);
       PAY.tick(); // har oy avtomatik hisob (soatiga ko'pi bilan bir marta tekshiriladi)
+      billTick(); // o'quvchilar oylik to'lovi — har oy avtomatik yechiladi
       const canPay = PAY.can(user);
       if (parts[0] === 'all') {
         const out = {}; const arch = url.searchParams.get('archived') === '1';

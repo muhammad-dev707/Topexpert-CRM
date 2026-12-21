@@ -59,8 +59,9 @@ export function addToGroupModal({ studentId, groupId, after, status = 'Aktiv' } 
       if (S.data.enrollments.some(e => e.studentId === d.studentId && e.groupId === d.groupId)) throw new Error('Talaba bu guruhda allaqachon bor');
       const g = by('groups', d.groupId); const room = by('rooms', g.roomId);
       if (room && groupStudents(g.id).length >= room.capacity) throw new Error(`Xona sig'imi (${room.capacity}) to'ldi`);
-      const enroll = async () => {
-        await op('enroll', d); // yozilish + oylik narx yechilishi serverda
+      const enroll = async (c) => {
+        // shartnoma bo'lsa — oylik to'lov = yillik shartnoma summasi (chegirma bilan) / 10
+        await op('enroll', c ? { ...d, yearly: c.amount, monthlyPrice: Math.round(Number(c.amount || 0) / 10) } : d); // yozilish + oylik narx yechilishi serverda
         await balanceSubgroups(g.id);
         toast("Guruhga qo'shildi", 'ok');
       };

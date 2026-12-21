@@ -370,3 +370,31 @@ svg.spark{width:100%;height:34px;margin-top:6px}
 .lg-btn{display:block;width:calc(100% + 24px);margin:0 -12px;padding:15px;border:0;border-radius:14px;cursor:pointer;color:#fff;font-weight:700;letter-spacing:2.5px;font-size:14px;background:linear-gradient(90deg,#4a0f2e,#3a2f8f 55%,#6f86e6);box-shadow:0 10px 30px rgba(40,20,90,.45);transition:filter .15s,transform .1s}
 .lg-btn:hover{filter:brightness(1.12)}.lg-btn:active{transform:translateY(1px)}.lg-btn:disabled{opacity:.7;cursor:wait}
 @media (max-width:420px){.lg-card{padding:36px 24px 30px;border-radius:32px}.lg-btn{width:100%;margin:0}.lg-row{margin:-6px 0 26px}}
+
+/* Talaba: yillik to'lov jadvali (10 oy) */
+.ps-box{border:1px solid var(--line);border-radius:12px;padding:12px;margin:4px 0 12px;background:#fbfcfe}
+.ps-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;font-size:13.5px}
+.ps-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.ps-m{border-radius:8px;padding:5px 2px;text-align:center;font-size:11.5px;line-height:1.2;border:1px solid transparent;cursor:default}
+.ps-m b{display:block;font-weight:600}.ps-m small{font-size:11px}
+.ps-paid{background:#dcfce7;color:#166534;border-color:#bbf7d0}
+.ps-debt{background:#fee2e2;color:#991b1b;border-color:#fecaca}
+.ps-part{background:#fef3c7;color:#92400e;border-color:#fde68a}
+.ps-future{background:#f1f5f9;color:#64748b}
+.ps-cur{box-shadow:0 0 0 2px var(--primary)}
+.ps-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;font-size:12.5px}
+.ps-sum small{display:block;color:var(--muted);font-size:11px}.ps-sum b{font-size:12.5px}.ps-sum .pos{color:#15803d}
+div.ps-debt{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:12.5px}
+.ps-ok{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:12.5px;background:#dcfce7;color:#166534}
+
+/* Xodim/o'qituvchi tahrirlash: parolni o'zgartirish bloki */
+.fld-hint{display:block;margin-top:4px;font-size:12px}
+.pw-edit{margin-top:14px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.pw-toggle{color:var(--primary);font-weight:600;border-radius:8px}
+.pw-box{width:100%;display:flex;flex-direction:column;gap:6px}
+.pw-box[hidden]{display:none}
+.pw-inp{position:relative;display:block;width:100%;margin:0}
+.pw-inp input{width:100%;padding-right:42px}
+.pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted,#94a3b8);cursor:pointer;padding:6px;display:grid;place-items:center}
+.pw-eye svg{width:18px;height:18px}
+.pw-eye.on{color:var(--primary)}

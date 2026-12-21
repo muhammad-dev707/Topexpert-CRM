@@ -110,7 +110,7 @@ export function fieldHTML(f, v) {
         inp = `<input id="${id}" name="${f.key}" type="${f.type || 'text'}" value="${esc(val)}" placeholder="${esc(f.placeholder || '')}" ${f.step ? `step="${f.step}"` : ''}>`;
       }
   }
-  return `<div class="fld ${f.full || ['textarea', 'multi', 'days'].includes(f.type) ? 'full' : ''}">${lab}${inp}</div>`;
+  return `<div class="fld ${f.full || ['textarea', 'multi', 'days'].includes(f.type) ? 'full' : ''}">${lab}${inp}${f.hint ? `<small class="muted fld-hint">${esc(f.hint)}</small>` : ''}</div>`;
 }
 export const formHTML = (fields, rec = {}) => {
   const html = `<form class="form-grid" data-nosubmit>${fields.map(f => fieldHTML(f, rec[f.key])).join('')}</form>`;
@@ -242,11 +242,27 @@ export function readForm(root, fields) {
 }
 // Yaratish/tahrirlash modalini ochadi
 export function editModal({ col, title, fields, rec = {}, size, after, transform, extraBody = '' }) {
+  // Xodim/o'qituvchi tahrirlanganda: «+ Parolni tahrirlash» tugmasi (yangi qo'shishda parol maydoni yo'q)
+  const pwEdit = !!rec.id && (col === 'teachers' || col === 'workers');
+  const pwHTML = pwEdit ? `<div class="pw-edit"><button type="button" class="btn sm pw-toggle" data-pw-toggle>+ Parolni tahrirlash</button>
+    <div class="pw-box" hidden><label class="pw-inp"><input type="password" data-pw-new autocomplete="new-password" placeholder="Yangi parol qo'shish"><button type="button" class="pw-eye" data-pw-eye title="Parolni ko'rsatish">${ico('eye')}</button></label>
+    <small class="muted">Kamida 6 belgi. Saqlangach eski parol bilan kirib bo'lmaydi — faqat shu yangi parol ishlaydi.</small></div></div>` : '';
   return modal({
-    title: title || (rec.id ? 'Tahrirlash' : "Yangi qo'shish"), size, body: formHTML(fields, rec) + extraBody,
+    title: title || (rec.id ? 'Tahrirlash' : "Yangi qo'shish"), size, body: formHTML(fields, rec) + extraBody + pwHTML,
+    onMount: ov => {
+      if (!pwEdit) return;
+      const box = ov.querySelector('.pw-box'), inp = ov.querySelector('[data-pw-new]'), tg = ov.querySelector('[data-pw-toggle]');
+      tg.onclick = () => { box.hidden = !box.hidden; tg.textContent = box.hidden ? '+ Parolni tahrirlash' : '− Parolni o\'zgartirmaslik'; if (box.hidden) inp.value = ''; else inp.focus(); };
+      ov.querySelector('[data-pw-eye]').onclick = e => { const h = inp.type === 'password'; inp.type = h ? 'text' : 'password'; e.currentTarget.classList.toggle('on', h); };
+    },
     onOk: async ov => {
+      const np = pwEdit ? (ov.querySelector('[data-pw-new]')?.value || '') : '';
+      if (np && np.length < 6) throw new Error("Parol kamida 6 belgidan iborat bo'lsin");
       let d = readForm(ov, fields); if (transform) d = transform(d, rec) || d;
-      const saved = await save(col, { ...rec, ...d }); toast('Saqlandi', 'ok'); await after?.(saved); return true;
+      const obj = { ...rec, ...d }; delete obj.password;
+      const saved = await save(col, obj);
+      if (np) await api('/api/password', 'POST', { col, id: rec.id, password: np });
+      toast(np ? 'Saqlandi, parol yangilandi' : 'Saqlandi', 'ok'); await after?.(saved); return true;
     },
   });
 }
@@ -284,7 +300,19 @@ export const studentGroups = sid => S.data.enrollments.filter(e => e.studentId =
 export const groupSubjects = gid => (S.data.classSubjects || []).filter(x => x.groupId === gid);
 // O'qituvchi dars beradigan guruhlar: sinf rahbari yoki fan o'qituvchisi
 // Guruh narxi yo'nalishdan olinadi (eski guruhlarda g.price bo'lsa — zaxira)
-export const groupPrice = g => Number(by('directions', g?.directionId)?.price) || Number(g?.price) || 0;
+// Yo'nalish narxi — YILLIK kontrakt; o'quv yili 10 oy, oylik = yillik / 10
+export const STUDY_MONTHS = 10;
+export const groupYearly = g => Number(by('directions', g?.directionId)?.price) || Number(g?.price) || 0;
+export const groupPrice = g => Math.round(groupYearly(g) / STUDY_MONTHS); // oylik to'lov
+// Yo'nalishning o'qish oylari (YYYY-MM), ko'pi bilan 10 ta; sana yo'q bo'lsa — joriy o'quv yili (sentabr–iyun)
+export function studyMonths(g, ref = todayISO()) {
+  const d = by('directions', g?.directionId) || {};
+  let from = String(d.startDate || '').slice(0, 7), to = String(d.endDate || '').slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(from)) { const [y, m] = ref.slice(0, 7).split('-').map(Number); const sy = m >= 9 ? y : y - 1; from = `${sy}-09`; to = `${sy + 1}-06`; }
+  const out = []; let [y, m] = from.split('-').map(Number);
+  while (out.length < STUDY_MONTHS) { const k = `${y}-${String(m).padStart(2, '0')}`; if (/^\d{4}-\d{2}$/.test(to) && k > to) break; out.push(k); if (++m > 12) { m = 1; y++; } }
+  return out;
+}
 export const teacherGroupIds = tid => { const s = new Set(S.data.groups.filter(g => g.teacherId === tid).map(g => g.id)); (S.data.classSubjects || []).forEach(x => { if (x.teacherId === tid || (x.split && x.teacherIdB === tid)) s.add(x.groupId); }); return s; };
 // Guruh to'lovlaridan o'qituvchi ulushi koeffitsienti (fan soatlari nisbati)
 export const teacherWeight = (tid, gid) => { const cs = groupSubjects(gid); if (!cs.length) return by('groups', gid)?.teacherId === tid ? 1 : 0; const H = x => Number(x.hours) || 1; const tot = cs.reduce((t, x) => t + H(x), 0); const mine = cs.reduce((t, x) => t + (x.split ? H(x) * ((x.teacherId === tid ? 0.5 : 0) + (x.teacherIdB === tid ? 0.5 : 0)) : (x.teacherId === tid ? H(x) : 0)), 0); return mine / tot; };

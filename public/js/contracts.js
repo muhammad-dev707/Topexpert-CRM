@@ -1,7 +1,7 @@
 // Shartnomalar: o'quvchi «Sinov darsida» dan «O'qimoqda» ga o'tganda (yoki guruhga to'g'ridan-to'g'ri «O'qimoqda» qo'shilganda)
 // shartnoma raqami, summasi va chegirma holati so'raladi, shablondan shartnoma chiqariladi.
 // contracts: { studentId, groupId, number, date, baseAmount, discount: '0'|'5'|..|'50'|'grant'|'manual', amount, note }
-import { groupPrice, S, esc, ico, by, nameOf, modal, formHTML, readForm, save, toast, todayISO, money, table, tableEvents } from './core.js';
+import { groupYearly, S, esc, ico, by, nameOf, modal, formHTML, readForm, save, toast, todayISO, money, table, tableEvents } from './core.js';
 
 export const DISCOUNTS = [['0', "Chegirmasiz"], ['5', '5% chegirma'], ['10', '10% chegirma'], ['15', '15% chegirma'], ['20', '20% chegirma'], ['25', '25% chegirma'], ['50', '50% chegirma'], ['grant', 'Grant (bepul)'], ['manual', "Summani qo'lda yozish"]];
 export const discLabel = v => (DISCOUNTS.find(d => d[0] === String(v)) || [, '—'])[1];
@@ -38,11 +38,11 @@ export function printContract(c) {
 // Shartnoma oynasi. onSave(contractData) — guruhga qo'shish/holatni o'zgartirishni bajaradi va id qaytaradi
 export function contractModal({ studentId, groupId, onSave, title, after }) {
   const g = by('groups', groupId); const dir = by('directions', g?.directionId);
-  const base = groupPrice(g);
+  const base = groupYearly(g); // shartnoma — yillik summa
   const F = [
     { key: 'number', label: 'Shartnoma raqami', required: true, placeholder: 'masalan 2026/125' },
     { key: 'date', label: 'Shartnoma sanasi', type: 'date', required: true },
-    { key: 'baseAmount', label: "Shartnoma summasi (qog'ozda yozilgani), so'm", type: 'number', required: true },
+    { key: 'baseAmount', label: "Yillik shartnoma summasi (qog'ozda yozilgani), so'm — oylik = yillik / 10", type: 'number', required: true },
     { key: 'discount', label: 'Holati (chegirma)', type: 'select', options: DISCOUNTS.map(([value, label]) => ({ value, label })), required: true },
     { key: 'manual', label: "Summa (qo'lda), so'm", type: 'number' },
     { key: 'note', label: 'Izoh', type: 'textarea', full: true },

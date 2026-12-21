@@ -6,7 +6,7 @@ const dirFields = () => [
   { key: 'name', label: "1. Yo'nalish nomi", required: true, placeholder: 'Masalan: Aniq fanlar', full: true },
   { key: 'startDate', label: "2. O'qish boshlanish sanasi", type: 'date', required: true },
   { key: 'endDate', label: "O'qish tugash sanasi", type: 'date', required: true },
-  { key: 'price', label: "3. Yo'nalish to'lov summasi (so'm)", type: 'number', required: true, full: true },
+  { key: 'price', label: "3. Yillik to'lov summasi (so'm) — 10 oyga bo'linadi: oylik = yillik / 10", type: 'number', required: true, full: true },
 ];
 const fd = d => d ? d.split('-').reverse().join('.') : '';
 
@@ -50,7 +50,7 @@ export function directions(root) {
       { label: 'T/r', render: (r, i) => i },
       { label: "Yo'nalish", sort: r => r.name, render: r => `<b>${esc(r.name)}</b>${r.description ? `<br><small class="muted">${esc(r.description)}</small>` : ''}` },
       { label: "O'qish muddati", render: r => r.startDate ? `${fd(r.startDate)} — ${fd(r.endDate)}` : '<span class="muted">—</span>', csv: r => r.startDate ? `${fd(r.startDate)} - ${fd(r.endDate)}` : '' },
-      { label: "To'lov summasi", num: true, render: r => r.price ? money(r.price) : '—' },
+      { label: "Yillik to'lov", num: true, render: r => r.price ? `${money(r.price)}<br><small class="muted">oyiga ${money(Math.round(r.price / 10))}</small>` : '—' },
       ...(isArch ? [] : [{ label: "O'quv rejasi (fanlar)", render: r => (r.plan || []).map(p => `<span class="tagc" title="${esc(nameOf('teachers', p.teacherId, 'fullname'))}">${esc(nameOf('courses', p.courseId))}${p.split ? ' (A/B)' : ''} · ${p.hours}s</span>`).join('') || '<span class="muted">Fan biriktirilmagan</span>' }]),
       { label: 'Guruhlar', render: r => groupsOf(r).map(g => isArch ? `<span class="tagc">${esc(g.name)}</span>` : `<a class="tagc" href="#/groups/${g.id}">${esc(g.name)}</a>`).join('') || '<span class="muted">—</span>' },
       isArch ? { label: 'Arxivlangan sana', render: r => fdate(r._archivedAt) } : { label: "O'quvchilar", num: true, render: r => sum(groupsOf(r), g => groupStudents(g.id).length) },

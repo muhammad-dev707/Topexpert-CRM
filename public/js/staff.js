@@ -67,9 +67,7 @@ export const staffFields = kind => [
   { key: 'position', label: 'Lavozimi', type: 'select', options: POSITIONS, required: true, placeholder: 'Lavozimni tanlang', optionsBy: { key: 'department', label: "Bo'lim", fn: positionsOf } },
   { key: 'workForm', label: 'Mehnat shakli', type: 'select', options: WORK_FORMS, required: true, placeholder: 'Mehnat shaklini tanlang' },
   { key: 'rate', label: 'Mehnat stavkasi', type: 'select', options: RATES, required: true, placeholder: 'Mehnat stavkasini tanlang' },
-  { type: 'section', key: '_s3', label: 'Tizim va ish haqi' },
-  { key: 'password', label: 'Parol (yangi)', type: 'password', placeholder: "Bo'sh qoldirsangiz o'zgarmaydi" },
-  ...(kind === 'teacher' ? [{ key: 'tgChatId', label: 'Telegram chat ID' }] : []),
+  ...(kind === 'teacher' ? [{ key: 'tgChatId', label: 'Telegram chat ID', placeholder: 'Masalan: 123456789', hint: 'Chatdagi bildirishnomalar shu Telegram chatiga yuboriladi', full: true }] : []),
   { key: 'note', label: 'Izoh', type: 'textarea' },
 ];
 

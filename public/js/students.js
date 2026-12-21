@@ -1,4 +1,4 @@
-import { groupPrice, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, studentGroups, groupSubjects, subOf, studentStatus, stBadge, STU_ST, ENR_LABEL, isAcadDebt, sum, todayISO, MONTHS, op, teacherGroupIds } from './core.js';
+import { groupPrice, studyMonths, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, studentGroups, groupSubjects, subOf, studentStatus, stBadge, STU_ST, ENR_LABEL, isAcadDebt, sum, todayISO, MONTHS, op, teacherGroupIds } from './core.js';
 import { certificateModal, viewCertificate } from './certificates.js';
 import { contractsPanel } from './contracts.js';
 import { payModal, discountModal, addToGroupModal, removeFromGroup, coinsModal, statusBadge, balHTML, revertPayment } from './actions.js';
@@ -88,6 +88,31 @@ export function students(root) {
   draw();
 }
 
+// Yillik to'lov jadvali: 10 oy, oylik = yillik / 10. To'langan oylar yashil, muddati kelgan to'lanmaganlar qizil.
+// O'quvchining shu kontrakt bo'yicha to'lagani = balans + yechilgan oylar summasi (balans = to'lovlar − yechilganlar)
+function paySchedule(s, gs) {
+  const e = gs.find(x => x.status === 'Aktiv') || gs[0]; if (!e?.group) return '';
+  const join = String(e.startDate || e.joinedAt || '').slice(0, 7);
+  const ms = studyMonths(e.group).filter(m => !join || m >= join); if (!ms.length) return '';
+  const monthly = e.monthlyPrice != null ? Number(e.monthlyPrice) : groupPrice(e.group); if (!monthly) return '';
+  const total = monthly * ms.length;
+  const charged = ms.filter(m => m <= (e.chargedMonth || '')).length;
+  const credit = Math.max(0, Number(s.balance || 0) + charged * monthly);
+  const cur = todayISO().slice(0, 7);
+  const chips = ms.map((m, i) => {
+    const need = (i + 1) * monthly, part = credit > i * monthly && credit < need;
+    const due = m <= (e.chargedMonth || '') || m <= cur;
+    const st = credit >= need ? 'paid' : due ? (part ? 'part' : 'debt') : part ? 'part' : 'future';
+    const lbl = { paid: "To'langan", debt: 'Qarz', part: `Qisman: ${money(credit - i * monthly)}`, future: 'Kelgusi oy' }[st];
+    return `<div class="ps-m ps-${st}${m === cur ? ' ps-cur' : ''}" title="${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)} — ${lbl} (${money(monthly)})"><b>${MONTHS[Number(m.slice(5)) - 1]}</b><small>${st === 'paid' ? '✓' : st === 'debt' ? '!' : st === 'part' ? '½' : '·'}</small></div>`;
+  }).join('');
+  const debt = Math.max(0, -Number(s.balance || 0));
+  return `<div class="ps-box"><div class="ps-head"><b>To'lov jadvali</b><small class="muted">${esc(e.group.name)} · ${ms.length} oy</small></div>
+    <div class="ps-grid">${chips}</div>
+    <div class="ps-sum"><div><small>Yillik</small><b>${money(total)}</b></div><div><small>Oylik</small><b>${money(monthly)}</b></div><div><small>To'langan</small><b class="pos">${money(Math.min(credit, total))}</b></div><div><small>Qolgan</small><b>${money(Math.max(0, total - credit))}</b></div></div>
+    ${debt ? `<div class="ps-debt">Joriy qarz: <b>${money(debt)} so'm</b></div>` : credit >= total ? '<div class="ps-ok">Yillik to\'lov to\'liq to\'langan</div>' : ''}</div>`;
+}
+
 export function studentDetail(root, { id }) {
   let tab = 'groups';
   const draw = () => {
@@ -125,6 +150,7 @@ export function studentDetail(root, { id }) {
         ${isAcadDebt(s) ? `<div class="card" style="margin-top:10px;padding:10px;background:#faf5ff;border-color:#e9d5ff;font-size:13px;display:flex;gap:8px;align-items:flex-start"><span style="flex:none;color:#7e22ce;display:inline-flex;width:18px;height:18px">${ico('book')}</span><span>Akademik qarzdorlik: <b>${(s.acadDebt.courses || []).map(c => esc(nameOf('courses', c))).join(', ')}</b>${s.acadDebt.note ? `<br><span class="muted">${esc(s.acadDebt.note)}</span>` : ''}<br><small class="muted">To'lov qarzdorligiga bog'liq emas</small></span></div>` : ''}
         ${s.leave && s.leave.orderNo ? `<div class="card" style="margin-top:10px;padding:10px;background:#fff7ed;border-color:#fed7aa;font-size:13px;display:flex;gap:8px;align-items:flex-start"><span style="flex:none;color:#c2410c;display:inline-flex;width:18px;height:18px">${ico('fileText')}</span><span>Akademik ta'til: buyruq № <b>${esc(s.leave.orderNo)}</b>, ${fdate(s.leave.orderDate)}${s.leave.until ? ` — ${fdate(s.leave.until)} gacha` : ''}${s.leave.reason ? `<br><span class="muted">${esc(s.leave.reason)}</span>` : ''}</span></div>` : ''}
         <div style="margin:12px 0;display:flex;gap:6px;flex-wrap:wrap"><span class="badge ${s.balance < 0 ? 'bad' : 'ok'}" style="font-size:12.5px">${money(s.balance)} balans (so'm)</span><span class="badge warn" style="font-size:12.5px">${s.coins || 0} ta tanga <a href="#" data-coin>✎</a></span><span class="badge ok" style="font-size:12.5px">${s.crystals || 0} ta kristal</span></div>
+        ${paySchedule(s, gs)}
         <dl class="kv"><dt>EMIS ID:</dt><dd>${esc(s.emisId || '—')}</dd><dt>LC-UP guruh:</dt><dd>${esc(s.lcupGroup || '—')}</dd><dt>Ona telefoni:</dt><dd>${esc(s.motherPhone || '—')}</dd><dt>JSHSHIR:</dt><dd>${esc(s.pinfl || '—')}</dd><dt>Passport:</dt><dd>${esc(s.passport || '—')}</dd><dt>Telefon raqam:</dt><dd>${esc(s.phone || '—')}</dd><dt>Ota-ona telefoni:</dt><dd>${esc(s.parentPhone || '—')}</dd><dt>Tug'ilgan sana:</dt><dd>${fdate(s.birth)}</dd><dt>Jinsi:</dt><dd>${esc(s.gender || '—')}</dd><dt>Manzil:</dt><dd>${esc(s.address || '—')}</dd><dt>Otasi:</dt><dd>${esc(s.father || '—')}</dd><dt>Onasi:</dt><dd>${esc(s.mother || '—')}</dd><dt>Telegram:</dt><dd>${esc(s.telegram || '—')}</dd><dt>Talaba qo'shilgan:</dt><dd>${fdate(s.createdAt)}</dd><dt>Teglar:</dt><dd>${(s.tags || []).map(t => `<span class="tagc">${esc(nameOf('tags', t))}</span>`).join('') || '—'}</dd><dt>Izoh:</dt><dd>${esc(s.note || '—')}</dd></dl>
         <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn sm" data-edit>${ico('edit')} Tahrirlash</button><button class="btn sm" data-sms>${ico('mail')} SMS</button><button class="btn sm primary" data-pay>${ico('money')} To'lov</button><button class="btn sm" data-disc>Chegirma</button><button class="btn sm" data-add>${ico('plus')} Guruhga</button><button class="btn sm" data-trial style="color:#0369a1;border-color:#bae6fd">${ico('plus')} Sinov darsiga</button>${s.leave && s.leave.orderNo ? `<button class="btn sm" data-leave-end>Ta'tildan qaytarish</button>` : `<button class="btn sm" data-leave style="color:#c2410c">Akademik ta'til (buyruq)</button>`}<button class="btn sm" data-acad style="color:#7e22ce">Akademik qarzdorlik</button></div></div></div>
       <div class="card"><div class="tabs">${tabs.map(([k, l]) => `<div class="tab ${k === tab ? 'active' : ''}" data-tab="${k}">${l}</div>`).join('')}</div>${panel}</div></div>`;
@@ -143,7 +169,7 @@ export function studentDetail(root, { id }) {
     root.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => removeFromGroup(by('enrollments', b.dataset.rm), draw));
     root.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { const en = by('enrollments', b.dataset.st); modal({ title: 'Holatni o\'zgartirish', size: 'sm', body: formHTML([{ key: 'status', label: 'Holati', type: 'select', options: [{ value: 'Aktiv', label: "O'qimoqda" }, { value: 'Sinov', label: 'Sinov darsida' }] }], en), onOk: async ov => { const nv = readForm(ov, [{ key: 'status', type: 'select' }]);
         // Sinov darsidan O'qimoqdaga o'tishda shartnoma so'raladi
-        if (nv.status === 'Aktiv' && en.status !== 'Aktiv') { const { contractModal } = await import('./contracts.js'); contractModal({ studentId: en.studentId, groupId: en.groupId, title: "Sinov darsidan O'qimoqdaga — shartnoma", onSave: async () => { await op('activateEnrollment', { enrollmentId: en.id }); }, after: draw }); return; }
+        if (nv.status === 'Aktiv' && en.status !== 'Aktiv') { const { contractModal } = await import('./contracts.js'); contractModal({ studentId: en.studentId, groupId: en.groupId, title: "Sinov darsidan O'qimoqdaga — shartnoma", onSave: async c => { await op('activateEnrollment', { enrollmentId: en.id, yearly: c.amount, monthlyPrice: Math.round(Number(c.amount || 0) / 10) }); }, after: draw }); return; }
         await save('enrollments', { ...en, ...nv }); draw(); } }); });
     root.querySelectorAll('[data-cprint]').forEach(b => b.onclick = async () => { const { printContract } = await import('./contracts.js'); printContract(by('contracts', b.dataset.cprint)); });
     // Akademik qarzdorlik: fanlar bo'yicha, balansga tegmaydi
