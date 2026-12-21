@@ -2,7 +2,8 @@
   "name": "topex-school-crm",
   "private": true,
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "snapshot": "node -e \"const fs=require('fs');fs.mkdirSync('snapshot',{recursive:true});try{fs.unlinkSync('snapshot/app.db')}catch{};new (require('node:sqlite').DatabaseSync)('data/app.db').exec(\\\"VACUUM INTO 'snapshot/app.db'\\\")\""
   },
   "engines": {
     "node": "22.x"

@@ -78,10 +78,10 @@ export function schedule(root) {
       const date = dates[di];
       if (!inSem(date)) return `<td class="tt-off" title="Semestrdan tashqari"></td>`;
       const rs = lessonsOn(date, WDAYS[di], st.sem).filter(x => String(x[key]) === st.id && Number(x.slot) === s);
-      const body = rs.map(r => `<div class="tt-l ${r.date ? 'tt-one' : ''}" data-ed="${r.id}" data-date="${date}" style="background:${colorOf(r.courseId)}"><b>${esc(nameOf('courses', r.courseId))}${r.sub ? ` <span class="badge pri">${r.sub}</span>` : ''}${r.date ? ' <span class="badge warn">shu kun</span>' : ''}</b>
+      const body = rs.map(r => `<div class="tt-l ${r.date ? 'tt-one' : ''}" draggable="true" data-ed="${r.id}" data-date="${date}" style="background:${colorOf(r.courseId)}"><b>${esc(nameOf('courses', r.courseId))}${r.sub ? ` <span class="badge pri">${r.sub}</span>` : ''}${r.date ? ' <span class="badge warn">shu kun</span>' : ''}</b>
         <small>${st.mode !== 'group' ? esc(nameOf('groups', r.groupId)) + ' · ' : ''}${st.mode !== 'teacher' ? (by('teachers', r.teacherId) ? esc(nameOf('teachers', r.teacherId, 'fullname')) : '<span style="color:var(--bad)">O\'qituvchi yo\'q</span>') : ''}${st.mode !== 'room' ? ' · ' + esc(nameOf('rooms', r.roomId)) : ''}</small></div>`).join('');
       const canAdd = st.mode === 'group' && (rs.length === 0 || (rs.length === 1 && rs[0].sub));
-      return `<td>${body}${canAdd ? `<button class="tt-add" data-add="${di}|${s}" title="Dars qo'shish (butun semestrga)">+</button>` : ''}</td>`;
+      return `<td data-drop-day="${di}" data-drop-slot="${s}">${body}${canAdd ? `<button class="tt-add" data-add="${di}|${s}" title="Dars qo'shish (butun semestrga)">+</button>` : ''}</td>`;
     };
     const semCount = TT().filter(x => !x.date && semOfRec(x) === st.sem && String(x[key]) === st.id && !x.to).length;
     root.innerHTML = `<div class="page-head"><h2>Dars jadvali</h2><div class="sp"></div>
@@ -119,6 +119,15 @@ export function schedule(root) {
     root.querySelector('[data-sems]').onclick = () => semModal(draw);
     root.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const [di, slot] = b.dataset.add.split('|').map(Number); addLesson({ sem: st.sem, groupId: Number(st.id), day: WDAYS[di], slot }, draw); });
     root.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editLesson(by('timetable', b.dataset.ed), b.dataset.date, st.sem, draw));
+    // sichqoncha bilan ko'chirish: haftalikda — kun/para, umumiy ko'rinishda — para (xona rejimida xona ham)
+    bindDrag(root, (td, d) => {
+      const slot = Number(td.dataset.dropSlot);
+      if (!isAll) { const di = Number(td.dataset.dropDay); return inSem(dates[di]) ? { date: dates[di], day: WDAYS[di], slot } : null; }
+      const date = dates[st.day]; if (!inSem(date)) return null;
+      const col = td.dataset.dropCol; const first = by('timetable', d.ids[0]);
+      if (st.mode === 'group') { if (first && col !== String(first.groupId)) { toast("Darsni faqat o'z guruhi ustunida ko'chirish mumkin", 'err'); return null; } return { date, day: WDAYS[st.day], slot }; }
+      return { date, day: WDAYS[st.day], slot, ...(col ? { roomId: Number(col) } : {}) };
+    }, st.sem, draw);
     root.querySelector('[data-auto]')?.addEventListener('click', () => isAll ? confirmBox(`${st.sem}-semestr: barcha guruhlar jadvali fan soatlari bo'yicha avtomatik to'ldiriladi`, () => autoFill(null, st.sem, draw), "To'ldirish") : autoFillModal(Number(st.id), st.sem, draw));
     if (isAll) {
       root.querySelectorAll('[data-oday]').forEach(b => b.onclick = () => { st.day = Number(b.dataset.oday); st.date = dates[st.day]; draw(); });
@@ -176,7 +185,7 @@ function overviewHTML(st, dates, inSemDay) {
     const n = gids.reduce((s, g) => s + stud(g), 0);
     const s = [...gnames, course, teacher, room].join(' ').toLowerCase();
     const roomHit = st.fr && roomKey(x) === st.fr;
-    return `<div class="ov-card ${c.items.some(i => i.date) ? 'tt-one' : ''} ${roomHit ? 'ov-hit ov-room' : ''}" data-ed="${x.id}" data-date="${date}" data-s="${esc(s)}" style="--c:${darkOf(x.courseId)};background:${colorOf(x.courseId)}" title="${esc(gnames.join(', '))} · ${esc(course)} · ${esc(room)}">
+    return `<div class="ov-card ${c.items.some(i => i.date) ? 'tt-one' : ''} ${roomHit ? 'ov-hit ov-room' : ''}" draggable="true" data-ids="${c.items.map(i => i.id).join(',')}" data-ed="${x.id}" data-date="${date}" data-s="${esc(s)}" style="--c:${darkOf(x.courseId)};background:${colorOf(x.courseId)}" title="${esc(gnames.join(', '))} · ${esc(course)} · ${esc(room)}">
       <b class="ov-t">${byGroup ? esc(course) : `${esc(gnames.join(', '))} | ${esc(course)}`}${x.sub ? ` (${x.sub})` : ''}</b>
       <span class="ov-c">${byGroup ? `${ico('home')} ${esc(room)}` : esc(course)}</span>
       ${teacher ? `<small>${ico('user')} ${esc(teacher)}</small>` : '<small style="color:var(--bad)">O\'qituvchi yo\'q</small>'}
@@ -202,7 +211,7 @@ function overviewHTML(st, dates, inSemDay) {
     ${Object.keys(courseCnt).length ? `<div class="ov-legend"><span class="muted">Kurslar:</span>${Object.entries(courseCnt).map(([cid, n]) => { const nm = nameOf('courses', cid); return `<button class="ov-chip" data-ochip="${esc(nm)}"><i style="background:${darkOf(cid)}"></i>${esc(nm)} <small>${n}</small></button>`; }).join('')}</div>` : ''}
     ${!inSemDay ? '<p class="muted">Bu kun semestrdan tashqarida.</p>' : ''}
     <div class="ov-wrap"><table class="ov"><thead><tr><th class="ov-time">Vaqt</th>${freeMode ? '<th class="ov-freecol">Bo\'sh xonalar</th>' : ''}${cols.map(c => `<th class="${sel(c)}" data-col="${c.id}" data-s="${esc(String(c.name).toLowerCase())}">${esc(c.name)}</th>`).join('')}</tr></thead>
-    <tbody>${SLOTS.map(([a, b], i) => `<tr class="${curSlot === i + 1 ? 'ov-now' : ''}"><th class="ov-time"><b>${i + 1}-para</b><small>${a}–${b}</small></th>${freeMode ? freeCell(i + 1) : ''}${cols.map(c => { const inner = Object.values(cards).filter(k => k.slot === i + 1 && k.col === c.id).map(card).join(''); return `<td class="${sel(c)}">${inner || emptyCell(c, i + 1)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+    <tbody>${SLOTS.map(([a, b], i) => `<tr class="${curSlot === i + 1 ? 'ov-now' : ''}"><th class="ov-time"><b>${i + 1}-para</b><small>${a}–${b}</small></th>${freeMode ? freeCell(i + 1) : ''}${cols.map(c => { const inner = Object.values(cards).filter(k => k.slot === i + 1 && k.col === c.id).map(card).join(''); return `<td class="${sel(c)}" data-drop-slot="${i + 1}" data-drop-col="${c.id}">${inner || emptyCell(c, i + 1)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
     <div class="ov-foot"><b>${gset.size}</b> / ${D.groups.length} guruhda dars bor · <b>${[...gset].reduce((s, g) => s + stud(g), 0)}</b> o'quvchi · <b>${usedRooms.size}</b> / ${D.rooms.length} xona band · o'rtacha bandlik <b>${D.rooms.length ? Math.round(busy / (D.rooms.length * SLOTS.length) * 100) : 0}%</b></div>`;
 }
 // Qidiruv: mos ustun (guruh/xona) va kartochkalar ajratiladi, birinchisiga scroll qilinadi
@@ -220,6 +229,92 @@ function ovSearch(root, q, scroll) {
   if (info) info.textContent = q ? (colHits.length || hits.length ? `${colHits.length ? colHits.length + ' ta ustun, ' : ''}${hits.length} ta dars topildi · Enter — guruh haftalik jadvali` : 'Topilmadi') : '';
   const target = colHits[0] || hits[0];
   if (scroll && target) target.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'center' });
+}
+
+// Drag & drop: kartochka (data-ed / data-ids) → katak (td[data-drop-slot]); resolve(td, drag) → { date, day, slot, roomId? }
+function bindDrag(root, resolve, sem, after) {
+  let drag = null;
+  const clear = () => root.querySelectorAll('.drop-over').forEach(x => x.classList.remove('drop-over'));
+  root.querySelectorAll('[draggable="true"][data-ed]').forEach(el => {
+    el.addEventListener('dragstart', e => {
+      drag = { ids: (el.dataset.ids || el.dataset.ed).split(',').map(Number), date: el.dataset.date };
+      e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', el.dataset.ed);
+      setTimeout(() => el.classList.add('dragging'));
+    });
+    el.addEventListener('dragend', () => { el.classList.remove('dragging'); clear(); drag = null; });
+  });
+  root.querySelectorAll('td[data-drop-slot]').forEach(td => {
+    td.addEventListener('dragover', e => { if (!drag) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (!td.classList.contains('drop-over')) { clear(); td.classList.add('drop-over'); } });
+    td.addEventListener('dragleave', e => { if (!td.contains(e.relatedTarget)) td.classList.remove('drop-over'); });
+    td.addEventListener('drop', e => {
+      e.preventDefault(); clear(); if (!drag) return;
+      const d = drag; drag = null;
+      const items = d.ids.map(id => by('timetable', id)).filter(Boolean);
+      const to = items.length && resolve(td, d);
+      if (to) moveLesson(items, d.date, to, sem, after);
+    });
+  });
+}
+
+// Ko'chirishni tasdiqlash: "Rostdan ham ko'chirmoqchimisiz?" — faqat shu kunga / semestr oxirigacha
+function moveLesson(items, fromDate, to, sem, after) {
+  const r0 = items[0];
+  const roomChange = to.roomId != null && Number(to.roomId) !== Number(r0.roomId);
+  if (Number(r0.slot) === to.slot && r0.day === to.day && fromDate === to.date && !roomChange) return;
+  const patch = { day: to.day, slot: to.slot, ...(roomChange ? { roomId: to.roomId } : {}) };
+  const ignore = items.flatMap(x => [x.id, x.baseId].filter(Boolean));
+  const allOne = items.every(x => x.date);
+  const gnames = [...new Set(items.map(x => nameOf('groups', x.groupId)))].join(', ');
+  const where = (day, date, slot, roomId) => `${day}, ${fd(date)} · ${slot}-para (${SLOTS[slot - 1][0]}–${SLOTS[slot - 1][1]}) · ${esc(nameOf('rooms', roomId))}`;
+  const groupBusyOn = x => lessonsOn(to.date, to.day, sem).find(y => !ignore.includes(y.id) && y.groupId === x.groupId && Number(y.slot) === to.slot && (!x.sub || !y.sub || y.sub === x.sub));
+  const btn = (k, txt, cls = '') => `<button class="btn ${cls}" data-act="${k}">${txt}</button>`;
+  modal({ title: "Darsni ko'chirish", footer: false,
+    body: `<p style="margin-top:0;font-size:15px"><b>Rostdan ham darsni ko'chirmoqchimisiz?</b></p>
+      <div class="mv-box"><div><b>${esc(gnames)}</b> — ${esc(nameOf('courses', r0.courseId))}${r0.sub ? ` (${r0.sub})` : ''}</div>
+        <div class="mv-from">${where(r0.day, fromDate, Number(r0.slot), r0.roomId)}</div>
+        <div class="mv-arrow">↓</div>
+        <div class="mv-to">${where(to.day, to.date, to.slot, roomChange ? to.roomId : r0.roomId)}</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">${allOne
+        ? btn('one', "Ha, ko'chirish", 'primary')
+        : btn('one', `Ha, faqat ${fd(to.date)} kuni`, 'primary') + btn('rest', `Ha, ${fd(fromDate)} dan semestr oxirigacha`, 'ok')}${btn('no', "Yo'q, bekor qilish")}</div>`,
+    onMount: (ov, close) => {
+      ov.querySelector('[data-act="no"]').onclick = () => close();
+      const act = (k, fn) => ov.querySelector(`[data-act="${k}"]`)?.addEventListener('click', async () => {
+        try { await fn(); } catch (e) { return toast(e.message, 'err'); }
+        await load(); close(); after();
+      });
+      act('one', async () => {
+        // avval hammasini tekshiramiz, keyin yozamiz
+        for (const x of items) {
+          const d = { ...x, ...patch, sem };
+          if (groupBusyOn(x)) throw new Error(`${nameOf('groups', x.groupId)}: bu vaqtda boshqa dars bor`);
+          const c = clashOnDate(d, to.date, ignore); if (c) throw new Error(clashMsg(c, d));
+        }
+        for (const x of items) {
+          if (x.date) await api(`/api/timetable/${x.id}`, 'PUT', { ...x, ...patch, date: to.date });
+          else if (to.date === fromDate) await api('/api/timetable', 'POST', { ...strip(x), ...patch, sem, date: to.date, baseId: x.id, from: null, to: null });
+          else {
+            await api('/api/timetable', 'POST', { sem, groupId: x.groupId, day: x.day, slot: x.slot, courseId: x.courseId, teacherId: x.teacherId, roomId: x.roomId, sub: x.sub, date: fromDate, baseId: x.id, cancel: true });
+            await api('/api/timetable', 'POST', { ...strip(x), ...patch, sem, date: to.date, from: null, to: null });
+          }
+        }
+        toast(`Dars faqat ${fd(to.date)} kuni ko'chirildi`, 'ok');
+      });
+      act('rest', async () => {
+        const semStart = sems()[sem - 1].from;
+        for (const x of items) {
+          const d = { ...x, ...patch };
+          if (sameCellBusy({ ...d, from: fromDate }, ignore)) throw new Error(`${nameOf('groups', x.groupId)}: bu vaqtda boshqa dars bor`);
+          const c = clashBase(d, fromDate, x.to, ignore); if (c) throw new Error(clashMsg(c, d));
+        }
+        for (const x of items) {
+          const d = { ...x, ...patch };
+          if (fromDate <= (x.from || semStart)) await api(`/api/timetable/${x.id}`, 'PUT', d);
+          else { await api(`/api/timetable/${x.id}`, 'PUT', { ...x, to: addDays(fromDate, -1) }); await api('/api/timetable', 'POST', { ...strip(d), from: fromDate, to: x.to || null }); }
+        }
+        toast(`Dars ${fd(fromDate)} dan semestr oxirigacha ko'chirildi`, 'ok');
+      });
+    } });
 }
 
 function lessonFields(groupId, withSlot) {

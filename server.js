@@ -5,12 +5,19 @@ const path = require('path');
 const crypto = require('crypto');
 const { DatabaseSync } = require('node:sqlite');
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 8080;
 const ON_VERCEL = !!process.env.VERCEL;
-// Vercel'da faqat /tmp ga yozish mumkin (vaqtinchalik: instansiya qayta ishga tushsa demo qayta yaratiladi)
-const DATA_DIR = ON_VERCEL ? '/tmp/topex-data' : path.join(__dirname, 'data');
+const IS_PROD = process.env.NODE_ENV === 'production';
+// Baza fayli: DB_PATH (masalan Railway volume: /data/app.db). Berilmasa — lokal data/app.db
+// (Vercel'da faqat /tmp ga yozish mumkin — vaqtinchalik).
+const DB_FILE = process.env.DB_PATH ? path.resolve(process.env.DB_PATH) : path.join(ON_VERCEL ? '/tmp/topex-data' : path.join(__dirname, 'data'), 'app.db');
+const DATA_DIR = path.dirname(DB_FILE);
 fs.mkdirSync(DATA_DIR, { recursive: true });
-const db = new DatabaseSync(path.join(DATA_DIR, 'app.db'));
+// Vercel: deployga qo'shilgan lokal baza nusxasi (snapshot/app.db) bo'lsa — demo o'rniga shundan boshlanadi
+// Nusxa yaratish: npm run snapshot (lokal data/app.db → snapshot/app.db), keyin deploy
+const SNAPSHOT = path.join(__dirname, 'snapshot', 'app.db');
+if (ON_VERCEL && !fs.existsSync(DB_FILE) && fs.existsSync(SNAPSHOT)) fs.copyFileSync(SNAPSHOT, DB_FILE);
+const db = new DatabaseSync(DB_FILE);
 db.exec(`
 CREATE TABLE IF NOT EXISTS records(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -49,19 +56,41 @@ function create(col, obj) {
   const r = q.ins.run(col, JSON.stringify(obj));
   return Number(r.lastInsertRowid);
 }
-function seedIfEmpty() {
+// Bo'sh baza: admin ADMIN_PHONE / ADMIN_PASSWORD dan yaratiladi; demo ma'lumotlar faqat SEED_DEMO=true bo'lsa
+function initIfEmpty() {
   if (q.count.get().c > 0) return;
-  const r = require('./seed')(create, hash);
-  for (const sid of r.studentIds) {
-    const rec = q.get.get('students', sid); const d = JSON.parse(rec.data);
-    d.balance = r.balances[sid] || 0; q.upd.run(JSON.stringify(d), 'students', sid);
+  const adminPhone = String(process.env.ADMIN_PHONE || '').trim();
+  const adminPass = String(process.env.ADMIN_PASSWORD || '');
+  if (IS_PROD && (!adminPhone || !adminPass)) {
+    console.error("Xato: baza bo'sh va production rejimida ADMIN_PHONE va ADMIN_PASSWORD berilishi shart. Server to'xtatildi.");
+    process.exit(1);
   }
-  console.log('Demo ma\'lumotlar yaratildi. Kirish: 998901234567 / admin123');
-  // import/topex9.json bo'lsa — demo o'quvchilar o'rniga Excel'dagi haqiqiy o'quvchilar yuklanadi
-  const imp = require('./import-excel');
-  if (fs.existsSync(imp.SRC)) { imp.importExcel(db); console.log("Excel'dagi o'quvchilar yuklandi (import/topex9.json)"); }
+  if (process.env.SEED_DEMO === 'true') {
+    const r = require('./seed')(create, hash);
+    for (const sid of r.studentIds) {
+      const rec = q.get.get('students', sid); const d = JSON.parse(rec.data);
+      d.balance = r.balances[sid] || 0; q.upd.run(JSON.stringify(d), 'students', sid);
+    }
+    console.log("Demo ma'lumotlar yaratildi");
+    // import/topex9.json bo'lsa — demo o'quvchilar o'rniga Excel'dagi haqiqiy o'quvchilar yuklanadi
+    const imp = require('./import-excel');
+    if (fs.existsSync(imp.SRC)) { imp.importExcel(db); console.log("Excel'dagi o'quvchilar yuklandi (import/topex9.json)"); }
+  }
+  if (adminPhone && adminPass) {
+    const norm = adminPhone.replace(/\D/g, '');
+    const exists = q.list.all('workers', 0).some(r => String(JSON.parse(r.data).phone || '').replace(/\D/g, '') === norm);
+    if (!exists) {
+      const roles = q.list.all('roles', 0).map(row);
+      const roleId = roles.find(r => r.name === 'Administrator')?.id
+        || create('roles', { name: 'Administrator', permissions: ['students', 'groups', 'teachers', 'finance', 'lids', 'reports', 'settings', 'archive'], createdAt: new Date().toISOString() });
+      create('workers', { fullname: 'Administrator', phone: adminPhone, password: hash(adminPass), salary: 0, salaryType: 'Oylik', roleId, createdAt: new Date().toISOString() });
+    }
+    console.log('Administrator yaratildi');
+  } else if (process.env.SEED_DEMO !== 'true') {
+    console.warn("Diqqat: baza bo'sh, administrator yaratilmadi (ADMIN_PHONE va ADMIN_PASSWORD berilmagan)");
+  }
 }
-seedIfEmpty();
+initIfEmpty();
 
 // ---- Biznes operatsiyalar: pul va balans FAQAT serverda, har biri bitta tranzaksiyada hisoblanadi.
 // Javob: { changed: { kolleksiya: [yozuvlar] }, removed: { kolleksiya: [id] } } — klient o'z keshini shu bilan yangilaydi.
@@ -156,6 +185,7 @@ Object.assign(OPS, PAY.ops);
 // ---- sessions
 // Sessiya imzolangan cookie'da (serverless'da ham saqlanadi)
 const SECRET = process.env.SESSION_SECRET || 'topex-local-secret';
+if (IS_PROD && !process.env.SESSION_SECRET) console.warn("Diqqat: SESSION_SECRET berilmagan — standart kalit ishlatilmoqda, sessiyalarni qalbakilashtirish mumkin. Uzun tasodifiy qiymat bering.");
 const sign = obj => { const b = Buffer.from(JSON.stringify(obj)).toString('base64url'); return b + '.' + crypto.createHmac('sha256', SECRET).update(b).digest('base64url'); };
 const unsign = t => { const [b, m] = String(t || '').split('.'); if (!b || !m) return null; const ok = crypto.createHmac('sha256', SECRET).update(b).digest('base64url'); if (ok.length !== m.length || !crypto.timingSafeEqual(Buffer.from(ok), Buffer.from(m))) return null; try { return JSON.parse(Buffer.from(b, 'base64url').toString()); } catch { return null; } };
 const parseCookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(s => s.trim().split('=')).filter(a => a[0]));
@@ -182,7 +212,7 @@ async function handler(req, res) {
         const { phone, password } = await readBody(req);
         const norm = String(phone || '').replace(/\D/g, '');
         const all = [...q.list.all('workers', 0).map(r => ({ ...row(r), _t: 0 })), ...q.list.all('teachers', 0).map(r => ({ ...row(r), _t: 1 }))];
-        const OPEN = ON_VERCEL ? process.env.REQUIRE_PASSWORD === '0' : process.env.REQUIRE_PASSWORD !== '1'; // Vercel'da (ochiq havola) parol majburiy // parolsiz kirish (mahalliy ishlatish uchun); parol yoqish: REQUIRE_PASSWORD=1
+        const OPEN = ON_VERCEL || IS_PROD ? process.env.REQUIRE_PASSWORD === '0' : process.env.REQUIRE_PASSWORD !== '1'; // Vercel/production'da parol majburiy; lokalda parolsiz kirish (parol yoqish: REQUIRE_PASSWORD=1)
         let u = all.find(w => String(w.phone || '').replace(/\D/g, '') === norm && w.password && (OPEN || verify(password, w.password)));
         if (!u && OPEN && !password) u = all.find(w => w._t === 0 && w.roleId) || all[0];
         if (!u) return send(res, 401, { error: "Telefon raqam yoki parol noto'g'ri" });
@@ -281,4 +311,4 @@ async function handler(req, res) {
   }
 }
 module.exports = handler;
-if (require.main === module) http.createServer(handler).listen(PORT, () => console.log('Topex CRM: http://localhost:' + PORT));
+if (require.main === module) http.createServer(handler).listen(PORT, () => console.log('Topex CRM: port ' + PORT));

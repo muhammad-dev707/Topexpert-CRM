@@ -7,3 +7,6 @@ data/server.log
 # haqiqiy o'quvchi ma'lumotlari gitga kirmaydi (zipga alohida qo'shiladi)
 import/*.json
 .vercel
+
+# Vercel uchun lokal baza nusxasi — gitga kirmaydi
+snapshot/

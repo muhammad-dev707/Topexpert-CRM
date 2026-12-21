@@ -4,9 +4,9 @@ O'quv markaz (maktab/sinf rejimi) boshqaruv tizimi. Nol bog'liqlik: faqat Node 2
 
 ## Ishga tushirish
 ```
-node server.js        # http://localhost:3000
+node server.js        # http://localhost:8080 (start.bat — 3000-portda ochadi)
 ```
-Parolsiz kirish yoqilgan: sahifa ochilganda tizimga avtomatik kirasiz. Parolni qaytarish: `REQUIRE_PASSWORD=1 node server.js` (demo: 998901234567 / admin123).
+Parolsiz kirish yoqilgan: sahifa ochilganda tizimga avtomatik kirasiz. Parolni qaytarish: `REQUIRE_PASSWORD=1 node server.js`. Bo'sh baza bilan demo kerak bo'lsa: `SEED_DEMO=true node server.js`.
 (Haqiqiy ishlatishdan oldin parolni Sozlamalar → Xodimlar da almashtiring.)
 
 ## Tuzilma: Yo'nalish → Guruh (sinf) → Fanlar
@@ -39,6 +39,21 @@ Serverni doimiy ishlatish (to'xtasa o'zi qayta yonadi): `start-server.bat`, log 
 ## Joylashtirish (hosting)
 SQLite fayl bazasi bo'lgani uchun doimiy disk kerak: lokal kompyuter, VPS, Render (disk bilan) yoki Railway (volume bilan).
 **Vercel mos emas**: u yerda baza `/tmp` da turadi va har qayta ishga tushishda o'chib, demo ma'lumot qaytadan yaratiladi.
+
+### Railway uchun o'zgaruvchilar (Variables)
+Railway'da **Volume** ulang (masalan mount path `/data`) — aks holda baza har deployda o'chadi.
+
+| O'zgaruvchi | Majburiy | Tavsif |
+|---|---|---|
+| `DB_PATH` | ha | Baza fayli yo'li, volume ichida: `/data/app.db`. Berilmasa — `data/app.db` (deployda o'chib ketadi). Papka bo'lmasa o'zi yaratiladi. |
+| `ADMIN_PHONE` | ha (bo'sh bazada) | Birinchi administrator telefoni, masalan `998901234567`. Faqat baza bo'sh bo'lganda ishlatiladi. |
+| `ADMIN_PASSWORD` | ha (bo'sh bazada) | Administrator paroli (bazada xesh holida saqlanadi). Production'da (`NODE_ENV=production`) bo'sh baza bilan bu ikkisi berilmasa, server xato bilan to'xtaydi. |
+| `SEED_DEMO` | yo'q | `true` bo'lsa, bo'sh bazaga demo ma'lumotlar yoziladi. Haqiqiy ishda bermang. |
+| `PORT` | yo'q | Server porti, standart `8080` (Railway o'zi beradi). |
+| `NODE_ENV` | tavsiya | `production` — parolsiz kirish o'chadi va admin o'zgaruvchilari tekshiriladi. |
+| `SESSION_SECRET` | tavsiya (amalda shart) | Sessiya cookie imzosi uchun uzun tasodifiy satr. Berilmasa standart kalit ishlatiladi — u kodda ochiq turgani uchun xavfli. |
+
+Lokal bazani Railway'ga ko'chirish: volume'ga `data/app.db` faylini `DB_PATH` dagi nomi bilan yuklang (baza bo'sh bo'lmagani uchun admin/demo yaratilmaydi).
 
 ## Excel'dan o'quvchilarni yuklash (TOPEX-9 2026-2027)
 
