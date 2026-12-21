@@ -4,7 +4,7 @@
 //                    amount, from:'YYYY-MM', active }  — tarif o'zgarsa yangi versiya yoziladi (eski oylar eski versiyani ishlatadi)
 //   payrolls:      { month:'YYYY-MM', status:'draft'|'approved', units:[...], teachers:[...], total, warnings, tariffs } — har oy bitta yozuv
 //   auditLog:      { at, by, action, month?, details }
-// Fan turi: courses.salaryCategory. O'qituvchi malakasi: teachers.diplomaStatus / certificateStatus.
+// Fan turi: classSubjects.salaryCategory (guruhga fan biriktirishda), bo'lmasa courses.salaryCategory (eski). O'qituvchi malakasi: teachers.diplomaStatus / certificateStatus.
 // Davomat: attendance { groupId, subjectId, sub, studentId, date, status:'Keldi'|'Kelmadi'|'Sababli' } — har fan alohida.
 
 const QUAL = { diplom_sert: 'Diplom + sertifikat', diplom: 'Faqat diplom', yoq: "Diplom yo'q" };
@@ -104,9 +104,9 @@ module.exports = function payroll({ q, row, getRec, putRec, addRec, Bad, num }) 
         }).sort((a, b) => a.name.localeCompare(b.name));
         const counted = list.filter(s => s.counted).length;
         const qual = qualOf(t);
-        const category = c.salaryCategory || '';
+        const category = cs.salaryCategory || c.salaryCategory || '';
         const tariff = category ? tariffFor(tariffs, category, qual, month) : null;
-        if (!category) uw.push(`${c.name}: fan turi belgilanmagan (Sozlamalar → Fanlar) — summa hisoblanmadi`);
+        if (!category) uw.push(`${label}: fan turi belgilanmagan (Guruh → Fanlar → tahrirlash) — summa hisoblanmadi`);
         else if (!tariff) uw.push(`${label}: «${category}» turi uchun ${month} oyida amaldagi tarif yo'q`);
         if (t && !t.diplomaStatus && tariff?.qualification) uw.push(`${t.fullname}: diplom/sertifikat ma'lumoti kiritilmagan — «${QUAL.yoq}» tarifi qo'llandi`);
         const amount = tariff ? (tariff.formula === 'per_student_lesson' ? counted * lessons * num(tariff.amount) : counted * num(tariff.amount)) : 0;
