@@ -27,7 +27,6 @@ export function teachers(root) {
       { label: 'Stavka', render: r => r.rate ? `${esc(r.rate)} <small class="muted">${esc(r.workForm || '')}</small>` : '<span class="muted">—</span>' },
       { label: 'Guruh', num: true, sort: r => teacherGroupIds(r.id).size, render: r => teacherGroupIds(r.id).size },
       { label: "O'quvchi", num: true, sort: r => teacherStudents(r.id).size, render: r => teacherStudents(r.id).size },
-      { label: 'Ish haqi', render: r => r.salaryType === 'Foiz' ? `${r.salary}%` : `${money(r.salary)} (${r.salaryType || ''})`, csv: r => r.salary },
     ],
     onRowClick: r => (location.hash = '#/teachers/' + r.id),
     rowFilter: () => true,
