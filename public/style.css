@@ -436,3 +436,8 @@ div.ps-debt{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:12.5px}
 .att-pop .ap-n{border-color:#ef4444;color:#ef4444}.att-pop .ap-n:hover,.att-pop .ap-n.on{background:#ef4444}
 .att-pop .ap-c:hover{background:#64748b;border-color:#64748b}
 .att-pop button:disabled{opacity:.5;cursor:wait}
+
+/* Qarzdorlik jadvali: bir qator, raqamli ustunlar bir tekis o'ngda */
+.debt-tbl th,.debt-tbl td{white-space:nowrap;vertical-align:middle}
+.debt-tbl th{text-align:left}
+.debt-tbl th.dn,.debt-tbl td.dn{text-align:right;font-variant-numeric:tabular-nums;min-width:110px}
