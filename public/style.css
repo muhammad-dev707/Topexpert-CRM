@@ -450,3 +450,4 @@ div.ps-debt{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:12.5px}
 .att-timer{font-variant-numeric:tabular-nums;font-size:15px}
 .att-unl{display:flex;flex-direction:column;gap:6px;margin:-2px 0 10px}
 .att-unl-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;padding:6px 10px;border:1px dashed var(--line);border-radius:8px}
+.debt-tbl tr.cur td{background:#f8fafc}

@@ -1,4 +1,4 @@
-import { groupPrice, studyMonths, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, groupStudents, groupSubjects, teacherGroupIds, subOf, scoreOf, thresholdOf, levelOf, balanceSubgroups, api, load, lessonDates, todayISO, MONTHS, DAYS, sum, subjectWeekly, currentSem, attState, canUnlockAtt, activeUnlocks, tashNow, tashMs, hms, ATT_FROM, ATT_TO } from './core.js';
+import { groupPrice, studyMonths, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, groupStudents, groupSubjects, teacherGroupIds, subOf, scoreOf, thresholdOf, levelOf, balanceSubgroups, api, load, lessonDates, todayISO, MONTHS, DAYS, sum, subjectWeekly, currentSem, attState, canUnlockAtt, activeUnlocks, tashNow, tashMs, hms, ATT_FROM, ATT_TO, monthDebts } from './core.js';
 import { addToGroupModal, removeFromGroup, discountModal, payModal, statusBadge, balHTML } from './actions.js';
 import { smsModal } from './lids.js';
 import { salaryCats, catName } from './payroll.js';
@@ -202,19 +202,8 @@ export function groupDetail(root, { id }) {
     // QARZDORLIK: oyma-oy. Talaba to'lovi (balans + yechilgan oylar) eng eski oydan boshlab taqsimlanadi;
     // har oy katagida shu oyning to'lanmagan qismi; «Jami qarz» = oylar yig'indisi (talaba sahifasidagi «To'lov jadvali» bilan bir xil hisob)
     const debtData = () => {
-      const curM = todayISO().slice(0, 7), allM = studyMonths(g), months = allM.filter(m => m <= curM);
-      const rows = sts.map(e => {
-        const join = String(e.startDate || e.joinedAt || '').slice(0, 7);
-        const ms = e.status === 'Sinov' ? [] : allM.filter(m => !join || m >= join);
-        const monthly = e.monthlyPrice != null ? Number(e.monthlyPrice) : groupPrice(g);
-        const charged = ms.filter(m => m <= (e.chargedMonth || '')).length;
-        const credit = Math.max(0, Number(e.student.balance || 0) + charged * monthly);
-        const cells = {}; let i = 0;
-        for (const m of months) { if (!ms.includes(m)) { cells[m] = null; continue; } const tot = Math.max(0, (i + 1) * monthly - credit); const prev = Math.max(0, i * monthly - credit); cells[m] = { tot, prev, own: tot - prev }; i++; }
-        const last = [...months].reverse().find(m => cells[m]); const debt = last ? cells[last].tot : 0;
-        return { e, monthly, cells, debt, paid: credit, unpaid: months.filter(m => cells[m] && cells[m].own > 0).length };
-      });
-      return { months, rows };
+      const months = studyMonths(g).filter(m => m <= todayISO().slice(0, 7));
+      return { months, rows: sts.map(e => ({ e, ...monthDebts({ ...e, group: g }, e.student, months) })) };
     };
     if (tab === 'debt') {
       const { months, rows } = debtData(); const shown = debtOnly ? rows.filter(r => r.debt > 0) : rows;

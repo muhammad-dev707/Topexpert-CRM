@@ -1,4 +1,4 @@
-import { groupPrice, studyMonths, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, studentGroups, groupSubjects, subOf, studentStatus, stBadge, STU_ST, ENR_LABEL, isAcadDebt, sum, todayISO, MONTHS, op, teacherGroupIds } from './core.js';
+import { groupPrice, studyMonths, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, studentGroups, groupSubjects, subOf, studentStatus, stBadge, STU_ST, ENR_LABEL, isAcadDebt, sum, todayISO, MONTHS, op, teacherGroupIds, monthDebts } from './core.js';
 import { certificateModal, viewCertificate } from './certificates.js';
 import { contractsPanel } from './contracts.js';
 import { payModal, discountModal, addToGroupModal, removeFromGroup, coinsModal, statusBadge, balHTML, revertPayment } from './actions.js';
@@ -88,6 +88,28 @@ export function students(root) {
   draw();
 }
 
+// Qarzdorlik: har guruh bo'yicha oyma-oy — oylik to'lov, to'langan, qarz (guruhdagi «Qarzdorlik» tabi bilan bir xil hisob)
+function debtPanel(s, gs) {
+  const ens = gs.filter(e => e.group && e.status !== 'Sinov');
+  if (!ens.length) return '<div class="empty">Qarzdorlik hisoblanadigan guruh yo\'q (sinov darsidagi guruhlar hisoblanmaydi)</div>';
+  const curM = todayISO().slice(0, 7);
+  const mname = m => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
+  const blocks = ens.map(e => {
+    const d = monthDebts(e, s, studyMonths(e.group));
+    const rows = d.months.filter(m => d.cells[m]).map(m => {
+      const c = d.cells[m], fut = m > curM, own = fut ? 0 : c.own, paidM = d.monthly - c.own;
+      const st = fut ? (paidM >= d.monthly ? '<span class="badge ok">Oldindan to\'langan</span>' : '<span class="badge">Kelgusi oy</span>') : !c.own ? '<span class="badge ok">To\'langan</span>' : paidM > 0 ? '<span class="badge warn">Qisman</span>' : '<span class="badge bad">Qarz</span>';
+      return `<tr${m === curM ? ' class="cur"' : ''}><td>${mname(m)}${m === curM ? ' <small class="muted">(joriy)</small>' : ''}</td><td class="dn">${money(d.monthly)}</td><td class="dn pos">${money(Math.max(0, paidM))}</td><td class="dn">${own ? `<b class="neg">${money(own)}</b>` : '—'}</td><td>${st}</td></tr>`;
+    }).join('');
+    const due = d.months.filter(m => d.cells[m] && m <= curM), unpaid = due.filter(m => d.cells[m].own > 0).length;
+    return `<div style="margin-bottom:18px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><b>${esc(e.group.name)}</b><a class="btn sm" href="#/groups/${e.groupId}">Guruhga o'tish</a></div>
+      <div class="stat-row" style="margin-bottom:10px"><div class="stat"><small>Jami qarz (joriy oygacha)</small><b class="${d.debt ? 'neg' : 'pos'}">${money(d.debt)}</b></div><div class="stat"><small>To'lanmagan oylar</small><b>${unpaid} / ${due.length}</b></div><div class="stat"><small>To'langan</small><b class="pos">${money(d.paid)}</b></div><div class="stat"><small>Yillik shartnoma</small><b>${money(d.yearly)}</b></div></div>
+      <div style="overflow-x:auto"><table class="tbl debt-tbl"><thead><tr><th>Oy</th><th class="dn">Oylik to'lov</th><th class="dn">To'langan</th><th class="dn">Qarz</th><th>Holati</th></tr></thead><tbody>${rows}</tbody>
+      <tfoot><tr><th>Jami (joriy oygacha)</th><th class="dn">${money(d.monthly * due.length)}</th><th class="dn">${money(Math.min(d.paid, d.monthly * due.length))}</th><th class="dn">${money(d.debt)}</th><th></th></tr></tfoot></table></div></div>`;
+  }).join('');
+  return blocks + (ens.length > 1 ? '<p class="muted" style="font-size:12px">Talaba bir nechta guruhda: balans umumiy, shuning uchun to\'lovlar har bir guruh jadvalida alohida taqsimlanmagan.</p>' : '');
+}
+
 // Yillik to'lov jadvali: 10 oy, oylik = yillik / 10. To'langan oylar yashil, muddati kelgan to'lanmaganlar qizil.
 // O'quvchining shu kontrakt bo'yicha to'lagani = balans + yechilgan oylar summasi (balans = to'lovlar − yechilganlar)
 function paySchedule(s, gs) {
@@ -120,7 +142,7 @@ export function studentDetail(root, { id }) {
     const gs = studentGroups(s.id);
     const certs = (S.data.certificates || []).filter(c => Number(c.studentId) === s.id).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
     const pays = S.data.payments.filter(p => p.studentId === s.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    const tabs = [['groups', 'Guruhlar'], ['pays', "To'lovlar"], ['contracts', 'Shartnomalar'], ['notes', 'Eslatma'], ['disc', 'Chegirma'], ['exams', 'Imtihonlar'], ['certs', `Sertifikatlar${certs.length ? ` (${certs.length})` : ''}`], ['hist', 'Tarix'], ['sms', 'SMS'], ['calls', "Qo'ng'iroqlar"], ['coins', 'Tanga/Kristal hisoboti']];
+    const tabs = [['groups', 'Guruhlar'], ['debt', 'Qarzdorlik'], ['pays', "To'lovlar"], ['contracts', 'Shartnomalar'], ['notes', 'Eslatma'], ['disc', 'Chegirma'], ['exams', 'Imtihonlar'], ['certs', `Sertifikatlar${certs.length ? ` (${certs.length})` : ''}`], ['hist', 'Tarix'], ['sms', 'SMS'], ['calls', "Qo'ng'iroqlar"], ['coins', 'Tanga/Kristal hisoboti']];
     let panel = '';
     if (tab === 'groups') panel = gs.length ? `<div class="gcards">${gs.map(e => `<div class="gcard"><h5>${esc(e.group.name)}</h5>
       <div style="margin:6px 0"><b style="font-size:12px">Fanlari:</b>${groupSubjects(e.groupId).map(x => { const sb = x.split ? subOf(e, x.courseId) : ''; const tid = x.split && sb === 'B' ? x.teacherIdB : x.teacherId; return `<div class="r"><span>${esc(nameOf('courses', x.courseId))}${sb ? ` <span class="badge pri">${sb} guruh</span>` : ''}</span><span>${esc(nameOf('teachers', tid, 'fullname'))}</span></div>`; }).join('') || '<div class="muted">Fan biriktirilmagan</div>'}</div>
@@ -129,6 +151,7 @@ export function studentDetail(root, { id }) {
       <div class="r"><span>Holati:</span>${stBadge(ENR_LABEL[e.status] || e.status)}</div><div class="r"><span>Guruhga qo'shilgan sana:</span><span>${fdate(e.joinedAt)}</span></div>
       <div class="r"><span>Boshlanish sanasi:</span><span>${fdate(e.startDate)}</span></div><div class="r"><span>Guruh narxi:</span><b>${som(groupPrice(e.group))}</b></div>
       <div style="display:flex;gap:6px;margin-top:8px"><a class="btn sm" style="flex:1;justify-content:center" href="#/groups/${e.groupId}">Davomat & Baho</a><button class="btn sm" data-st="${e.id}">Holat</button><button class="btn sm" data-rm="${e.id}">${ico('trash')}</button></div></div>`).join('')}</div>` : '<div class="empty">Talaba hech qaysi guruhda emas</div>';
+    if (tab === 'debt') panel = debtPanel(s, gs);
     if (tab === 'contracts') panel = contractsPanel(s.id);
     if (tab === 'pays') panel = table({ id: 'sp', cols: [{ label: 'Sana', render: p => fdate(p.date) }, { label: 'Guruh', render: p => esc(nameOf('groups', p.groupId)) }, { label: 'Summa', num: true, render: p => `<b>${money(p.amount)}</b>` }, { label: 'Usul', render: p => esc(nameOf('paymentTypes', p.methodId)) }, { label: 'Hodim', render: p => esc(nameOf('workers', p.workerId, 'fullname')) }, { label: 'Izoh', render: p => esc(p.comment || '') }, { label: '', render: p => `<button class="btn sm" data-rp="${p.id}">${ico('trash')}</button>` }], rows: pays });
     if (tab === 'notes') panel = `<div class="fld"><label>Eslatma</label><textarea id="nt" rows="6">${esc(s.noteLong || '')}</textarea></div><button class="btn primary" id="ntb" style="margin-top:8px">Saqlash</button>`;

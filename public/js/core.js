@@ -313,6 +313,21 @@ export function studyMonths(g, ref = todayISO()) {
   while (out.length < STUDY_MONTHS) { const k = `${y}-${String(m).padStart(2, '0')}`; if (/^\d{4}-\d{2}$/.test(to) && k > to) break; out.push(k); if (++m > 12) { m = 1; y++; } }
   return out;
 }
+// Oyma-oy qarz (bitta yozilish bo'yicha): to'lov (balans + yechilgan oylar) eng eski oydan boshlab taqsimlanadi.
+// cells[m] = { own: shu oyning to'lanmagan qismi, tot: shu oyga qadar yig'ilgan } | null (o'qish boshlanmagan); debt = joriy oygacha jami
+export function monthDebts(e, student, months) {
+  const g = e.group || by('groups', e.groupId); const allM = studyMonths(g), curM = todayISO().slice(0, 7);
+  months = months || allM.filter(m => m <= curM);
+  const join = String(e.startDate || e.joinedAt || '').slice(0, 7);
+  const ms = e.status === 'Sinov' ? [] : allM.filter(m => !join || m >= join);
+  const monthly = e.monthlyPrice != null ? Number(e.monthlyPrice) : groupPrice(g);
+  const charged = ms.filter(m => m <= (e.chargedMonth || '')).length;
+  const credit = Math.max(0, Number(student?.balance || 0) + charged * monthly);
+  const cells = {}; let i = 0;
+  for (const m of months) { if (!ms.includes(m)) { cells[m] = null; continue; } const tot = Math.max(0, (i + 1) * monthly - credit), prev = Math.max(0, i * monthly - credit); cells[m] = { tot, prev, own: tot - prev }; i++; }
+  const last = [...months].reverse().find(m => cells[m]);
+  return { months, cells, monthly, paid: credit, debt: last ? cells[last].tot : 0, yearly: monthly * ms.length, studyMonths: ms };
+}
 // Filiallar: asosiy markaz nomi (Sozlamalar) + navbardagi tugma orqali qo'shilgan filiallar
 export const MAIN_BRANCH = 'Tashkent Topexpert Technikum';
 export const branchList = () => { const st = (S.data.settings || [])[0] || {}; return [...new Set([st.center || MAIN_BRANCH, ...(st.branches || [])].map(x => String(x || '').trim()).filter(Boolean))]; };
