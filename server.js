@@ -32,6 +32,8 @@ CREATE INDEX IF NOT EXISTS idx_col ON records(col, archived);
 
 const hash = (pw, salt = crypto.randomBytes(8).toString('hex')) =>
   salt + ':' + crypto.scryptSync(String(pw), salt, 32).toString('hex');
+// Telefonni solishtirish uchun: faqat raqamlar; 9 xonali O'zbekiston raqamiga 998 qo'shiladi (957902709 = +998 95 790-27-09)
+const phoneKey = v => { const d = String(v || '').replace(/\D/g, ''); return d.length === 9 ? '998' + d : d; };
 const verify = (pw, h) => { const [s] = String(h || '').split(':'); if (!s) return false; const a = Buffer.from(hash(pw, s)), b = Buffer.from(String(h)); return a.length === b.length && crypto.timingSafeEqual(a, b); };
 
 const q = {
@@ -77,8 +79,8 @@ function initIfEmpty() {
     if (fs.existsSync(imp.SRC)) { imp.importExcel(db); console.log("Excel'dagi o'quvchilar yuklandi (import/topex9.json)"); }
   }
   if (adminPhone && adminPass) {
-    const norm = adminPhone.replace(/\D/g, '');
-    const exists = q.list.all('workers', 0).some(r => String(JSON.parse(r.data).phone || '').replace(/\D/g, '') === norm);
+    const norm = phoneKey(adminPhone);
+    const exists = q.list.all('workers', 0).some(r => phoneKey(JSON.parse(r.data).phone) === norm);
     if (!exists) {
       const roles = q.list.all('roles', 0).map(row);
       const roleId = roles.find(r => (r.permissions || []).includes('ceo'))?.id
@@ -262,12 +264,12 @@ async function handler(req, res) {
       }
       if (parts[0] === 'login' && req.method === 'POST') {
         const { phone, password } = await readBody(req);
-        const norm = String(phone || '').replace(/\D/g, '');
+        const norm = phoneKey(phone);
         const ip = clientIp(req), kPhone = 'p:' + ip + ':' + norm, kIp = 'i:' + ip;
         if (failCount(kPhone) >= 10 || failCount(kIp) >= 30) return send(res, 429, { error: "Juda ko'p urinish. 15 daqiqadan keyin qayta urinib ko'ring" });
         const all = [...q.list.all('workers', 0).map(r => ({ ...row(r), _t: 0 })), ...q.list.all('teachers', 0).map(r => ({ ...row(r), _t: 1 }))];
         const OPEN = ON_VERCEL || IS_PROD ? process.env.REQUIRE_PASSWORD === '0' : process.env.REQUIRE_PASSWORD !== '1'; // Vercel/production'da parol majburiy; lokalda parolsiz kirish (parol yoqish: REQUIRE_PASSWORD=1)
-        let u = all.find(w => String(w.phone || '').replace(/\D/g, '') === norm && w.password && (OPEN || verify(password, w.password)));
+        let u = all.find(w => norm && phoneKey(w.phone) === norm && w.password && (OPEN || verify(password, w.password)));
         if (!u && OPEN && !password) u = all.find(w => w._t === 0 && w.roleId) || all[0];
         // bo'sh so'rov (sahifa ochilganda avtomatik kirish urinishi) xato urinish sanalmaydi
         if (!u) { if (norm || password) { addFail(kPhone); addFail(kIp); } return send(res, 401, { error: "Telefon raqam yoki parol noto'g'ri" }); }
