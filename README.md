@@ -46,12 +46,14 @@ Railway'da **Volume** ulang (masalan mount path `/data`) — aks holda baza har 
 | O'zgaruvchi | Majburiy | Tavsif |
 |---|---|---|
 | `DB_PATH` | ha | Baza fayli yo'li, volume ichida: `/data/app.db`. Berilmasa — `data/app.db` (deployda o'chib ketadi). Papka bo'lmasa o'zi yaratiladi. |
-| `ADMIN_PHONE` | ha (bo'sh bazada) | Birinchi administrator telefoni, masalan `998901234567`. Faqat baza bo'sh bo'lganda ishlatiladi. |
-| `ADMIN_PASSWORD` | ha (bo'sh bazada) | Administrator paroli (bazada xesh holida saqlanadi). Production'da (`NODE_ENV=production`) bo'sh baza bilan bu ikkisi berilmasa, server xato bilan to'xtaydi. |
+| `ADMIN_PHONE` | ha (bo'sh bazada) | Birinchi foydalanuvchi — **CEO** telefoni, masalan `998901234567`. Faqat baza bo'sh bo'lganda ishlatiladi. |
+| `ADMIN_PASSWORD` | ha (bo'sh bazada) | CEO paroli (bazada xesh holida saqlanadi). Production'da (`NODE_ENV=production`) bo'sh baza bilan bu ikkisi berilmasa, server xato bilan to'xtaydi. |
 | `SEED_DEMO` | yo'q | `true` bo'lsa, bo'sh bazaga demo ma'lumotlar yoziladi. Haqiqiy ishda bermang. |
 | `PORT` | yo'q | Server porti, standart `8080` (Railway o'zi beradi). |
 | `NODE_ENV` | tavsiya | `production` — parolsiz kirish o'chadi va admin o'zgaruvchilari tekshiriladi. |
 | `SESSION_SECRET` | tavsiya (amalda shart) | Sessiya cookie imzosi uchun uzun tasodifiy satr. Berilmasa standart kalit ishlatiladi — u kodda ochiq turgani uchun xavfli. |
+
+**Ruxsatlar:** eng yuqori huquq — **CEO** (lavozimida «CEO» ruxsati). Boshqa xodimlar parolini almashtirish, xodimlar/lavozimlar/sozlamalarni o'zgartirish, zaxira nusxa va butunlay o'chirish faqat CEO'da; Administrator bularni qila olmaydi. Bazada hali CEO tayinlanmagan bo'lsa, «Sozlamalar» ruxsatli xodim vaqtincha CEO huquqida bo'ladi — u «CEO» lavozimini kerakli xodimga biriktiradi.
 
 Lokal bazani Railway'ga ko'chirish: volume'ga `data/app.db` faylini `DB_PATH` dagi nomi bilan yuklang (baza bo'sh bo'lmagani uchun admin/demo yaratilmaydi).
 

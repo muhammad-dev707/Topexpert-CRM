@@ -51,8 +51,9 @@ function reportHTML(p, tr) {
 function printReport(title, html) {
   const w = window.open('', '_blank');
   if (!w) return toast("Brauzer yangi oynani blokladi — bu sayt uchun pop-up'larga ruxsat bering", 'err');
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:24px;color:#111}h2{margin:0 0 6px}h3{margin:18px 0 6px;font-size:14px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#eee}@media print{h3{break-after:avoid}}</style></head><body>${html}<script>window.onload=()=>{window.print()}<\/script></body></html>`);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:24px;color:#111}h2{margin:0 0 6px}h3{margin:18px 0 6px;font-size:14px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#eee}@media print{h3{break-after:avoid}}</style></head><body>${html}</body></html>`);
   w.document.close();
+  setTimeout(() => w.print(), 200);
 }
 const studentCSVCols = [
   { label: 'Oy', csv: r => r.month }, { label: "O'qituvchi", csv: r => r.u.teacherName }, { label: 'Guruh', csv: r => r.u.groupName }, { label: 'Fan', csv: r => unitName(r.u) },

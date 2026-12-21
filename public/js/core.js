@@ -113,7 +113,7 @@ export function fieldHTML(f, v) {
   return `<div class="fld ${f.full || ['textarea', 'multi', 'days'].includes(f.type) ? 'full' : ''}">${lab}${inp}</div>`;
 }
 export const formHTML = (fields, rec = {}) => {
-  const html = `<form class="form-grid" onsubmit="return false">${fields.map(f => fieldHTML(f, rec[f.key])).join('')}</form>`;
+  const html = `<form class="form-grid" data-nosubmit>${fields.map(f => fieldHTML(f, rec[f.key])).join('')}</form>`;
   queueMicrotask(() => {
     // Bog'liq ro'yxat: f.optionsBy = { key: 'department', fn: value => [variantlar] } — asosiy maydon o'zgarsa variantlar yangilanadi
     for (const f of fields.filter(x => x.optionsBy)) {
@@ -351,3 +351,5 @@ export function spark(vals, color = '#10b981') {
   const pts = vals.map((v, i) => `${(i / Math.max(1, vals.length - 1)) * w},${h - 2 - (v / mx) * (h - 6)}`).join(' ');
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline fill="none" stroke="${color}" stroke-width="1.6" points="${pts}"/></svg>`;
 }
+// Shakllar (formHTML) Enter bosilganda sahifani qayta yuklamasin
+document.addEventListener('submit', e => { if (e.target.matches?.('form[data-nosubmit]')) e.preventDefault(); });

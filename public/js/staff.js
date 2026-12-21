@@ -4,10 +4,10 @@ export const REGIONS = ['Toshkent shahri', 'Toshkent viloyati', "Andijon viloyat
 export const NATIONS = ["O'zbek", 'Rus', 'Qozoq', 'Tojik', "Qoraqalpoq", 'Qirg\'iz', 'Turkman', 'Tatar', 'Koreys', 'Boshqa'];
 export const CITIZENSHIP = ["O'zbekiston Respublikasi", 'Fuqaroligi yo\'q', 'Boshqa davlat'];
 export const DEPARTMENTS = ['Boshqaruv', 'Moliya', "Sotuv bo'limi", "Marketing bo'limi", "O'quv bo'limi", "HR bo'limi", "Texnik bo'lim"];
-export const POSITIONS = ['Direktor', "Direktor o'rinbosari", "O'qituvchi", 'Metodist', 'Kurator', 'Bosh buxgalter', 'Buxgalter', 'Kassir', 'Menejer', 'Administrator', 'HR mutaxassisi', 'Marketolog', 'Texnik xodim', 'Boshqa'];
+export const POSITIONS = ['CEO', 'Direktor', "Direktor o'rinbosari", "O'qituvchi", 'Metodist', 'Kurator', 'Bosh buxgalter', 'Buxgalter', 'Kassir', 'Menejer', 'Administrator', 'HR mutaxassisi', 'Marketolog', 'Texnik xodim', 'Boshqa'];
 // Bo'lim → shu bo'limga mos lavozimlar («Lavozimlar» sahifasida bo'limi ko'rsatilgan lavozimlar ham qo'shiladi)
 export const DEPT_POSITIONS = {
-  'Boshqaruv': ['Direktor', "Direktor o'rinbosari", 'Administrator'],
+  'Boshqaruv': ['CEO', 'Direktor', "Direktor o'rinbosari", 'Administrator'],
   'Moliya': ['Bosh buxgalter', 'Buxgalter', 'Kassir'],
   "Sotuv bo'limi": ['Menejer', 'Administrator'],
   "Marketing bo'limi": ['Marketolog', 'Menejer'],

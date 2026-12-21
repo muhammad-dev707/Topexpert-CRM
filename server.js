@@ -32,7 +32,7 @@ CREATE INDEX IF NOT EXISTS idx_col ON records(col, archived);
 
 const hash = (pw, salt = crypto.randomBytes(8).toString('hex')) =>
   salt + ':' + crypto.scryptSync(String(pw), salt, 32).toString('hex');
-const verify = (pw, h) => { const [s] = String(h).split(':'); return hash(pw, s) === h; };
+const verify = (pw, h) => { const [s] = String(h || '').split(':'); if (!s) return false; const a = Buffer.from(hash(pw, s)), b = Buffer.from(String(h)); return a.length === b.length && crypto.timingSafeEqual(a, b); };
 
 const q = {
   list: db.prepare('SELECT id,data,archived,archived_at,created_at FROM records WHERE col=? AND archived=? ORDER BY id'),
@@ -81,16 +81,19 @@ function initIfEmpty() {
     const exists = q.list.all('workers', 0).some(r => String(JSON.parse(r.data).phone || '').replace(/\D/g, '') === norm);
     if (!exists) {
       const roles = q.list.all('roles', 0).map(row);
-      const roleId = roles.find(r => r.name === 'Administrator')?.id
-        || create('roles', { name: 'Administrator', permissions: ['students', 'groups', 'teachers', 'finance', 'lids', 'reports', 'settings', 'archive'], createdAt: new Date().toISOString() });
-      create('workers', { fullname: 'Administrator', phone: adminPhone, password: hash(adminPass), salary: 0, salaryType: 'Oylik', roleId, createdAt: new Date().toISOString() });
+      const roleId = roles.find(r => (r.permissions || []).includes('ceo'))?.id
+        || create('roles', { name: 'CEO', department: 'Boshqaruv', permissions: ['students', 'groups', 'teachers', 'finance', 'lids', 'reports', 'settings', 'archive', 'salary', 'ceo'], createdAt: new Date().toISOString() });
+      create('workers', { fullname: 'CEO', position: 'CEO', department: 'Boshqaruv', phone: adminPhone, password: hash(adminPass), salary: 0, salaryType: 'Oylik', roleId, createdAt: new Date().toISOString() });
     }
-    console.log('Administrator yaratildi');
+    console.log('CEO foydalanuvchisi yaratildi');
   } else if (process.env.SEED_DEMO !== 'true') {
-    console.warn("Diqqat: baza bo'sh, administrator yaratilmadi (ADMIN_PHONE va ADMIN_PASSWORD berilmagan)");
+    console.warn("Diqqat: baza bo'sh, CEO foydalanuvchisi yaratilmadi (ADMIN_PHONE va ADMIN_PASSWORD berilmagan)");
   }
 }
 initIfEmpty();
+// «CEO» lavozimi (roli) bo'lmasa — yaratiladi; uni xodimga CEO (yoki CEO tayinlanmaguncha Administrator) biriktiradi
+if (!q.list.all('roles', 0).some(r => (JSON.parse(r.data).permissions || []).includes('ceo')))
+  create('roles', { name: 'CEO', department: 'Boshqaruv', permissions: ['students', 'groups', 'teachers', 'finance', 'lids', 'reports', 'settings', 'archive', 'salary', 'ceo'], createdAt: new Date().toISOString() });
 
 // ---- Biznes operatsiyalar: pul va balans FAQAT serverda, har biri bitta tranzaksiyada hisoblanadi.
 // Javob: { changed: { kolleksiya: [yozuvlar] }, removed: { kolleksiya: [id] } } — klient o'z keshini shu bilan yangilaydi.
@@ -186,14 +189,58 @@ Object.assign(OPS, PAY.ops);
 // Sessiya imzolangan cookie'da (serverless'da ham saqlanadi)
 const SECRET = process.env.SESSION_SECRET || 'topex-local-secret';
 if (IS_PROD && !process.env.SESSION_SECRET) console.warn("Diqqat: SESSION_SECRET berilmagan — standart kalit ishlatilmoqda, sessiyalarni qalbakilashtirish mumkin. Uzun tasodifiy qiymat bering.");
+const HTTPS = ON_VERCEL || IS_PROD;
+const SESSION_DAYS = 30;
+const COOKIE = (v, maxAge) => `sid=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${HTTPS ? '; Secure' : ''}`;
 const sign = obj => { const b = Buffer.from(JSON.stringify(obj)).toString('base64url'); return b + '.' + crypto.createHmac('sha256', SECRET).update(b).digest('base64url'); };
 const unsign = t => { const [b, m] = String(t || '').split('.'); if (!b || !m) return null; const ok = crypto.createHmac('sha256', SECRET).update(b).digest('base64url'); if (ok.length !== m.length || !crypto.timingSafeEqual(Buffer.from(ok), Buffer.from(m))) return null; try { return JSON.parse(Buffer.from(b, 'base64url').toString()); } catch { return null; } };
 const parseCookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(s => s.trim().split('=')).filter(a => a[0]));
-const userOf = req => unsign(parseCookies(req).sid);
+// Parol izi: parol almashsa, eski sessiyalar avtomatik bekor bo'ladi
+const pwMark = h => crypto.createHmac('sha256', SECRET).update(String(h || '')).digest('base64url').slice(0, 16);
+const sessionFor = (u, isTeacher) => sign({ id: u.id, t: isTeacher ? 1 : 0, pv: pwMark(u.password), exp: Date.now() + SESSION_DAYS * 864e5 });
+// Har so'rovda foydalanuvchi bazadan qayta o'qiladi: o'chirilgan/arxivlangan bo'lsa yoki roli o'zgarsa — darhol kuchga kiradi
+const userOf = req => {
+  const t = unsign(parseCookies(req).sid);
+  if (!t || !t.id || !t.exp || t.exp < Date.now()) return null;
+  const u = getRec(t.t ? 'teachers' : 'workers', t.id);
+  if (!u || t.pv !== pwMark(u.password)) return null;
+  return { id: u.id, fullname: u.fullname, phone: u.phone, roleId: u.roleId || null, isTeacher: !!t.t };
+};
+// ---- Ruxsatlar. Eng yuqori huquq — CEO (rolda 'ceo' ruxsati): parollar, xodimlar, lavozimlar, sozlamalar,
+// zaxira nusxa va butunlay o'chirish faqat CEO'da. Administrator bularni qila olmaydi.
+// Bazada hali CEO tayinlanmagan bo'lsa, «Sozlamalar» ruxsatli xodim vaqtincha CEO huquqida (CEO tayinlashi uchun).
+const permsOf = u => (!u || u.isTeacher) ? [] : (getRec('roles', u.roleId)?.permissions || []);
+const ceoAssigned = () => q.list.all('workers', 0).some(r => (getRec('roles', JSON.parse(r.data).roleId)?.permissions || []).includes('ceo'));
+const isCeo = u => { const p = permsOf(u); return p.includes('ceo') || (p.includes('settings') && !ceoAssigned()); };
+const ADMIN_COLS = new Set(['workers', 'roles', 'settings']);           // faqat CEO o'zgartiradi
+const FINANCE_COLS = new Set(['payments', 'expenses', 'incomes', 'salaries', 'bonuses', 'transfers', 'charges', 'discounts', 'contracts', 'paymentTypes', 'expenseCategories']);
+const FINANCE_OPS = new Set(['pay', 'revertPayment', 'discount', 'billMonth']);
+const canWrite = (u, col) => {
+  if (ADMIN_COLS.has(col)) return isCeo(u);
+  if (col === 'teachers') return isCeo(u) || permsOf(u).includes('teachers');
+  if (FINANCE_COLS.has(col)) return !u.isTeacher;
+  return true;
+};
+// ---- Login urinishlari cheklovi (brute-force'dan himoya): 15 daqiqada IP+telefon bo'yicha 10, IP bo'yicha 30 xato
+const FAILS = new Map(); const WINDOW = 15 * 60e3;
+const clientIp = req => String(req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket.remoteAddress || '').trim();
+const failCount = k => { const e = FAILS.get(k); if (!e || e.until < Date.now()) { FAILS.delete(k); return 0; } return e.n; };
+const addFail = k => { const e = FAILS.get(k); if (!e || e.until < Date.now()) FAILS.set(k, { n: 1, until: Date.now() + WINDOW }); else e.n++; if (FAILS.size > 5000) for (const [key, v] of FAILS) if (v.until < Date.now()) FAILS.delete(key); };
+// Ochiq kodda yozilgan demo parollar — production'da bular bilan kirish taqiqlanadi
+const DEMO_PASSWORDS = ['admin123', 'demo123', 'teacher123'];
 
+// Xavfsizlik sarlavhalari (barcha javoblarga)
+const SEC_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+  ...(HTTPS ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}),
+};
 const send = (res, code, body, headers = {}) => {
   const isStr = typeof body === 'string' || Buffer.isBuffer(body);
-  res.writeHead(code, { 'Content-Type': isStr ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8', ...headers });
+  res.writeHead(code, { ...SEC_HEADERS, 'Cache-Control': 'no-store', 'Content-Type': isStr ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8', ...headers });
   res.end(isStr ? body : JSON.stringify(body));
 };
 const readBody = req => new Promise((r, rj) => {
@@ -208,20 +255,28 @@ async function handler(req, res) {
   try {
     if (p.startsWith('/api/')) {
       const parts = p.slice(5).split('/').filter(Boolean);
+      // CSRF: boshqa saytdan kelgan o'zgartiruvchi so'rovlar rad etiladi
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        const origin = req.headers.origin;
+        if (origin && origin !== 'null') { let h = ''; try { h = new URL(origin).host; } catch {} if (h !== req.headers.host && h !== req.headers['x-forwarded-host']) return send(res, 403, { error: "Ruxsat etilmagan manba" }); }
+      }
       if (parts[0] === 'login' && req.method === 'POST') {
         const { phone, password } = await readBody(req);
         const norm = String(phone || '').replace(/\D/g, '');
+        const ip = clientIp(req), kPhone = 'p:' + ip + ':' + norm, kIp = 'i:' + ip;
+        if (failCount(kPhone) >= 10 || failCount(kIp) >= 30) return send(res, 429, { error: "Juda ko'p urinish. 15 daqiqadan keyin qayta urinib ko'ring" });
         const all = [...q.list.all('workers', 0).map(r => ({ ...row(r), _t: 0 })), ...q.list.all('teachers', 0).map(r => ({ ...row(r), _t: 1 }))];
         const OPEN = ON_VERCEL || IS_PROD ? process.env.REQUIRE_PASSWORD === '0' : process.env.REQUIRE_PASSWORD !== '1'; // Vercel/production'da parol majburiy; lokalda parolsiz kirish (parol yoqish: REQUIRE_PASSWORD=1)
         let u = all.find(w => String(w.phone || '').replace(/\D/g, '') === norm && w.password && (OPEN || verify(password, w.password)));
         if (!u && OPEN && !password) u = all.find(w => w._t === 0 && w.roleId) || all[0];
-        if (!u) return send(res, 401, { error: "Telefon raqam yoki parol noto'g'ri" });
+        if (!u) { addFail(kPhone); addFail(kIp); return send(res, 401, { error: "Telefon raqam yoki parol noto'g'ri" }); }
+        if (!OPEN && HTTPS && DEMO_PASSWORDS.includes(String(password))) return send(res, 403, { error: "Bu demo parol — xavfsizlik uchun u bilan kirish taqiqlangan. CEO parolni almashtirsin" });
+        FAILS.delete(kPhone);
         const user = { id: u.id, fullname: u.fullname, phone: u.phone, roleId: u.roleId || null, isTeacher: !!u._t };
-        const sid = sign(user);
-        return send(res, 200, user, { 'Set-Cookie': `sid=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${ON_VERCEL ? '; Secure' : ''}` });
+        return send(res, 200, user, { 'Set-Cookie': COOKIE(sessionFor(u, u._t), SESSION_DAYS * 86400) });
       }
       if (parts[0] === 'logout') {
-        return send(res, 200, { ok: true }, { 'Set-Cookie': 'sid=; Path=/; Max-Age=0' });
+        return send(res, 200, { ok: true }, { 'Set-Cookie': COOKIE('', 0) });
       }
       const user = userOf(req);
       if (!user) return send(res, 401, { error: 'Kirish talab qilinadi' });
@@ -243,17 +298,23 @@ async function handler(req, res) {
       if (parts[0] === 'password' && req.method === 'POST') {
         const { col, id, password } = await readBody(req);
         if (!SECRET_COLS.has(col)) return send(res, 400, { error: 'Parol faqat xodim yoki o\'qituvchiga qo\'yiladi' });
-        if (!password || String(password).length < 4) return send(res, 400, { error: "Parol kamida 4 belgidan iborat bo'lsin" });
+        const self = Number(id) === user.id && (col === 'teachers') === user.isTeacher;
+        if (!self && !isCeo(user)) return send(res, 403, { error: "Boshqa foydalanuvchi parolini faqat CEO o'zgartiradi" });
+        if (!password || String(password).length < 6) return send(res, 400, { error: "Parol kamida 6 belgidan iborat bo'lsin" });
+        if (DEMO_PASSWORDS.includes(String(password))) return send(res, 400, { error: "Bu parol juda oddiy, boshqasini tanlang" });
         const r = q.get.get(col, Number(id)); if (!r) return send(res, 404, { error: 'Topilmadi' });
         const d = JSON.parse(r.data); d.password = hash(password); q.upd.run(JSON.stringify(d), col, id);
-        return send(res, 200, { ok: true });
+        // o'z parolini almashtirgan foydalanuvchi tizimdan chiqib ketmasligi uchun yangi sessiya beriladi
+        return send(res, 200, { ok: true }, self ? { 'Set-Cookie': COOKIE(sessionFor({ ...d, id: Number(id) }, user.isTeacher), SESSION_DAYS * 86400) } : {});
       }
       if (parts[0] === 'export') {
+        if (!isCeo(user)) return send(res, 403, { error: "Zaxira nusxani faqat CEO yuklab oladi" });
         const out = {}; for (const r of q.all.all()) if (canPay || !PAY.PRIVATE.has(r.col)) (out[r.col] = out[r.col] || []).push(pub(r.col, row(r))); // zaxirada ham parol xeshi bo'lmaydi
         return send(res, 200, out, { 'Content-Disposition': 'attachment; filename="topex-backup.json"' });
       }
       if (parts[0] === 'ops' && req.method === 'POST') {
         const fn = OPS[parts[1]]; if (!fn) return send(res, 404, { error: "Noma'lum amal" });
+        if (user.isTeacher && FINANCE_OPS.has(parts[1])) return send(res, 403, { error: "Moliyaviy amallarga ruxsatingiz yo'q" });
         const body = await readBody(req);
         const out = tx(() => fn(body, user));
         for (const c of Object.keys(out.changed || {})) out.changed[c] = out.changed[c].map(r => pub(c, r));
@@ -266,6 +327,7 @@ async function handler(req, res) {
         if (req.method !== 'GET') return send(res, 403, { error: "Bu ma'lumot faqat «Ish haqi» bo'limi orqali o'zgartiriladi" });
       }
       const id = parts[1] ? Number(parts[1]) : null;
+      if (req.method !== 'GET' && !canWrite(user, col)) return send(res, 403, { error: ADMIN_COLS.has(col) ? "Xodimlar, lavozimlar va sozlamalarni faqat CEO o'zgartiradi" : "Bu bo'limni o'zgartirishga ruxsatingiz yo'q" });
       if (req.method === 'GET') {
         if (id) { const r = q.get.get(col, id); return r ? send(res, 200, pubRow(col, r)) : send(res, 404, { error: 'Topilmadi' }); }
         return send(res, 200, q.list.all(col, url.searchParams.get('archived') === '1' ? 1 : 0).map(r => pubRow(col, r)));
@@ -278,7 +340,7 @@ async function handler(req, res) {
         const nid = create(col, body);
         return send(res, 201, pubRow(col, q.get.get(col, nid)));
       }
-      if (req.method === 'POST' && id && parts[2] === 'restore') { q.rest.run(col, id); return send(res, 200, { ok: true }); }
+      if (req.method === 'POST' && id && parts[2] === 'restore') { if (!isCeo(user) && !permsOf(user).includes('archive')) return send(res, 403, { error: "Arxivdan tiklashga ruxsatingiz yo'q" }); q.rest.run(col, id); return send(res, 200, { ok: true }); }
       if (req.method === 'PUT' && id) {
         const r = q.get.get(col, id); if (!r) return send(res, 404, { error: 'Topilmadi' });
         const body = await readBody(req); const cur = JSON.parse(r.data);
@@ -289,7 +351,11 @@ async function handler(req, res) {
         return send(res, 200, pubRow(col, q.get.get(col, id)));
       }
       if (req.method === 'DELETE' && id) {
-        if (url.searchParams.get('hard') === '1') q.del.run(col, id); else q.arch.run(col, id);
+        if (url.searchParams.get('hard') === '1') {
+          // butunlay o'chirish — faqat CEO (dars jadvalidagi bir kunlik yozuvlar bundan mustasno)
+          if (col !== 'timetable' && !isCeo(user)) return send(res, 403, { error: "Butunlay o'chirishga faqat CEO ruxsat etilgan" });
+          q.del.run(col, id);
+        } else q.arch.run(col, id);
         return send(res, 200, { ok: true });
       }
       return send(res, 405, { error: 'Metod qo\'llanmaydi' });
@@ -297,17 +363,17 @@ async function handler(req, res) {
     // statik fayllar
     let f = p === '/' ? '/index.html' : p;
     const full = path.normalize(path.join(__dirname, 'public', f));
-    if (!full.startsWith(path.join(__dirname, 'public'))) return send(res, 403, 'Forbidden');
+    if (!full.startsWith(path.join(__dirname, 'public') + path.sep)) return send(res, 403, 'Forbidden');
     fs.readFile(full, (err, buf) => {
       if (err) {
-        return fs.readFile(path.join(__dirname, 'public', 'index.html'), (e2, b2) => e2 ? send(res, 404, 'Not found') : (res.writeHead(200, { 'Content-Type': MIME['.html'] }), res.end(b2)));
+        return fs.readFile(path.join(__dirname, 'public', 'index.html'), (e2, b2) => e2 ? send(res, 404, 'Not found') : (res.writeHead(200, { ...SEC_HEADERS, 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' }), res.end(b2)));
       }
-      res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+      res.writeHead(200, { ...SEC_HEADERS, 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
       res.end(buf);
     });
   } catch (e) {
     if (e instanceof Bad) return send(res, e.code, { error: e.message });
-    console.error(e); send(res, 500, { error: String(e.message || e) });
+    console.error(e); send(res, 500, { error: IS_PROD ? 'Serverda xatolik yuz berdi' : String(e.message || e) });
   }
 }
 module.exports = handler;

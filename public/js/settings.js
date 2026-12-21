@@ -35,7 +35,7 @@ export const botSettings = singleForm('Ota-ona bot sozlamalari', [
 export const chatSettings = singleForm('Chat sozlamalari', [{ key: 'chatOn', label: 'Talaba–ustoz chati yoqilgan', type: 'checkbox' }, { key: 'chatFrom', label: 'Chat boshlanish vaqti', type: 'time' }, { key: 'chatTo', label: 'Chat tugash vaqti', type: 'time' }, { key: 'chatBan', label: 'Taqiqlangan so\'zlar', type: 'textarea' }]);
 
 // ---- Lavozimlar
-const PERMS = [['students', 'Talabalar bo\'limi'], ['groups', 'Guruhlar bo\'limi'], ['teachers', "O'qituvchilar bo'limi"], ['finance', 'Moliya bo\'limi'], ['lids', 'Lidlar bo\'limi'], ['reports', 'Hisobotlar bo\'limi'], ['settings', 'Sozlamalar bo\'limi'], ['archive', 'Arxiv bo\'limi'], ['salary', "Ish haqi hisob-kitobi (o'qituvchilar oyligi)"]];
+const PERMS = [['students', 'Talabalar bo\'limi'], ['groups', 'Guruhlar bo\'limi'], ['teachers', "O'qituvchilar bo'limi"], ['finance', 'Moliya bo\'limi'], ['lids', 'Lidlar bo\'limi'], ['reports', 'Hisobotlar bo\'limi'], ['settings', 'Sozlamalar bo\'limi'], ['archive', 'Arxiv bo\'limi'], ['salary', "Ish haqi hisob-kitobi (o'qituvchilar oyligi)"], ['ceo', "CEO — parollar, xodimlar, lavozimlar, sozlamalar, zaxira nusxa (faqat bosh rahbar)"]];
 export const roles = crudPage({
   id: 'roles', col: 'roles', title: 'Lavozimlar ro\'yhati', addLabel: "Lavozim qo'shish", search: r => r.name, modalSize: 'lg',
   fields: [{ key: 'name', label: 'Lavozim nomi', required: true }, { key: 'department', label: "Bo'limi (xodim qo'shishda shu bo'lim tanlansa chiqadi)", type: 'select', options: DEPARTMENTS, placeholder: "Bo'limni tanlang" }, { key: 'permissions', label: 'Ruhsatlarni tanlash', type: 'multi', options: PERMS.map(([v, l]) => ({ value: v, label: l })) }],
