@@ -1,4 +1,4 @@
-import { groupPrice, studyMonths, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, groupStudents, groupSubjects, teacherGroupIds, subOf, scoreOf, thresholdOf, levelOf, balanceSubgroups, api, load, lessonDates, todayISO, MONTHS, DAYS, sum, subjectWeekly, currentSem } from './core.js';
+import { groupPrice, studyMonths, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, groupStudents, groupSubjects, teacherGroupIds, subOf, scoreOf, thresholdOf, levelOf, balanceSubgroups, api, load, lessonDates, todayISO, MONTHS, DAYS, sum, subjectWeekly, currentSem, attState, canUnlockAtt, activeUnlocks, tashNow, tashMs, hms, ATT_FROM, ATT_TO } from './core.js';
 import { addToGroupModal, removeFromGroup, discountModal, payModal, statusBadge, balHTML } from './actions.js';
 import { smsModal } from './lids.js';
 import { salaryCats, catName } from './payroll.js';
@@ -36,6 +36,48 @@ export function groupModal(rec = {}, after) {
   ov.querySelector('[data-pre="odd"]').onclick = () => set(['Dushanba', 'Chorshanba', 'Juma']);
   ov.querySelector('[data-pre="even"]').onclick = () => set(['Seshanba', 'Payshanba', 'Shanba']);
   ov.querySelector('[data-pre="all"]').onclick = () => set(['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba']);
+}
+
+// Davomat taymeri: o'qituvchiga — bugungi davomat qancha vaqt ochiq; xodimga — holat + «Ochib berish» va faol ruxsatlar
+const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const dmy = iso => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+const untilTxt = ms => { const t = new Date(ms + 5 * 3600e3).toISOString(); return `${t.slice(8, 10)}.${t.slice(5, 7)} ${t.slice(11, 16)}`; };
+function attTimerBar(g) {
+  const n = tashNow(), win = `${hhmm(ATT_FROM)}–${hhmm(ATT_TO)}`;
+  const timer = (until, txt) => `${txt} <b class="att-timer" data-att-timer data-until="${until}">${hms(until - Date.now())}</b>`;
+  let main;
+  if (S.user?.isTeacher) {
+    const st = attState(n.date, g.id);
+    main = st.ok ? `<div class="att-bar ok">⏱ ${st.unlock ? `Davomat ochib berilgan (${dmy(st.unlock.from)}–${dmy(st.unlock.to)}) —` : 'Bugungi davomat ochiq —'} ${timer(st.until, '')} qoldi</div>`
+      : n.min < ATT_FROM ? `<div class="att-bar wait">🔒 Davomat ${hhmm(ATT_FROM)} da ochiladi — ${timer(tashMs(n.date, ATT_FROM), '')} qoldi</div>`
+      : `<div class="att-bar off">🔒 Bugungi davomat yopildi (ish vaqti ${win}). Ochib berish uchun O'quv bo'limiga murojaat qiling</div>`;
+  } else {
+    const open = n.min >= ATT_FROM && n.min < ATT_TO;
+    main = `<div class="att-bar ${open ? 'ok' : 'off'}">${open ? '⏱' : '🔒'} O'qituvchilar uchun davomat ${win}: ${open ? timer(tashMs(n.date, ATT_TO), 'ochiq —') + ' qoldi' : n.min < ATT_FROM ? timer(tashMs(n.date, ATT_FROM), 'yopiq, ochilishiga') + ' qoldi' : 'bugun yopildi'}${canUnlockAtt() ? '<span style="flex:1"></span><button type="button" class="btn sm primary" data-unlock-att>🔓 Davomatni ochib berish</button>' : ''}</div>`;
+  }
+  const mine = activeUnlocks().filter(x => (!x.groupId || Number(x.groupId) === g.id) && (!S.user?.isTeacher || !x.teacherId || Number(x.teacherId) === S.user.id));
+  const list = mine.length ? `<div class="att-unl">${mine.map(x => `<div class="att-unl-row"><span class="badge info">${{ day: 'Kunlik', week: 'Haftalik', month: 'Oylik' }[x.kind] || ''}</span> <b>${dmy(x.from)}${x.to !== x.from ? '–' + dmy(x.to) : ''}</b> · ${x.teacherId ? esc(nameOf('teachers', Number(x.teacherId), 'fullname')) : "barcha o'qituvchilar"} · ${x.groupId ? 'shu guruh' : 'barcha guruhlar'} · ${untilTxt(Date.parse(x.until))} gacha (${timer(Date.parse(x.until), '')})${canUnlockAtt() ? ` <button type="button" class="btn sm" data-unl-close="${x.id}">Yopish</button>` : ''}</div>`).join('')}</div>` : '';
+  return main + list;
+}
+// Davomatni ochib berish (faqat O'quv bo'limi / CEO): kunlik, haftalik yoki oylik sanalar uchun, tanlangan muddatgacha
+function attUnlockModal(g, after) {
+  const n = tashNow();
+  const body = `<div class="form-grid"><div class="fld"><label>Davr *</label><select name="kind"><option value="day">Kunlik</option><option value="week">Haftalik</option><option value="month">Oylik</option></select></div>`
+    + `<div class="fld"><label>Sana *</label><input type="date" name="date" value="${n.date}" max="${n.date}"></div>`
+    + `<div class="fld"><label>O'qituvchi</label><select name="teacherId"><option value="">Barcha o'qituvchilar</option>${S.data.teachers.slice().sort((a, b) => String(a.fullname).localeCompare(String(b.fullname))).map(t => `<option value="${t.id}">${esc(t.fullname)}</option>`).join('')}</select></div>`
+    + `<div class="fld"><label>Guruh</label><select name="scope"><option value="this">Faqat ${esc(g.name)}</option><option value="all">Barcha guruhlar</option></select></div>`
+    + `<div class="fld"><label>Qancha vaqt ochiq tursin *</label><select name="dur"><option value="eod">Bugun oxirigacha (23:59)</option><option value="1h">1 soat</option><option value="3h">3 soat</option><option value="24h">24 soat</option><option value="3d">3 kun</option><option value="7d">7 kun</option></select></div></div>`
+    + `<p class="muted" data-range style="margin:8px 0 0"></p>`;
+  const range = ov => { const k = ov.querySelector('[name=kind]').value, d = ov.querySelector('[name=date]').value || n.date; if (k === 'day') return [d, d]; if (k === 'month') { const [y, m] = d.split('-').map(Number); return [`${d.slice(0, 7)}-01`, `${d.slice(0, 7)}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`]; } const dt = new Date(d + 'T00:00:00Z'), mon = new Date(dt.getTime() - ((dt.getUTCDay() + 6) % 7) * 864e5); return [mon.toISOString().slice(0, 10), new Date(mon.getTime() + 6 * 864e5).toISOString().slice(0, 10)]; };
+  modal({ title: 'Davomatni ochib berish', okText: 'Ochib berish', body,
+    onMount: ov => { const upd = () => { const [a, b] = range(ov); ov.querySelector('[data-range]').textContent = `O'qituvchilar ${a === b ? a.split('-').reverse().join('.') : a.split('-').reverse().join('.') + ' — ' + b.split('-').reverse().join('.')} kunlari davomatini istalgan vaqtda (08:30–18:00 dan tashqari ham) belgilay oladi.`; }; ov.querySelectorAll('select,input').forEach(i => i.addEventListener('change', upd)); upd(); },
+    onOk: async ov => {
+      const v = k => ov.querySelector(`[name=${k}]`).value; const [from, to] = range(ov);
+      const dur = v('dur'), now = Date.now();
+      const until = dur === 'eod' ? tashMs(n.date, 24 * 60 - 1) : now + { '1h': 1, '3h': 3, '24h': 24, '3d': 72, '7d': 168 }[dur] * 3600e3;
+      await save('attUnlocks', { kind: v('kind'), from, to, teacherId: Number(v('teacherId')) || null, groupId: v('scope') === 'this' ? g.id : null, until: new Date(until).toISOString(), createdBy: S.user?.id || null, createdByName: S.user?.fullname || '' });
+      toast('Davomat ochib berildi', 'ok'); await after?.();
+    } });
 }
 
 // Davomat tanlov paneli (katak yoki sana ustida): ✓ keldi, S sababli, ✕ kelmadi, ⟲ tozalash
@@ -133,6 +175,7 @@ export function groupDetail(root, { id }) {
     const cur = opts.find(o => o.v === String(gsub));
     const subjId = cur ? cur.x.courseId : null;
     // DAVOMAT FAN ICHIDA: har yozuv fanga (subjectId) bog'langan
+    const edS = {}; const edOk = d => (edS[d] = edS[d] || attState(d, g.id)).ok; // davomat vaqti qulfi (o'qituvchilar uchun)
     const att = (sid, d) => S.data.attendance.find(a => a.groupId === g.id && a.studentId === sid && a.date === d && a.subjectId === subjId);
     // Davomat yozish: v = 'Keldi' | 'Sababli' | 'Kelmadi' | '' (tozalash)
     const setAtt = async (sid, d, v) => { const a = att(sid, d); if (!v) { if (a) await archive('attendance', a.id); return; } if (a?.status === v) return; await save('attendance', { ...(a || { groupId: g.id, studentId: sid, date: d, subjectId: subjId, sub: (cur?.L) || null }), status: v }); };
@@ -141,7 +184,7 @@ export function groupDetail(root, { id }) {
     const monthBar = `<div style="display:flex;gap:8px;margin-bottom:14px;align-items:center"><select id="yr">${[year - 1, year, year + 1].map(y => `<option ${y === year ? 'selected' : ''}>${y}</option>`).join('')}</select><div class="seg">${MONTHS.map((m, i) => `<button class="${i === month ? 'active' : ''}" data-mo="${i}" style="padding:5px 12px">${m}</button>`).join('')}</div></div>`;
     const gL0 = cur?.L || ''; const asts = gL0 ? sts.filter(e => subOf(e, subjId) === gL0) : sts;
     const subjHead = cur ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;padding:10px;border:1px solid var(--line);border-radius:10px"><select id="gsub">${opts.map(o => `<option value="${o.v}" ${o.v === String(gsub) ? 'selected' : ''}>${esc(nameOf('courses', o.x.courseId))}${o.L ? ' — ' + o.L + ' guruh' : ''}</option>`).join('')}</select><b>${esc(nameOf('courses', subjId))}${gL0 ? ` <span class="badge pri">${gL0} guruh</span>` : ''}</b><span class="muted">O'qituvchi: ${esc(nameOf('teachers', gL0 === 'B' ? cur.x.teacherIdB : cur.x.teacherId, 'fullname'))} · ${asts.length} ta o'quvchi</span></div>` : '<div class="empty">Avval «Fanlar» tabida guruhga fan biriktiring</div>';
-    if (tab === 'att') panel = !cur ? subjHead : subjHead + monthBar + (dates.length ? `<div style="overflow-x:auto"><table class="att"><thead><tr><th style="text-align:left">TALABALAR</th>${dates.map(d => `<th>${d > todayISO() ? '' : `<button type="button" class="att-day" data-day="${d}" title="Shu kun barcha o'quvchilarni belgilash">`}${d.slice(8)} ${MONTHS[Number(d.slice(5, 7)) - 1].toLowerCase()}${d > todayISO() ? '' : '</button>'}</th>`).join('')}</tr></thead><tbody>${asts.map((e, i) => `<tr><td class="nm">${i + 1} ${esc(e.student.fullname)}</td>${dates.map(d => { const a = att(e.studentId, d); const cls = a ? (a.status === 'Keldi' ? 'y' : a.status === 'Kelmadi' ? 'n' : 's') : ''; const fut = d > todayISO(); return `<td class="c"><div class="cell ${cls} ${fut ? 'dis' : ''}" data-cell data-sid="${e.studentId}" data-d="${d}">${cls === 'y' ? '✓' : cls === 'n' ? '✕' : cls === 's' ? 'S' : ''}</div></td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p class="muted" style="font-size:12px">Katakni bosing — ✓ keldi, S sababli, ✕ kelmadi yoki tozalash. Sanani bosing — shu kun barcha o'quvchilarni birdaniga belgilash.</p>` : '<div class="empty">Bu oyda dars kunlari yo\'q</div>');
+    if (tab === 'att') panel = !cur ? subjHead : subjHead + attTimerBar(g) + monthBar + (dates.length ? `<div style="overflow-x:auto"><table class="att"><thead><tr><th style="text-align:left">TALABALAR</th>${dates.map(d => `<th>${!edOk(d) ? '' : `<button type="button" class="att-day" data-day="${d}" title="Shu kun barcha o'quvchilarni belgilash">`}${d.slice(8)} ${MONTHS[Number(d.slice(5, 7)) - 1].toLowerCase()}${!edOk(d) ? '' : '</button>'}</th>`).join('')}</tr></thead><tbody>${asts.map((e, i) => `<tr><td class="nm">${i + 1} ${esc(e.student.fullname)}</td>${dates.map(d => { const a = att(e.studentId, d); const cls = a ? (a.status === 'Keldi' ? 'y' : a.status === 'Kelmadi' ? 'n' : 's') : ''; const fut = !edOk(d); return `<td class="c"><div class="cell ${cls} ${fut ? 'dis' : ''}" data-cell data-sid="${e.studentId}" data-d="${d}">${cls === 'y' ? '✓' : cls === 'n' ? '✕' : cls === 's' ? 'S' : ''}</div></td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p class="muted" style="font-size:12px">Katakni bosing — ✓ keldi, S sababli, ✕ kelmadi yoki tozalash. Sanani bosing — shu kun barcha o'quvchilarni birdaniga belgilash.</p>` : '<div class="empty">Bu oyda dars kunlari yo\'q</div>');
     const gsts = asts;
     const gget = (sid, d) => (S.data.grades || []).find(x => x.groupId === g.id && x.studentId === sid && x.subjectId === subjId && x.date === d);
     if (tab === 'grade') panel = !cur ? subjHead : subjHead + monthBar + `<div style="overflow-x:auto"><table class="att"><thead><tr><th style="text-align:left">TALABALAR</th>${dates.map(d => `<th>${d.slice(8)}</th>`).join('')}<th>O'rtacha</th></tr></thead><tbody>${gsts.map((e, i) => { const gs = dates.map(d => gget(e.studentId, d)?.grade).filter(Boolean); const avg = gs.length ? (sum(gs) / gs.length).toFixed(1) : '—'; return `<tr><td class="nm">${i + 1} ${esc(e.student.fullname)}</td>${dates.map(d => `<td class="c"><input data-gr data-sid="${e.studentId}" data-d="${d}" value="${gget(e.studentId, d)?.grade || ''}" style="width:42px;text-align:center;padding:4px" ${d > todayISO() ? 'disabled' : ''}></td>`).join('')}<td class="c"><b>${avg}</b></td></tr>`; }).join('')}</tbody></table></div>`;
@@ -198,6 +241,11 @@ export function groupDetail(root, { id }) {
         <div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap"><button class="btn sm primary" data-addst>${ico('plus')} Talaba qo'shish</button><button class="btn sm" data-sms>${ico('mail')} SMS</button><button class="btn sm" data-exp>${ico('download')} Excel</button></div></div></div>
       <div class="card"><div class="tabs">${tabs.map(([k, l]) => `<div class="tab ${k === tab ? 'active' : ''}" data-tab="${k}">${l}</div>`).join('')}</div>${panel}</div></div>`;
     tableEvents(root, draw);
+    root.querySelector('[data-unlock-att]')?.addEventListener('click', () => attUnlockModal(g, draw));
+    root.querySelectorAll('[data-unl-close]').forEach(b => b.onclick = () => confirmBox('Ochib berish bekor qilinadi — davomat yana yopiladi', async () => { await archive('attUnlocks', b.dataset.unlClose); draw(); }));
+    // taymer: har soniyada yangilanadi; vaqt tugasa sahifa qayta chiziladi (qulf holati o'zgaradi)
+    clearInterval(window.__attT);
+    if (root.querySelector('[data-att-timer]')) window.__attT = setInterval(() => { const els = document.querySelectorAll('[data-att-timer]'); if (!els.length) return clearInterval(window.__attT); for (const el of els) { const left = Number(el.dataset.until) - Date.now(); if (left <= 0) { clearInterval(window.__attT); return draw(); } el.textContent = hms(left); } }, 1000);
     root.querySelectorAll('[data-tab]').forEach(t => t.onclick = () => { tab = t.dataset.tab; draw(); });
     root.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => { month = Number(b.dataset.mo); draw(); });
     root.querySelector('#yr')?.addEventListener('change', e => { year = Number(e.target.value); draw(); });

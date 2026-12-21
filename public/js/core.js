@@ -378,6 +378,24 @@ export function studentStatus(sid, rec) {
   if (es.some(e => e.status === 'Muzlatilgan')) return "Akademik ta'til";
   return 'Boshqa';
 }
+// ---- Davomat vaqti (Toshkent, UTC+5): o'qituvchi faqat bugungi davomatni 08:30–18:00 da belgilaydi;
+// boshqa paytda — O'quv bo'limi ochib bergan (attUnlocks) sanalar uchun. Server ham xuddi shunday tekshiradi.
+export const ATT_FROM = 8 * 60 + 30, ATT_TO = 18 * 60;
+export const tashNow = () => { const d = new Date(Date.now() + 5 * 3600e3); return { date: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes() }; };
+export const tashMs = (date, min) => Date.parse(date + 'T00:00:00Z') - 5 * 3600e3 + min * 60e3; // Toshkent vaqtidagi sana+daqiqa → ms
+export const canUnlockAtt = () => { const u = S.user; if (!u || u.isTeacher) return false; return (by('roles', u.roleId)?.permissions || []).includes('ceo') || by('workers', u.id)?.department === "O'quv bo'limi"; };
+export const activeUnlocks = () => (S.data.attUnlocks || []).filter(x => Date.parse(x.until) > Date.now());
+export const attUnlockFor = (date, groupId, tid = S.user?.id) => activeUnlocks().filter(x => x.from <= date && date <= x.to && (!x.teacherId || Number(x.teacherId) === tid) && (!x.groupId || Number(x.groupId) === groupId)).sort((a, b) => Date.parse(b.until) - Date.parse(a.until))[0];
+// { ok, until (ms — qachongacha ochiq), unlock, reason: 'future'|'closed' }
+export function attState(date, groupId) {
+  const n = tashNow();
+  if (date > n.date) return { ok: false, reason: 'future' };
+  if (!S.user?.isTeacher) return { ok: true };
+  const u = attUnlockFor(date, groupId); if (u) return { ok: true, until: Date.parse(u.until), unlock: u };
+  if (date === n.date && n.min >= ATT_FROM && n.min < ATT_TO) return { ok: true, until: tashMs(n.date, ATT_TO) };
+  return { ok: false, reason: 'closed' };
+}
+export const hms = ms => { const t = Math.max(0, Math.floor(ms / 1000)); const d = Math.floor(t / 86400), h = Math.floor(t % 86400 / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (d ? d + ' kun ' : '') + [h, m, s].map(x => String(x).padStart(2, '0')).join(':'); };
 // Dam olish / bayram: { name, date, to? } — date..to oralig'i (to bo'lmasa bir kun). Shu kunlari dars bo'lmaydi
 export const holidayOn = date => (S.data.holidays || []).find(h => h.date && date >= h.date && date <= (h.to || h.date));
 export function lessonDates(group, year, month) {

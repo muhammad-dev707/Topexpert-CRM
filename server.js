@@ -52,7 +52,7 @@ const row = r => ({ ...JSON.parse(r.data), id: r.id, _archived: !!r.archived, _a
 const SECRET_COLS = new Set(['workers', 'teachers']);
 const pub = (col, r) => { if (!r) return r; if (!SECRET_COLS.has(col)) return r; const { password, ...x } = r; return { ...x, hasPassword: !!password }; };
 const pubRow = (col, r) => r ? pub(col, row(r)) : null;
-const COLS = new Set(['courses','rooms','teachers','workers','roles','groups','students','enrollments','attendance','payments','paymentTypes','expenses','expenseCategories','incomes','products','salaries','bonuses','bonusTypes','transfers','lids','stages','holidays','tags','discountCategories','discounts','reasons','coinReasons','coinLogs','examTemplates','modules','vocab','books','smsTemplates','autoSms','smsLog','forms','referrals','news','events','tasks','notifications','workerAttendance','feedback','calls','settings','levelTests','kpi','grades','exams','certificates','removals','charges','directions','classSubjects','vocabCats','timetable','contracts','studentNotes','smsLog','salaryTariffs','payrolls','auditLog']);
+const COLS = new Set(['courses','rooms','teachers','workers','roles','groups','students','enrollments','attendance','payments','paymentTypes','expenses','expenseCategories','incomes','products','salaries','bonuses','bonusTypes','transfers','lids','stages','holidays','tags','discountCategories','discounts','reasons','coinReasons','coinLogs','examTemplates','modules','vocab','books','smsTemplates','autoSms','smsLog','forms','referrals','news','events','tasks','notifications','workerAttendance','feedback','calls','settings','levelTests','kpi','grades','exams','certificates','removals','charges','directions','classSubjects','vocabCats','timetable','contracts','studentNotes','smsLog','salaryTariffs','payrolls','auditLog','attUnlocks']);
 
 function create(col, obj) {
   const r = q.ins.run(col, JSON.stringify(obj));
@@ -251,7 +251,23 @@ const isCeo = u => { const p = permsOf(u); return p.includes('ceo') || (p.includ
 const ADMIN_COLS = new Set(['workers', 'roles', 'settings']);           // faqat CEO o'zgartiradi
 const FINANCE_COLS = new Set(['payments', 'expenses', 'incomes', 'salaries', 'bonuses', 'transfers', 'charges', 'discounts', 'contracts', 'paymentTypes', 'expenseCategories']);
 const FINANCE_OPS = new Set(['pay', 'revertPayment', 'discount', 'billMonth']);
+// ---- Davomat vaqti (Toshkent, UTC+5): o'qituvchi faqat BUGUNGI davomatni 08:30–18:00 oralig'ida belgilaydi.
+// Boshqa paytda — O'quv bo'limi xodimi yoki CEO «ochib bergan» (attUnlocks) sanalar uchun, muddati tugaguncha.
+const ATT_FROM = 8 * 60 + 30, ATT_TO = 18 * 60;
+const tashNow = () => { const d = new Date(Date.now() + 5 * 3600e3); return { date: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes() }; };
+const canUnlockAtt = u => !!u && !u.isTeacher && (isCeo(u) || getRec('workers', u.id)?.department === "O'quv bo'limi");
+const attUnlocked = (u, date, groupId) => q.list.all('attUnlocks', 0).map(row).some(x => x.from <= date && date <= x.to && Date.parse(x.until) > Date.now() && (!x.teacherId || Number(x.teacherId) === u.id) && (!x.groupId || Number(x.groupId) === Number(groupId)));
+function attGuard(u, date, groupId) {
+  if (!u.isTeacher) return;
+  const n = tashNow(); date = String(date || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Bad("Davomat sanasi noto'g'ri");
+  if (date > n.date) throw new Bad("Kelajakdagi kun uchun davomat qilib bo'lmaydi", 403);
+  if (attUnlocked(u, date, groupId)) return;
+  if (date === n.date && n.min >= ATT_FROM && n.min < ATT_TO) return;
+  throw new Bad(date === n.date ? "Davomat vaqti 08:30–18:00. Hozir davomat yopiq — O'quv bo'limiga murojaat qiling" : "Bu kun davomati yopilgan. Ochib berish uchun O'quv bo'limiga murojaat qiling", 403);
+}
 const canWrite = (u, col) => {
+  if (col === 'attUnlocks') return canUnlockAtt(u);
   if (ADMIN_COLS.has(col)) return isCeo(u);
   if (col === 'teachers') return isCeo(u) || permsOf(u).includes('teachers');
   if (FINANCE_COLS.has(col)) return !u.isTeacher;
@@ -376,6 +392,7 @@ async function handler(req, res) {
         const body = await readBody(req);
         delete body.id; delete body.hasPassword; for (const k of Object.keys(body)) if (k.startsWith('_')) delete body[k];
         if (body.password) body.password = hash(body.password); else delete body.password;
+        if (col === 'attendance') attGuard(user, body.date, body.groupId);
         body.createdAt = body.createdAt || new Date().toISOString();
         const nid = create(col, body);
         return send(res, 201, pubRow(col, q.get.get(col, nid)));
@@ -384,6 +401,7 @@ async function handler(req, res) {
       if (req.method === 'PUT' && id) {
         const r = q.get.get(col, id); if (!r) return send(res, 404, { error: 'Topilmadi' });
         const body = await readBody(req); const cur = JSON.parse(r.data);
+        if (col === 'attendance') { attGuard(user, cur.date, cur.groupId); if (body.date && body.date !== cur.date) attGuard(user, body.date, body.groupId ?? cur.groupId); }
         delete body.id; for (const k of Object.keys(body)) if (k.startsWith('_')) delete body[k];
         if ('password' in body) { if (body.password) body.password = hash(body.password); else delete body.password; }
         delete body.hasPassword;
@@ -391,6 +409,7 @@ async function handler(req, res) {
         return send(res, 200, pubRow(col, q.get.get(col, id)));
       }
       if (req.method === 'DELETE' && id) {
+        if (col === 'attendance' && user.isTeacher) { const r = q.get.get(col, id); if (r) { const a = JSON.parse(r.data); attGuard(user, a.date, a.groupId); } }
         if (url.searchParams.get('hard') === '1') {
           // butunlay o'chirish — faqat CEO (dars jadvalidagi bir kunlik yozuvlar bundan mustasno)
           if (col !== 'timetable' && !isCeo(user)) return send(res, 403, { error: "Butunlay o'chirishga faqat CEO ruxsat etilgan" });
