@@ -38,6 +38,24 @@ export function groupModal(rec = {}, after) {
   ov.querySelector('[data-pre="all"]').onclick = () => set(['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba']);
 }
 
+// Davomat tanlov paneli (katak yoki sana ustida): ✓ keldi, S sababli, ✕ kelmadi, ⟲ tozalash
+const ATT_LBL = { Keldi: 'Keldi', Sababli: 'Sababli', Kelmadi: 'Kelmadi' };
+function attPop(anchor, curV, onPick, all = false) {
+  document.querySelector('.att-pop')?.remove();
+  const opts = [['Keldi', '✓', 'y'], ['Sababli', 'S', 's'], ['Kelmadi', '✕', 'n'], ['', '⟲', 'c']];
+  const p = document.createElement('div'); p.className = 'att-pop';
+  p.innerHTML = (all ? '<small>Hammasi:</small>' : '') + opts.map(([v, t, k]) => `<button type="button" class="ap-${k}${v && v === curV ? ' on' : ''}" data-v="${v}" title="${all ? 'Hammasi — ' : ''}${v ? ATT_LBL[v] : 'Tozalash'}">${t}</button>`).join('');
+  document.body.appendChild(p);
+  const r = anchor.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
+  p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+  p.style.top = (r.top - h - 6 < 8 ? r.bottom + 6 : r.top - h - 6) + 'px';
+  const close = () => { p.remove(); document.removeEventListener('mousedown', out, true); document.removeEventListener('keydown', esc_, true); window.removeEventListener('scroll', close, true); };
+  const out = e => { if (!p.contains(e.target)) close(); };
+  const esc_ = e => { if (e.key === 'Escape') close(); };
+  setTimeout(() => { document.addEventListener('mousedown', out, true); document.addEventListener('keydown', esc_, true); window.addEventListener('scroll', close, true); });
+  p.onclick = async e => { const b = e.target.closest('button'); if (!b) return; p.querySelectorAll('button').forEach(x => (x.disabled = true)); try { await onPick(b.dataset.v); } catch (err) { toast(err.message, 'err'); } close(); };
+}
+
 // Guruhga fan biriktirish
 export function subjectModal({ groupId, rec = {}, after }) {
   const fields = [
@@ -116,12 +134,14 @@ export function groupDetail(root, { id }) {
     const subjId = cur ? cur.x.courseId : null;
     // DAVOMAT FAN ICHIDA: har yozuv fanga (subjectId) bog'langan
     const att = (sid, d) => S.data.attendance.find(a => a.groupId === g.id && a.studentId === sid && a.date === d && a.subjectId === subjId);
+    // Davomat yozish: v = 'Keldi' | 'Sababli' | 'Kelmadi' | '' (tozalash)
+    const setAtt = async (sid, d, v) => { const a = att(sid, d); if (!v) { if (a) await archive('attendance', a.id); return; } if (a?.status === v) return; await save('attendance', { ...(a || { groupId: g.id, studentId: sid, date: d, subjectId: subjId, sub: (cur?.L) || null }), status: v }); };
     const tabs = [['subj', 'Fanlar'], ['att', 'Davomat (fan)'], ['grade', 'Baholash (fan)'], ['tasks', 'Mashqlar'], ['debt', 'Qarzdorlik'], ['disc', 'Chegirma'], ['rate', 'Reyting'], ['exam', 'Imtihonlar'], ['hist', 'Tarix'], ['note', 'Izoh']];
     let panel = '';
     const monthBar = `<div style="display:flex;gap:8px;margin-bottom:14px;align-items:center"><select id="yr">${[year - 1, year, year + 1].map(y => `<option ${y === year ? 'selected' : ''}>${y}</option>`).join('')}</select><div class="seg">${MONTHS.map((m, i) => `<button class="${i === month ? 'active' : ''}" data-mo="${i}" style="padding:5px 12px">${m}</button>`).join('')}</div></div>`;
     const gL0 = cur?.L || ''; const asts = gL0 ? sts.filter(e => subOf(e, subjId) === gL0) : sts;
     const subjHead = cur ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;padding:10px;border:1px solid var(--line);border-radius:10px"><select id="gsub">${opts.map(o => `<option value="${o.v}" ${o.v === String(gsub) ? 'selected' : ''}>${esc(nameOf('courses', o.x.courseId))}${o.L ? ' — ' + o.L + ' guruh' : ''}</option>`).join('')}</select><b>${esc(nameOf('courses', subjId))}${gL0 ? ` <span class="badge pri">${gL0} guruh</span>` : ''}</b><span class="muted">O'qituvchi: ${esc(nameOf('teachers', gL0 === 'B' ? cur.x.teacherIdB : cur.x.teacherId, 'fullname'))} · ${asts.length} ta o'quvchi</span></div>` : '<div class="empty">Avval «Fanlar» tabida guruhga fan biriktiring</div>';
-    if (tab === 'att') panel = !cur ? subjHead : subjHead + monthBar + (dates.length ? `<div style="overflow-x:auto"><table class="att"><thead><tr><th style="text-align:left">TALABALAR</th>${dates.map(d => `<th>${d.slice(8)} ${MONTHS[Number(d.slice(5, 7)) - 1].toLowerCase()}</th>`).join('')}</tr></thead><tbody>${asts.map((e, i) => `<tr><td class="nm">${i + 1} ${esc(e.student.fullname)}</td>${dates.map(d => { const a = att(e.studentId, d); const cls = a ? (a.status === 'Keldi' ? 'y' : a.status === 'Kelmadi' ? 'n' : 's') : ''; const fut = d > todayISO(); return `<td class="c"><div class="cell ${cls} ${fut ? 'dis' : ''}" data-cell data-sid="${e.studentId}" data-d="${d}">${cls === 'y' ? '✓' : cls === 'n' ? '✕' : cls === 's' ? 'S' : ''}</div></td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p class="muted" style="font-size:12px">Katakni bosing: ✓ keldi → ✕ kelmadi → S sababli → bo'sh</p>` : '<div class="empty">Bu oyda dars kunlari yo\'q</div>');
+    if (tab === 'att') panel = !cur ? subjHead : subjHead + monthBar + (dates.length ? `<div style="overflow-x:auto"><table class="att"><thead><tr><th style="text-align:left">TALABALAR</th>${dates.map(d => `<th>${d > todayISO() ? '' : `<button type="button" class="att-day" data-day="${d}" title="Shu kun barcha o'quvchilarni belgilash">`}${d.slice(8)} ${MONTHS[Number(d.slice(5, 7)) - 1].toLowerCase()}${d > todayISO() ? '' : '</button>'}</th>`).join('')}</tr></thead><tbody>${asts.map((e, i) => `<tr><td class="nm">${i + 1} ${esc(e.student.fullname)}</td>${dates.map(d => { const a = att(e.studentId, d); const cls = a ? (a.status === 'Keldi' ? 'y' : a.status === 'Kelmadi' ? 'n' : 's') : ''; const fut = d > todayISO(); return `<td class="c"><div class="cell ${cls} ${fut ? 'dis' : ''}" data-cell data-sid="${e.studentId}" data-d="${d}">${cls === 'y' ? '✓' : cls === 'n' ? '✕' : cls === 's' ? 'S' : ''}</div></td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p class="muted" style="font-size:12px">Katakni bosing — ✓ keldi, S sababli, ✕ kelmadi yoki tozalash. Sanani bosing — shu kun barcha o'quvchilarni birdaniga belgilash.</p>` : '<div class="empty">Bu oyda dars kunlari yo\'q</div>');
     const gsts = asts;
     const gget = (sid, d) => (S.data.grades || []).find(x => x.groupId === g.id && x.studentId === sid && x.subjectId === subjId && x.date === d);
     if (tab === 'grade') panel = !cur ? subjHead : subjHead + monthBar + `<div style="overflow-x:auto"><table class="att"><thead><tr><th style="text-align:left">TALABALAR</th>${dates.map(d => `<th>${d.slice(8)}</th>`).join('')}<th>O'rtacha</th></tr></thead><tbody>${gsts.map((e, i) => { const gs = dates.map(d => gget(e.studentId, d)?.grade).filter(Boolean); const avg = gs.length ? (sum(gs) / gs.length).toFixed(1) : '—'; return `<tr><td class="nm">${i + 1} ${esc(e.student.fullname)}</td>${dates.map(d => `<td class="c"><input data-gr data-sid="${e.studentId}" data-d="${d}" value="${gget(e.studentId, d)?.grade || ''}" style="width:42px;text-align:center;padding:4px" ${d > todayISO() ? 'disabled' : ''}></td>`).join('')}<td class="c"><b>${avg}</b></td></tr>`; }).join('')}</tbody></table></div>`;
@@ -213,11 +233,14 @@ export function groupDetail(root, { id }) {
     root.querySelector('#gnb')?.addEventListener('click', async () => { await save('groups', { ...g, note: root.querySelector('#gn').value }); toast('Saqlandi', 'ok'); });
     root.querySelector('#exb')?.addEventListener('click', () => { const fields = [{ key: 'templateId', label: 'Imtihon shabloni', type: 'select', ref: 'examTemplates', required: true }, { key: 'studentId', label: 'Talaba', type: 'select', options: sts.map(e => ({ value: e.studentId, label: e.student.fullname })), numeric: true, required: true }, { key: 'score', label: 'Ball', type: 'number', required: true }, { key: 'date', label: 'Sana', type: 'date', default: todayISO() }]; modal({ title: 'Imtihon natijasi', body: formHTML(fields, { date: todayISO() }), onOk: async ov => { const d = readForm(ov, fields); await save('exams', { ...d, groupId: g.id, studentId: Number(d.studentId) }); draw(); } }); });
     // davomat katakchalari
-    root.querySelectorAll('[data-cell]').forEach(c => c.onclick = async () => {
-      if (c.classList.contains('dis')) return; const sid = Number(c.dataset.sid), d = c.dataset.d; const a = att(sid, d);
-      const next = !a ? 'Keldi' : a.status === 'Keldi' ? 'Kelmadi' : a.status === 'Kelmadi' ? 'Sababli' : null;
-      if (next) await save('attendance', { ...(a || { groupId: g.id, studentId: sid, date: d, subjectId: subjId, sub: gL0 || null }), status: next }); else if (a) await archive('attendance', a.id);
-      draw();
+    root.querySelectorAll('[data-cell]').forEach(c => c.onclick = e => {
+      e.stopPropagation(); if (c.classList.contains('dis')) return;
+      const sid = Number(c.dataset.sid), d = c.dataset.d;
+      attPop(c, att(sid, d)?.status || '', async v => { await setAtt(sid, d, v); draw(); });
+    });
+    root.querySelectorAll('[data-day]').forEach(b => b.onclick = e => {
+      e.stopPropagation(); const d = b.dataset.day;
+      attPop(b, '', async v => { await Promise.all(asts.map(x => setAtt(x.studentId, d, v))); toast(v ? `${fdate(d)}: ${asts.length} ta o'quvchi — ${ATT_LBL[v].toLowerCase()}` : `${fdate(d)}: davomat tozalandi`, 'ok'); draw(); }, true);
     });
     root.querySelectorAll('[data-gr]').forEach(i => i.onchange = async () => {
       const sid = Number(i.dataset.sid), d = i.dataset.d; const v = i.value === '' ? null : Math.min(5, Math.max(1, Number(i.value)));

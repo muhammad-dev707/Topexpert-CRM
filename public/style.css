@@ -423,3 +423,16 @@ div.ps-debt{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:12.5px}
 /* Dam olish kunlari (dars jadvali) */
 .hol-tag{display:inline-block;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:600}
 .tt td.tt-hol,.tt.cal td.cal-hol{background:#fffbeb;vertical-align:top}
+
+/* Davomat: katak / sana ustidagi tanlov paneli */
+.att .att-day{border:0;background:none;font:inherit;color:inherit;cursor:pointer;padding:2px 6px;border-radius:6px}
+.att .att-day:hover{background:#eef2ff;color:var(--primary)}
+.att-pop{position:fixed;z-index:1000;display:flex;align-items:center;gap:4px;padding:4px 6px;background:#fff;border:1px solid var(--line);border-radius:999px;box-shadow:0 6px 20px rgba(15,23,42,.15)}
+.att-pop small{color:var(--muted);font-size:11.5px;padding:0 4px}
+.att-pop button{width:30px;height:26px;border:1.5px solid #cbd5e1;border-radius:13px;background:#fff;cursor:pointer;font-size:13px;font-weight:600;color:#475569}
+.att-pop button:hover,.att-pop button.on{color:#fff}
+.att-pop .ap-y{border-color:#3b82c4;color:#3b82c4}.att-pop .ap-y:hover,.att-pop .ap-y.on{background:#3b82c4}
+.att-pop .ap-s{border-color:#f59e0b;color:#f59e0b}.att-pop .ap-s:hover,.att-pop .ap-s.on{background:#f59e0b}
+.att-pop .ap-n{border-color:#ef4444;color:#ef4444}.att-pop .ap-n:hover,.att-pop .ap-n.on{background:#ef4444}
+.att-pop .ap-c:hover{background:#64748b;border-color:#64748b}
+.att-pop button:disabled{opacity:.5;cursor:wait}
