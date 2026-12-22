@@ -411,6 +411,18 @@ function dailyBackup() {
     for (const f of fs.readdirSync(BACKUP_DIR)) { const m = /^app-(\d{4}-\d{2}-\d{2})\.db$/.exec(f); if (m && Date.parse(m[1]) < limit) fs.unlinkSync(path.join(BACKUP_DIR, f)); }
   } catch (e) { console.error('Zaxira nusxada xato:', e.message); }
 }
+// Bir martalik to'liq tozalash: TT_RESET_ONCE=<belgi>. Har bir belgi faqat bir marta ishlaydi, oldin zaxira nusxa olinadi.
+const RESET_TOKEN = String(process.env.TT_RESET_ONCE || '').trim();
+if (RESET_TOKEN && TT_STORE.setting('reset_token') !== RESET_TOKEN) {
+  try {
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const file = path.join(BACKUP_DIR, 'before-reset-' + RESET_TOKEN.replace(/[^\w-]/g, '') + '.db');
+    if (!fs.existsSync(file)) db.exec("VACUUM INTO '" + file.replace(/'/g, "''") + "'");
+    const r = TT.resetAll({ id: 0, name: 'Tizim (TT_RESET_ONCE)' });
+    TT_STORE.setting('reset_token', RESET_TOKEN);
+    console.log("Dars jadvali to'liq tozalandi:", r.before.lessons, "dars o'chirildi, CRM xonalari:", r.after.rooms, '| zaxira:', file);
+  } catch (e) { console.error('Tozalashda xato:', e.message); }
+}
 
 async function handler(req, res) {
   const url = new URL(req.url, 'http://x');
