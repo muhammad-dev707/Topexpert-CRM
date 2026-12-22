@@ -8,7 +8,6 @@ export const studentFields = () => [
   // Tartib foydalanuvchi belgilagan (2026-12-14)
   { key: 'fullname', label: 'F.I.O', required: true },
   { key: 'pinfl', label: 'PNFL (JSHSHIR)', placeholder: '14 ta raqam', required: true },
-  { key: 'emisId', label: 'EMIS ID', placeholder: 'Masalan: 1298909' },
   { key: 'phone', label: "Telefon raqam (o'quvchiniki)", type: 'tel', required: true },
   { key: 'passport', label: 'Passport / Metrika seriya va raqami', placeholder: 'AA1234567 yoki I-TN1234567', required: true },
   { key: 'birth', label: "Tug'ilgan sana", type: 'date', required: true },
@@ -21,17 +20,15 @@ export const studentFields = () => [
   { key: 'note', label: 'Izoh', type: 'textarea' },
   { key: 'tags', label: "Teg (Texnik bo'lim → Teglar)", type: 'multi', ref: 'tags', filter: t => t.type === 'Talaba' },
 ];
-// JSHSHIR, passport va EMIS ID ni tekshirish va tozalash
+// JSHSHIR va passportni tekshirish va tozalash
 export const studentTransform = d => {
   const pinfl = String(d.pinfl || '').replace(/\D/g, '');
   if (pinfl && pinfl.length !== 14) throw new Error("JSHSHIR 14 ta raqamdan iborat bo'lishi kerak");
   const passport = String(d.passport || '').replace(/\s/g, '').toUpperCase();
   // Passport: AA1234567; Metrika: I-TN1234567 (rim raqami - 2 harf + 7 raqam)
   if (passport && !/^[A-Z]{2}\d{7}$/.test(passport) && !/^[IVX]{1,4}-?[A-Z]{2}\d{7}$/.test(passport)) throw new Error('Passport (AA1234567) yoki metrika (I-TN1234567) formatida yozing');
-  const emisId = String(d.emisId || '').trim();
   if (pinfl && S.data.students.some(s => s.pinfl === pinfl && s.id !== d.id)) throw new Error('Bu JSHSHIR bilan talaba allaqachon bor');
-  if (emisId && S.data.students.some(s => String(s.emisId || '').trim() === emisId && s.id !== d.id)) throw new Error('Bu EMIS ID bilan talaba allaqachon bor');
-  return { ...d, pinfl, passport, emisId };
+  return { ...d, pinfl, passport };
 };
 
 export function students(root) {
@@ -55,7 +52,6 @@ export function students(root) {
       { label: 'T/r', render: (r, i) => i },
       { label: 'FISH', sort: r => r.fullname, render: r => `<a href="#/students/${r.id}" style="color:var(--primary)">${esc(r.fullname)}</a>` },
       { label: 'Status', sort: r => r._st, render: r => stBadge(r._st) + (isAcadDebt(r) ? ' ' + stBadge('Akademik qarzdor') : ''), csv: r => r._st + (isAcadDebt(r) ? ', Akademik qarzdor' : '') },
-      { label: 'EMIS ID', render: r => esc(r.emisId || '—'), csv: r => r.emisId || '' },
       { label: 'Telefon raqam', render: r => esc(r.phone || '') + (r.parentPhone ? `<br><small class="muted">Ota: ${esc(r.parentPhone)}</small>` : '') + (r.motherPhone ? `<br><small class="muted">Ona: ${esc(r.motherPhone)}</small>` : ''), csv: r => r.phone || '' },
       { label: 'JSHSHIR / Passport', render: r => `${esc(r.pinfl || '—')}<br><small class="muted">${esc(r.passport || '')}</small>`, csv: r => `${r.pinfl || ''} ${r.passport || ''}`.trim() },
       { label: 'LC-UP guruh', render: r => esc(r.lcupGroup || '—'), csv: r => r.lcupGroup || '' },
@@ -170,7 +166,7 @@ export function studentDetail(root, { id }) {
         ${s.leave && s.leave.orderNo ? `<div class="card" style="margin-top:10px;padding:10px;background:#fff7ed;border-color:#fed7aa;font-size:13px;display:flex;gap:8px;align-items:flex-start"><span style="flex:none;color:#c2410c;display:inline-flex;width:18px;height:18px">${ico('fileText')}</span><span>Akademik ta'til: buyruq № <b>${esc(s.leave.orderNo)}</b>, ${fdate(s.leave.orderDate)}${s.leave.until ? ` — ${fdate(s.leave.until)} gacha` : ''}${s.leave.reason ? `<br><span class="muted">${esc(s.leave.reason)}</span>` : ''}</span></div>` : ''}
         <div style="margin:12px 0;display:flex;gap:6px;flex-wrap:wrap"><span class="badge ${s.balance < 0 ? 'bad' : 'ok'}" style="font-size:12.5px">${money(s.balance)} balans (so'm)</span><span class="badge warn" style="font-size:12.5px">${s.coins || 0} ta tanga <a href="#" data-coin>✎</a></span><span class="badge ok" style="font-size:12.5px">${s.crystals || 0} ta kristal</span></div>
         ${paySchedule(s, gs)}
-        <dl class="kv"><dt>EMIS ID:</dt><dd>${esc(s.emisId || '—')}</dd><dt>LC-UP guruh:</dt><dd>${esc(s.lcupGroup || '—')}</dd><dt>Ona telefoni:</dt><dd>${esc(s.motherPhone || '—')}</dd><dt>JSHSHIR:</dt><dd>${esc(s.pinfl || '—')}</dd><dt>Passport:</dt><dd>${esc(s.passport || '—')}</dd><dt>Telefon raqam:</dt><dd>${esc(s.phone || '—')}</dd><dt>Ota-ona telefoni:</dt><dd>${esc(s.parentPhone || '—')}</dd><dt>Tug'ilgan sana:</dt><dd>${fdate(s.birth)}</dd><dt>Jinsi:</dt><dd>${esc(s.gender || '—')}</dd><dt>Manzil:</dt><dd>${esc(s.address || '—')}</dd><dt>Otasi:</dt><dd>${esc(s.father || '—')}</dd><dt>Onasi:</dt><dd>${esc(s.mother || '—')}</dd><dt>Telegram:</dt><dd>${esc(s.telegram || '—')}</dd><dt>Talaba qo'shilgan:</dt><dd>${fdate(s.createdAt)}</dd><dt>Teglar:</dt><dd>${(s.tags || []).map(t => `<span class="tagc">${esc(nameOf('tags', t))}</span>`).join('') || '—'}</dd><dt>Izoh:</dt><dd>${esc(s.note || '—')}</dd></dl>
+        <dl class="kv"><dt>LC-UP guruh:</dt><dd>${esc(s.lcupGroup || '—')}</dd><dt>Ona telefoni:</dt><dd>${esc(s.motherPhone || '—')}</dd><dt>JSHSHIR:</dt><dd>${esc(s.pinfl || '—')}</dd><dt>Passport:</dt><dd>${esc(s.passport || '—')}</dd><dt>Telefon raqam:</dt><dd>${esc(s.phone || '—')}</dd><dt>Ota-ona telefoni:</dt><dd>${esc(s.parentPhone || '—')}</dd><dt>Tug'ilgan sana:</dt><dd>${fdate(s.birth)}</dd><dt>Jinsi:</dt><dd>${esc(s.gender || '—')}</dd><dt>Manzil:</dt><dd>${esc(s.address || '—')}</dd><dt>Otasi:</dt><dd>${esc(s.father || '—')}</dd><dt>Onasi:</dt><dd>${esc(s.mother || '—')}</dd><dt>Telegram:</dt><dd>${esc(s.telegram || '—')}</dd><dt>Talaba qo'shilgan:</dt><dd>${fdate(s.createdAt)}</dd><dt>Teglar:</dt><dd>${(s.tags || []).map(t => `<span class="tagc">${esc(nameOf('tags', t))}</span>`).join('') || '—'}</dd><dt>Izoh:</dt><dd>${esc(s.note || '—')}</dd></dl>
         <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn sm" data-edit>${ico('edit')} Tahrirlash</button><button class="btn sm" data-sms>${ico('mail')} SMS</button><button class="btn sm primary" data-pay>${ico('money')} To'lov</button><button class="btn sm" data-disc>Chegirma</button><button class="btn sm" data-add>${ico('plus')} Guruhga</button><button class="btn sm" data-trial style="color:#0369a1;border-color:#bae6fd">${ico('plus')} Sinov darsiga</button>${s.leave && s.leave.orderNo ? `<button class="btn sm" data-leave-end>Ta'tildan qaytarish</button>` : `<button class="btn sm" data-leave style="color:#c2410c">Akademik ta'til (buyruq)</button>`}<button class="btn sm" data-acad style="color:#7e22ce">Akademik qarzdorlik</button></div></div></div>
       <div class="card"><div class="tabs">${tabs.map(([k, l]) => `<div class="tab ${k === tab ? 'active' : ''}" data-tab="${k}">${l}</div>`).join('')}</div>${panel}</div></div>`;
     tableEvents(root, draw);
