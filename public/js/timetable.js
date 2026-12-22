@@ -216,11 +216,16 @@ function tracksOf(items) {
 }
 let G = null; // joriy geometriya (surish uchun)
 function gridHTML(items) {
-  const dir = st.dir, ppm = PPM[dir][st.zoom], lane = LANE[dir], gut = GUT[dir];
+  const dir = st.dir, gut = GUT[dir]; let ppm = PPM[dir][st.zoom], lane = LANE[dir];
   const tracks = tracksOf(items);
   if (!tracks.length) return `<div class="card muted" style="text-align:center;padding:40px">Tanlangan filtr bo'yicha xona yoki dars yo'q</div>`;
   const all = items.flatMap(i => [toMin(i.start), toMin(i.end)]);
   const t0 = Math.floor(Math.min(toMin(D.settings.work_start), ...all) / 60) * 60, t1 = Math.ceil(Math.max(toMin(D.settings.work_end), ...all) / 60) * 60;
+  // Ustunlar ekran kengligini to'ldiradi: xona kam bo'lsa o'ng tomonda bo'sh joy qolmaydi
+  const cs = rootEl ? getComputedStyle(rootEl) : null;
+  const avail = (rootEl?.clientWidth || 1200) - (cs ? parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) : 0) - gut - 30;
+  if (dir === 'v') lane = Math.max(lane, Math.floor(avail / tracks.reduce((s, t) => s + t.lanes, 0)));
+  else ppm = Math.max(ppm, avail / (t1 - t0));
   const L = (t1 - t0) * ppm; let off = 0;
   for (const t of tracks) { t.off = off; t.size = t.lanes * lane; off += t.size; }
   const W = off; G = { dir, ppm, lane, t0, t1, tracks, L, W };
@@ -283,7 +288,7 @@ function bind(items) {
   const layer = R.querySelector('[data-layer]'); if (!layer) return;
   layer.addEventListener('pointerdown', e => onDown(e, layer));
   layer.addEventListener('dblclick', e => onDbl(e, layer));
-  fitHeight();
+  fitHeight(); lastW = rootEl.clientWidth;
   // hozirgi vaqtga aylantirish (bugun)
   const sc = R.querySelector('[data-scroll]'); const nl = R.querySelector('.jx-now');
   if (sc && nl && !st._scrolled) { st._scrolled = true; if (st.dir === 'v') sc.scrollTop = Math.max(0, nl.offsetTop - 120); else sc.scrollLeft = Math.max(0, nl.offsetLeft - 200); }
@@ -310,7 +315,8 @@ function fitHeight() {
   const top = sc.getBoundingClientRect().top; const foot = rootEl.querySelector('.jx-foot')?.offsetHeight || 40;
   sc.style.maxHeight = Math.max(320, window.innerHeight - Math.max(top, 60) - foot - 24) + 'px';
 }
-window.addEventListener('resize', () => fitHeight());
+let lastW = 0, rzT;
+window.addEventListener('resize', () => { fitHeight(); clearTimeout(rzT); rzT = setTimeout(() => { const w = rootEl?.isConnected ? rootEl.clientWidth : 0; if (w && lastW && Math.abs(w - lastW) > 8 && !dragging) draw(); lastW = w; }, 150); });
 function onDown(e, layer) {
   if (e.button > 0 || busy) return;
   const card = e.target.closest('.jx-card');
