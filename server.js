@@ -454,6 +454,21 @@ if (RESTORE_TOKEN && TT_STORE.setting('restore_token') !== RESTORE_TOKEN) {
   } catch (e) { console.error('Tiklashda xato:', e.message); }
   finally { if (attached) try { db.exec('DETACH DATABASE bk'); } catch {} }
 }
+// Bir martalik o'quvchilar importi (Google Sheets, lib/sheetImport.js): STUDENTS_IMPORT_ONCE=<belgi>.
+// STUDENTS_IMPORT_DRY=1 — faqat hisobot (hech narsa yozilmaydi). Haqiqiy importdan oldin zaxira nusxa olinadi, belgi bir marta ishlaydi.
+const IMPORT_TOKEN = String(process.env.STUDENTS_IMPORT_ONCE || '').trim().replace(/[^\w-]/g, '');
+if (IMPORT_TOKEN && TT_STORE.setting('students_import_token') !== IMPORT_TOKEN) setTimeout(async () => {
+  const dry = process.env.STUDENTS_IMPORT_DRY === '1';
+  try {
+    const SI = require('./lib/sheetImport');
+    const rows = await SI.fetchLists();
+    if (!dry) { fs.mkdirSync(BACKUP_DIR, { recursive: true }); const file = path.join(BACKUP_DIR, 'before-import-' + IMPORT_TOKEN + '.db'); if (!fs.existsSync(file)) db.exec("VACUUM INTO '" + file.replace(/'/g, "''") + "'"); }
+    const R = SI.apply(rows, { list: c => q.list.all(c, 0).map(row), add: addRec, put: putRec, tx, month: todayStr().slice(0, 7), groupPrice: groupPriceOf }, { dry });
+    if (!dry) TT_STORE.setting('students_import_token', IMPORT_TOKEN);
+    console.log(`O'quvchilar importi${dry ? ' (SINOV, hech narsa yozilmadi)' : ''}: qatorlar ${R.rows}, topildi ${R.found}, yangi ${R.created}, ota-ona tel=0: ${R.phoneSet}, teg qo'yildi ${R.tagged}, guruhga qo'shildi ${R.enrolled}, guruhda bor edi ${R.alreadyIn}, yangi teglar: ${R.tagsCreated.join(' ') || '—'}`);
+    for (const [k, t] of [['skippedRemoved', "o'chirilgan (guruhga qo'shilmadi)"], ['skippedLeft', 'chetlashgan (guruhga qo\'shilmadi)'], ['otherGroup', 'boshqa guruhda'], ['noGroup', "guruh yo'q"]]) if (R[k].length) console.log(`  ${t}: ${R[k].length}\n    ` + R[k].join('\n    '));
+  } catch (e) { console.error("O'quvchilar importida xato:", e.message); }
+}, 3000);
 
 async function handler(req, res) {
   const url = new URL(req.url, 'http://x');
