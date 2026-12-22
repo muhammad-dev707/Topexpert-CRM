@@ -8,6 +8,7 @@ export const studentFields = () => [
   // Tartib foydalanuvchi belgilagan (2026-12-14)
   { key: 'fullname', label: 'F.I.O', required: true },
   { key: 'pinfl', label: 'PNFL (JSHSHIR)', placeholder: '14 ta raqam', required: true },
+  { key: 'emisId', label: 'EMIS ID', placeholder: 'Masalan: 1298909' },
   { key: 'phone', label: "Telefon raqam (o'quvchiniki)", type: 'tel', required: true },
   { key: 'passport', label: 'Passport / Metrika seriya va raqami', placeholder: 'AA1234567 yoki I-TN1234567', required: true },
   { key: 'birth', label: "Tug'ilgan sana", type: 'date', required: true },
@@ -29,6 +30,7 @@ export const studentTransform = d => {
   if (passport && !/^[A-Z]{2}\d{7}$/.test(passport) && !/^[IVX]{1,4}-?[A-Z]{2}\d{7}$/.test(passport)) throw new Error('Passport (AA1234567) yoki metrika (I-TN1234567) formatida yozing');
   const emisId = String(d.emisId || '').trim();
   if (pinfl && S.data.students.some(s => s.pinfl === pinfl && s.id !== d.id)) throw new Error('Bu JSHSHIR bilan talaba allaqachon bor');
+  if (emisId && S.data.students.some(s => String(s.emisId || '').trim() === emisId && s.id !== d.id)) throw new Error('Bu EMIS ID bilan talaba allaqachon bor');
   return { ...d, pinfl, passport, emisId };
 };
 
