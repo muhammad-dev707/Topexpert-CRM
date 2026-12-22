@@ -120,7 +120,7 @@ function shell() {
     <div class="main">
       <div class="topbar"><button class="icon-btn mnu" id="mnu" title="Menyu">${ico('menu')}</button><div class="search"><input id="gs" placeholder="${innerWidth < 700 ? 'Qidirish…' : "Qidirish (talaba, guruh, o'qituvchi, lid, telefon)  —  Ctrl+K"}"><div class="sresults hidden" id="gsr"></div></div>
         <button type="button" class="chip chip-btn" id="brc" title="Filiallar — yangi filial qo'shish">${esc(st.center || 'Tashkent Topexpert Technikum')}</button>
-        <a class="icon-btn" href="#/timetable" title="Dars jadvali">${ico('calDays')}</a>
+        <a class="icon-btn" href="#/schedule" title="Dars jadvali">${ico('calDays')}</a>
         <a class="icon-btn" href="#/archive/student" title="Arxiv">${ico('archive')}</a>
         <a class="icon-btn" href="#/notifications" title="Xabarlar">${ico('bell')}${(S.data.notifications || []).some(n => !n.read) ? '<i class="dot"></i>' : ''}</a>
         <a class="icon-btn" href="#/tasks" title="Vazifalar">${ico('task')}</a>

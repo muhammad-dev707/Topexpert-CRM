@@ -5,6 +5,7 @@ import { groups, groupDetail } from './groups.js';
 import { teachers, teacherDetail } from './teachers.js';
 import { directions } from './directions.js';
 import { timetable } from './timetable.js';
+import { schedule } from './schedule.js';
 import { certificates } from './certificates.js';
 import { contractTemplatePage } from './contracts.js';
 import * as F from './finance.js';
@@ -36,7 +37,7 @@ export const NAV = [
     { title: 'Kontent', items: [['Yangiliklar', '/settings/news'], ['Tadbirlar', '/settings/events']] },
   ] },
   // 5. O'QUV BO'LIMI
-  { key: 'study', label: "O'quv bo'limi", icon: 'grad', groups: [{ title: "O'quv bo'limi", items: [["Yo'nalishlar", '/directions'], ['Guruhlar', '/groups'], ['Dars jadvali', '/timetable'], ['Sertifikatlar', '/certificates'], ['Fanlar', '/settings/courses'], ['Xonalar', '/settings/rooms'], ['Talabalar', '/students']] }] },
+  { key: 'study', label: "O'quv bo'limi", icon: 'grad', groups: [{ title: "O'quv bo'limi", items: [["Yo'nalishlar", '/directions'], ['Guruhlar', '/groups'], ['Dars jadvali', '/schedule'], ['Sertifikatlar', '/certificates'], ['Fanlar', '/settings/courses'], ['Xonalar', '/settings/rooms'], ['Talabalar', '/students']] }] },
   // 6. HR: o'qituvchilar, xodimlar davomati
   { key: 'hr', label: "HR bo'limi", icon: 'briefcase', groups: [{ title: "HR bo'limi", items: [["O'qituvchilar", '/teachers'], ['Xodimlar davomati', '/worker-attendance'], ['Xodimlar', '/settings/workers'], ['Lavozimlar', '/settings/roles']] }] },
   // 7. TEXNIK: sozlamalar, arxiv, market
@@ -53,7 +54,7 @@ export const NAV = [
 export const routes = {
   '/': dashboard, '/lids': lids,
   '/students': students, '/students/:id': studentDetail,
-  '/directions': directions, '/schedule': timetable, '/timetable': timetable, '/certificates': certificates, '/certificates/:filter': certificates, '/settings/contract': contractTemplatePage, '/groups': groups, '/groups/:id': groupDetail,
+  '/directions': directions, '/schedule': schedule, '/timetable': timetable, '/certificates': certificates, '/certificates/:filter': certificates, '/settings/contract': contractTemplatePage, '/groups': groups, '/groups/:id': groupDetail,
   '/teachers': teachers, '/teachers/:id': teacherDetail,
   '/finance/dashboard': F.financeDash, '/finance/contracts-dash': F.contractDash, '/finance/online': F.onlinePayments, '/finance/kassa': F.kassa, '/finance/payments': F.payments, '/finance/incomes': F.incomes, '/finance/expenses': F.expenses, '/finance/salaries': F.salaries, '/finance/debtors': F.debtors, '/finance/kpi': F.kpi, '/finance/bonus': F.bonusFine,
   '/settings/general': T.general, '/settings/roles': T.roles, '/settings/workers': T.workers, '/settings/rooms': T.rooms, '/settings/holidays': T.holidays, '/settings/print': T.printSettings, '/settings/payment-types': T.paymentTypes, '/settings/reasons': T.reasons, '/settings/tags': T.tags, '/settings/discount-categories': T.discountCats,

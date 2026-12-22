@@ -22,7 +22,7 @@ const st = { view: 'day', date: '', dir: 'v', zoom: 30, q: '', f: { teacher: '',
 const undoStack = [], redoStack = [];
 let rootEl = null, busy = false, dragging = false;
 // Jadval sahifasi hozir ochiqmi (sahifalar bitta umumiy konteynerda chiziladi)
-const alive = () => !!rootEl && document.body.contains(rootEl) && /^#\/(timetable|schedule)($|[/?])/.test(location.hash || "#/");
+const alive = () => !!rootEl && document.body.contains(rootEl) && /^#\/timetable($|[/?])/.test(location.hash || "#/");
 
 // ---------------------------------------------------------------- ma'lumot
 async function call(method, url, body) {
