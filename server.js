@@ -423,6 +423,37 @@ if (RESET_TOKEN && TT_STORE.setting('reset_token') !== RESET_TOKEN) {
     console.log("Dars jadvali to'liq tozalandi:", r.before.lessons, "dars o'chirildi, CRM xonalari:", r.after.rooms, '| zaxira:', file);
   } catch (e) { console.error('Tozalashda xato:', e.message); }
 }
+// Bir martalik tiklash: TT_RESTORE_ONCE=<zaxira fayl nomi, .db siz>. Faqat dars jadvali (tt_*) jadvallari zaxiradan qaytariladi,
+// CRM'ning boshqa ma'lumotlari tegilmaydi. Oldin joriy holatning zaxirasi olinadi. Har bir belgi bir marta ishlaydi.
+const RESTORE_TOKEN = String(process.env.TT_RESTORE_ONCE || '').trim().replace(/[^\w-]/g, '');
+if (RESTORE_TOKEN && TT_STORE.setting('restore_token') !== RESTORE_TOKEN) {
+  const src = path.join(BACKUP_DIR, RESTORE_TOKEN + '.db');
+  let attached = false;
+  try {
+    if (!fs.existsSync(src)) throw new Error('zaxira fayl topilmadi: ' + src);
+    const pre = path.join(BACKUP_DIR, 'before-restore-' + RESTORE_TOKEN + '.db');
+    if (!fs.existsSync(pre)) db.exec("VACUUM INTO '" + pre.replace(/'/g, "''") + "'");
+    db.exec("ATTACH DATABASE '" + src.replace(/'/g, "''") + "' AS bk"); attached = true;
+    const cols = (schema, t) => db.prepare(`PRAGMA ${schema}.table_info(${t})`).all().map(c => c.name);
+    const KEEP = ['reset_token', 'restore_token'];
+    const before = TT_STORE.one('SELECT COUNT(*) c FROM tt_lessons').c;
+    TT_STORE.tx(() => {
+      for (const t of ['tt_lesson_groups', 'tt_lesson_days', 'tt_lesson_overrides', 'tt_tolerated', 'tt_lessons', 'tt_groups', 'tt_subjects', 'tt_teachers', 'tt_rooms', 'tt_periods']) db.exec('DELETE FROM main.' + t);
+      for (const t of ['tt_rooms', 'tt_teachers', 'tt_subjects', 'tt_groups', 'tt_periods', 'tt_lessons', 'tt_lesson_groups', 'tt_lesson_days', 'tt_lesson_overrides', 'tt_tolerated']) {
+        const have = cols('bk', t); if (!have.length) continue;
+        const c = cols('main', t).filter(x => have.includes(x)).join(', ');
+        db.exec(`INSERT INTO main.${t}(${c}) SELECT ${c} FROM bk.${t}`);
+      }
+      db.prepare(`DELETE FROM main.tt_settings WHERE key NOT IN (${KEEP.map(() => '?').join(',')})`).run(...KEEP);
+      db.prepare(`INSERT INTO main.tt_settings(key, value) SELECT key, value FROM bk.tt_settings WHERE key NOT IN (${KEEP.map(() => '?').join(',')})`).run(...KEEP);
+      TT_STORE.setting('restore_token', RESTORE_TOKEN);
+    });
+    const after = TT_STORE.one('SELECT COUNT(*) c FROM tt_lessons').c;
+    TT_STORE.audit({ id: 0, name: 'Tizim (TT_RESTORE_ONCE)' }, null, 'restore', { lessons: before }, { lessons: after, from: RESTORE_TOKEN }, 'Dars jadvali zaxiradan tiklandi');
+    console.log('Dars jadvali zaxiradan tiklandi:', RESTORE_TOKEN, '| darslar:', before, '->', after, '| xonalar:', TT_STORE.one('SELECT COUNT(*) c FROM tt_rooms WHERE is_active=1').c, '| oldingi holat zaxirasi:', pre);
+  } catch (e) { console.error('Tiklashda xato:', e.message); }
+  finally { if (attached) try { db.exec('DETACH DATABASE bk'); } catch {} }
+}
 
 async function handler(req, res) {
   const url = new URL(req.url, 'http://x');
