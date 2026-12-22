@@ -491,3 +491,5 @@ div.ps-debt{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:12.5px}
 .prof-str{height:6px;border-radius:4px;background:var(--line);margin:12px 0 6px;overflow:hidden}
 .prof-str i{display:block;height:100%;width:0;transition:width .2s,background .2s}
 .prof-str.s1 i{width:25%;background:#ef4444}.prof-str.s2 i{width:50%;background:#f59e0b}.prof-str.s3 i{width:75%;background:#3b82f6}.prof-str.s4 i{width:100%;background:#16a34a}
+
+.debt-tbl tfoot tr.yr-tot th{background:#f8fafc;border-top:2px solid var(--line);font-size:13.5px}
