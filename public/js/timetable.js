@@ -298,7 +298,6 @@ function draw() {
         ${st.mode === 'time' && st.view !== 'week' ? `<label class="jx-chk"><input type="checkbox" data-fc="withLessons" ${st.f.withLessons ? 'checked' : ''}> Darsi bor xonalar</label>` : ''}
         ${anyF ? '<button class="btn sm" data-clear>Tozalash</button>' : ''}
         <span class="sp"></span>${timeTools}
-        <div class="jx-tabs box">${[['para', 'Para'], ['time', 'Vaqt']].map(([v, t]) => `<button data-mode="${v}" class="${st.mode === v ? 'active' : ''}">${t}</button>`).join('')}</div>
       </div>
     </div>
     ${P.view === 'own' ? `<p class="muted" style="margin:0 2px 8px">Faqat sizning darslaringiz ko'rsatilmoqda.${D.own && !D.own.length ? " Jadvalda sizning ismingiz topilmadi — administrator o'qituvchini bog'lashi kerak." : ''}</p>` : ''}
