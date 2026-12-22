@@ -92,7 +92,9 @@ function stats(items) {
   const mins = live.reduce((s, l) => s + (toMin(l.end) - toMin(l.start)) * (l.shownDays ? l.shownDays.length : 1), 0);
   return { lessons: live.length, students: live.reduce((s, l) => s + (Number(l.studentCount) || 0), 0), busyRooms: new Set(live.map(l => l.roomId)).size, rooms: active, occupancy: Math.round(mins / (active * work * days) * 100) };
 }
-const isConflict = it => it.day ? !!M.err.get(it.day)?.has(it.id) : (it.shownDays || it.days).some(d => M.err.get(d)?.has(it.id));
+// Ziddiyatlar ekranda ko'rsatilmaydi (foydalanuvchi qarori); yangi ziddiyatli dars baribir saqlanmaydi
+const SHOW_CONFLICTS = false;
+const isConflict = it => SHOW_CONFLICTS && (it.day ? !!M.err.get(it.day)?.has(it.id) : (it.shownDays || it.days).some(d => M.err.get(d)?.has(it.id)));
 const overCap = it => { const r = M.rooms.get(it.roomId); return r && r.capacity != null && Number(it.studentCount) > r.capacity ? r.capacity : 0; };
 
 // ---------------------------------------------------------------- dialog yordamchisi (Promise)
@@ -263,7 +265,7 @@ function draw() {
 
   // ziddiyat banneri
   let banner = '';
-  if (cl.length || capN) {
+  if (SHOW_CONFLICTS && (cl.length || capN)) {
     const n = { teacher: 0, group: 0, room: 0 }; cl.forEach(c => n[c.type]++);
     const who = joinUz([n.teacher && `${n.teacher} o'qituvchi`, n.group && `${n.group} guruh`, n.room && `${n.room} xona`].filter(Boolean));
     const where = st.view === 'day' ? (st.date === today ? 'Bugun' : `${DF[w]} kuni`) : st.view === 'week' ? 'Bu haftada' : st.view === 'month' ? 'Bu oyda' : st.view === 'sem' ? 'Semestrda' : st.view === 'odd' ? 'Toq kunlarda' : 'Juft kunlarda';
@@ -278,7 +280,7 @@ function draw() {
       ${P.export ? `<button class="btn" data-export>${ic('dl')} Eksport</button>` : ''}
       ${P.settings ? `<button class="btn" data-panel="settings">${ic('sl')} Sozlamalar</button>` : ''}
       <div class="jx-more"><button class="jx-ibtn" data-more title="Boshqa amallar" aria-label="Boshqa amallar">${ic('more')}</button><div class="jx-menu" hidden>
-        <button data-panel="conflicts">Ziddiyatlar <b>${errCount}</b></button>${P.view === 'all' ? '<button data-panel="reports">Hisobotlar</button>' : ''}${P.history ? '<button data-panel="history">O\'zgarishlar tarixi</button>' : ''}<button data-print>Chop etish</button></div></div>
+        ${SHOW_CONFLICTS ? `<button data-panel="conflicts">Ziddiyatlar <b>${errCount}</b></button>` : ''}${P.view === 'all' ? '<button data-panel="reports">Hisobotlar</button>' : ''}${P.history ? '<button data-panel="history">O\'zgarishlar tarixi</button>' : ''}<button data-print>Chop etish</button></div></div>
       ${P.edit ? `<button class="btn primary" data-add>${ic('plus')} Dars qo'shish</button>` : ''}
     </div>`;
   const tabs = `<div class="jx-tabs">${[['day', 'Kunlik'], ['week', 'Haftalik'], ['month', 'Oylik'], ['sem', 'Semestr']].map(([v, t]) => `<button data-view="${v}" class="${st.view === v ? 'active' : ''}">${t}</button>`).join('')}</div>`;
@@ -290,7 +292,7 @@ function draw() {
     rootEl.innerHTML = `<div class="jx-top"><div><h2>${title}</h2><div class="jx-subt">${sub}</div></div></div>
       <div class="jx-mtabs">${tabs}</div>
       <div class="jx-mdays">${[1, 2, 3, 4, 5, 6, 7].filter(d => d < 7 || showSun || w === 7).map(d => { const dt = addD(wk, d - 1); return `<button class="${dt === st.date ? 'active' : ''} ${dt === today ? 'today' : ''}" data-date="${dt}">${DS[d]}<b>${+dt.slice(8, 10)}</b></button>`; }).join('')}</div>
-      ${cl.length || capN ? `<div class="jx-banner ${cl.length ? '' : 'warn'} sm">${ic('warn')}<div><b>${cl.length ? `${st.date === today ? 'Bugun' : DF[w]} ${cl.length} ta ziddiyat` : `${capN} ta darsda sig'im yetmaydi`}</b></div><button class="btn sm" data-panel="conflicts">Ko'rish</button></div>` : ''}
+      ${SHOW_CONFLICTS && (cl.length || capN) ? `<div class="jx-banner ${cl.length ? '' : 'warn'} sm">${ic('warn')}<div><b>${cl.length ? `${st.date === today ? 'Bugun' : DF[w]} ${cl.length} ta ziddiyat` : `${capN} ta darsda sig'im yetmaydi`}</b></div><button class="btn sm" data-panel="conflicts">Ko'rish</button></div>` : ''}
       ${mobileHTML(items)}
       ${P.edit ? `<button class="btn primary jx-fab" data-add>${ic('plus')} Dars qo'shish</button>` : ''}`;
     return bind(items);
@@ -351,7 +353,7 @@ function weekGridHTML(items) {
 function cardP(it) {
   const p = paraOf(it); const off = offTime(it, p); const cap = overCap(it); const conf = isConflict(it);
   const wk = st.view === 'week';
-  const cls = ['jx-pc', conf ? 'conf' : '', cap && !conf ? 'cap' : '', it.status === 'tekshirilsin' ? 'chk' : '', !it.teacherId ? 'draft' : '', it.cancelled ? 'cancel' : '', it.override && !it.cancelled ? 'ov' : ''].join(' ');
+  const cls = ['jx-pc', conf ? 'conf' : '', cap && !conf ? 'cap' : '', SHOW_CONFLICTS && it.status === 'tekshirilsin' ? 'chk' : '', !it.teacherId ? 'draft' : '', it.cancelled ? 'cancel' : '', it.override && !it.cancelled ? 'ov' : ''].join(' ');
   const top = wk && st.wk.kind !== 'room' ? rName(it.roomId) : gCode(it) + (it.subgroup ? ' ' + it.subgroup : '');
   const bottom = wk && st.wk.kind === 'teacher' ? gCode(it) + '-guruh' : it.teacherId ? tShort(it.teacherId) : "o'qituvchi yo'q";
   const n = it.studentCount ?? '?'; const days = it.shownDays ? it.shownDays.map(d => DS[d]).join(', ') : '';
@@ -368,7 +370,7 @@ function footHTML(items) {
     const fr = D.rooms.filter(r => r.is_active && !used.has(r.id)).sort((a, b) => (b.capacity ?? 0) - (a.capacity ?? 0));
     free = `<div class="jx-free"><b>${st.date === D.today ? 'Bugun' : DF[wd(st.date)]} bo'sh:</b>${fr.slice(0, 8).map(r => `<span class="ch">${esc(r.name)}${r.capacity != null ? `, ${r.capacity} o'rin` : ''}</span>`).join('') || '<span class="muted">bo\'sh xona yo\'q</span>'}${fr.length > 8 ? `<span class="muted">+${fr.length - 8}</span>` : ''}</div>`;
   }
-  return `<div class="jx-pfoot">${free}<div class="jx-legend"><span class="lc"><i></i>Ziddiyat: bir vaqtda ikki dars</span><span class="lw"><i></i>Sig'imdan oshgan</span><span class="lk"><i></i>Tekshirilsin (uzuq chiziq)</span><span class="muted">${P.edit ? "Darsni suring yoki bo'sh katakni bosing · tahrirlash uchun 2 marta bosing" : "Darsni ko'rish uchun 2 marta bosing"}</span></div></div>`;
+  return `<div class="jx-pfoot">${free}<div class="jx-legend"><span class="lw"><i></i>Sig'imdan oshgan</span><span class="muted">${P.edit ? "Darsni suring yoki bo'sh katakni bosing · tahrirlash uchun 2 marta bosing" : "Darsni ko'rish uchun 2 marta bosing"}</span></div></div>`;
 }
 // Mobil: tanlangan para bo'yicha xonalar ro'yxati
 function mobileHTML(items) {
@@ -406,7 +408,7 @@ function calFootHTML(items) {
   const col2 = st.wk.kind === 'teacher' ? 'Guruh' : "O'qituvchi";
   return `<div class="jx-pfoot">${rows.length ? `<div class="jx-sumt"><b>${st.view === 'sem' ? 'Semestr' : 'Oy'} bo'yicha jami:</b> ${live.length} ta dars, ${Math.round(live.reduce((a, i) => a + toMin(i.end) - toMin(i.start), 0) / 60)} soat</div>
     <table class="tbl jx-sum"><thead><tr><th>Fan</th><th>${col2}</th><th>Darslar</th><th>Soat</th></tr></thead><tbody>${rows.map(x => `<tr><td>${esc(subj(x.it.subjectId))}</td><td>${esc(st.wk.kind === 'teacher' ? gCode(x.it) + '-guruh' : tName(x.it.teacherId) || '—')}</td><td>${x.n}</td><td>${Math.round(x.min / 6) / 10}</td></tr>`).join('')}</tbody></table>` : '<span class="muted">Bu davrda dars yo\'q</span>'}
-    <div class="jx-legend"><span class="lc"><i></i>Ziddiyat</span><span class="lw"><i></i>Sig'imdan oshgan</span><span class="muted">Raqam — para. Sanani bossangiz, o'sha kun ochiladi; darsni 2 marta bosib tahrirlang</span></div></div>`;
+    <div class="jx-legend"><span class="lw"><i></i>Sig'imdan oshgan</span><span class="muted">Raqam — para. Sanani bossangiz, o'sha kun ochiladi; darsni 2 marta bosib tahrirlang</span></div></div>`;
 }
 // Yangi dars: joriy ko'rinishdan kun, para, xona/guruh oldindan to'ldiriladi
 function newLesson(pre = {}) {
@@ -535,7 +537,7 @@ function cardHTML(it, style) {
   const days = it.shownDays ? it.shownDays.map(d => DS[d]).join(', ') : '';
   const tip = [lessonLabel(it), tName(it.teacherId) || "O'qituvchi biriktirilmagan", `${it.start}–${it.end}`, rName(it.roomId), `${it.studentCount ?? '?'} o'quvchi`, it.status === 'tekshirilsin' ? 'Holat: tekshirilsin (importdagi kesishuv)' : '', it.override ? `Bir martalik: ${it.override.reason || ''}` : ''].filter(Boolean).join('\n');
   return `<div class="${cls}" data-id="${it.id}" data-day="${it.day || ''}" style="${style};--c:${col}" title="${esc(tip)}">
-    <div class="jx-c1"><b>${esc(gCode(it))}</b>${it.subgroup ? `<span class="jx-sub">${it.subgroup}</span>` : ''}${cap ? `<span class="jx-cap" title="Sig'imdan oshgan: ${it.studentCount}/${cap}">⚠ ${it.studentCount}/${cap}</span>` : ''}${it.status === 'tekshirilsin' ? '<span class="jx-tag">tekshirilsin</span>' : ''}${it.override ? `<span class="jx-tag ov">${it.cancelled ? 'bekor' : '1 kunlik'}</span>` : ''}${days ? `<span class="jx-dt">${days}</span>` : ''}</div>
+    <div class="jx-c1"><b>${esc(gCode(it))}</b>${it.subgroup ? `<span class="jx-sub">${it.subgroup}</span>` : ''}${cap ? `<span class="jx-cap" title="Sig'imdan oshgan: ${it.studentCount}/${cap}">⚠ ${it.studentCount}/${cap}</span>` : ''}${SHOW_CONFLICTS && it.status === 'tekshirilsin' ? '<span class="jx-tag">tekshirilsin</span>' : ''}${it.override ? `<span class="jx-tag ov">${it.cancelled ? 'bekor' : '1 kunlik'}</span>` : ''}${days ? `<span class="jx-dt">${days}</span>` : ''}</div>
     <div class="jx-c2">${esc(subj(it.subjectId))}</div>
     <div class="jx-c3">${it.teacherId ? esc(tShort(it.teacherId)) : "<i>o'qituvchi yo'q</i>"}</div>
     <div class="jx-c4"><span data-time>${it.start}–${it.end}</span> · 👥${it.studentCount ?? '?'}${it.passed != null ? ` · ✓${it.passed}` : ''}${where ? ' · ' + esc(where) : ''}</div>
@@ -724,7 +726,7 @@ function lessonModal(l, pre = {}, inst = null) {
     clearTimeout(ov._ct); ov._ct = setTimeout(async () => {
       const r = await call('POST', '/api/lessons/check', { id: l?.id, lesson: read(ov) }); const box = ov.querySelector('[data-check]'); if (!box || !r.ok) return;
       const j = r.j; const okb2 = ov.querySelector('[data-ok]'); if (okb2) { const blocked = j.invalid.length || j.conflicts.length; okb2.disabled = !!blocked; okb2.title = j.conflicts.length ? 'Bu vaqtda band — saqlab bo\'lmaydi' : ''; }
-      box.innerHTML = [...j.invalid.map(x => `<div class="bad">${esc(x)}</div>`), ...j.conflicts.map(c => `<div class="bad"><b>${BUSY_T[c.code] || c.code}:</b> ${esc(c.message)}</div>`), ...j.known.map(c => `<div class="warn"><b>${c.code}</b> ${esc(c.message)} <small>(importdan qolgan, tekshirilsin)</small></div>`), ...j.warnings.map(w => `<div class="warn"><b>${w.code}</b> ${esc(w.message)}${w.link && D.perms.settings ? ' <a href="#" data-gosettings>Sozlamalar</a>' : ''}</div>`)].join('') || (ro ? '' : '<div class="ok">Ziddiyat yo\'q</div>');
+      box.innerHTML = [...j.invalid.map(x => `<div class="bad">${esc(x)}</div>`), ...j.conflicts.map(c => `<div class="bad"><b>${BUSY_T[c.code] || c.code}:</b> ${esc(c.message)}</div>`), ...(SHOW_CONFLICTS ? j.known : []).map(c => `<div class="warn"><b>${c.code}</b> ${esc(c.message)} <small>(importdan qolgan, tekshirilsin)</small></div>`), ...j.warnings.map(w => `<div class="warn"><b>${w.code}</b> ${esc(w.message)}${w.link && D.perms.settings ? ' <a href="#" data-gosettings>Sozlamalar</a>' : ''}</div>`)].join('') || (ro ? '' : '<div class="ok">Ziddiyat yo\'q</div>');
       box.querySelector('[data-gosettings]')?.addEventListener('click', e => { e.preventDefault(); m.close(); settingsPanel(); });
     }, 250);
   };
