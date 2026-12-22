@@ -71,7 +71,7 @@ export function students(root) {
       { label: 'LC-UP guruh', render: r => esc(r.lcupGroup || '—'), csv: r => r.lcupGroup || '' },
       { label: 'Guruhlar', render: r => r._g.map(e => `<span class="tagc" title="${esc(e.status)}">${esc(e.group.name.split('|')[0].trim())} | ${esc(nameOf('directions', e.group.directionId))}${e.status === 'Sinov' ? ' (sinov)' : ''}</span>`).join('') || '<span class="muted">—</span>' },
       { label: 'Balans', num: true, sort: r => r.balance, render: r => balHTML(r.balance), csv: r => r.balance },
-      { label: '', render: r => `<button class="btn sm" data-del="${r.id}" title="Arxivga">${ico('trash')}</button>`, csv: () => '' },
+      { label: '', render: r => `<span style="display:inline-flex;gap:6px"><button class="btn sm" data-sed="${r.id}" title="Tahrirlash">${ico('edit')}</button><button class="btn sm" data-del="${r.id}" title="Arxivga">${ico('trash')}</button></span>`, csv: () => '' },
     ];
     const sel = (key, label, opts) => `<select data-f="${key}"><option value="">${label}</option>${opts.map(o => `<option value="${esc(o.value)}" ${String(st[key]) === String(o.value) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`;
     root.innerHTML = `<div class="page-head"><h2>Talabalar ro'yxati</h2><div class="sp"></div>
@@ -94,6 +94,7 @@ export function students(root) {
     root.querySelector('[data-sms]').onclick = () => smsModal(rows);
     root.querySelector('[data-add]').onclick = () => editModal({ col: 'students', title: "Yangi talaba qo'shish", fields: studentFields(), transform: studentTransform, size: 'lg', rec: { balance: 0, coins: 0, crystals: 0 }, after: s => { location.hash = '#/students/' + s.id; } });
     root.querySelectorAll('[data-pay]').forEach(b => b.onclick = e => { e.stopPropagation(); payModal({ studentId: Number(b.dataset.pay), after: draw }); });
+    root.querySelectorAll('[data-sed]').forEach(b => b.onclick = e => { e.stopPropagation(); const rec = by('students', Number(b.dataset.sed)); if (rec) editModal({ col: 'students', title: 'Talabani tahrirlash', fields: studentFields(), transform: (d, r) => studentTransform({ ...d, id: r.id }), rec, size: 'lg', after: draw }); });
     root.querySelectorAll('[data-del]').forEach(b => b.onclick = e => { e.stopPropagation(); confirmBox("Talaba arxivga o'tkaziladi", async () => { await archive('students', b.dataset.del); for (const en of S.data.enrollments.filter(x => x.studentId === Number(b.dataset.del))) await archive('enrollments', en.id); draw(); }); });
     root.querySelectorAll('[data-rowid]').forEach(tr => tr.onclick = e => { if (e.target.closest('button,a')) return; location.hash = '#/students/' + tr.dataset.rowid; });
   };
