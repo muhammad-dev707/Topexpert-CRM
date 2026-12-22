@@ -54,7 +54,7 @@ export const NAV = [
 export const routes = {
   '/': dashboard, '/lids': lids,
   '/students': students, '/students/:id': studentDetail,
-  '/directions': directions, '/schedule': schedule, '/timetable': timetable, '/certificates': certificates, '/certificates/:filter': certificates, '/settings/contract': contractTemplatePage, '/groups': groups, '/groups/:id': groupDetail,
+  '/directions': directions, '/schedule': timetable, '/timetable': timetable, '/schedule-old': schedule, '/certificates': certificates, '/certificates/:filter': certificates, '/settings/contract': contractTemplatePage, '/groups': groups, '/groups/:id': groupDetail,
   '/teachers': teachers, '/teachers/:id': teacherDetail,
   '/finance/dashboard': F.financeDash, '/finance/contracts-dash': F.contractDash, '/finance/online': F.onlinePayments, '/finance/kassa': F.kassa, '/finance/payments': F.payments, '/finance/incomes': F.incomes, '/finance/expenses': F.expenses, '/finance/salaries': F.salaries, '/finance/debtors': F.debtors, '/finance/kpi': F.kpi, '/finance/bonus': F.bonusFine,
   '/settings/general': T.general, '/settings/roles': T.roles, '/settings/workers': T.workers, '/settings/rooms': T.rooms, '/settings/holidays': T.holidays, '/settings/print': T.printSettings, '/settings/payment-types': T.paymentTypes, '/settings/reasons': T.reasons, '/settings/tags': T.tags, '/settings/discount-categories': T.discountCats,

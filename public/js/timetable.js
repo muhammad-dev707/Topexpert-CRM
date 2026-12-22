@@ -18,11 +18,11 @@ const LANE = { v: 150, h: 58 }, GUT = { v: 74, h: 170 };
 const ACTIONS = { create: "Qo'shildi", move: "Ko'chirildi", resize: 'Davomiylik', edit: 'Tahrirlandi', split: 'Kunga ajratildi', archive: "O'chirildi", restore: 'Tiklandi', undo: 'Bekor qilindi (Ctrl+Z)', redo: 'Qayta bajarildi', override: 'Bir martalik almashtirish', override_delete: "Almashtirish o'chirildi" };
 
 let D = null; const M = {};
-const st = { view: 'day', date: '', dir: 'v', zoom: 30, q: '', f: { teacher: '', room: '', subject: '', floor: '', shift: '', withLessons: false, onlyConflicts: false }, wk: { kind: 'group', id: '' } };
+const st = { view: 'day', date: '', dir: 'v', zoom: 30, q: '', f: { teacher: '', room: '', subject: '', floor: '', shift: '', withLessons: false, onlyConflicts: false }, wk: { kind: 'group', id: '' }, mode: 'para', mPara: 0 };
 const undoStack = [], redoStack = [];
 let rootEl = null, busy = false, dragging = false;
 // Jadval sahifasi hozir ochiqmi (sahifalar bitta umumiy konteynerda chiziladi)
-const alive = () => !!rootEl && document.body.contains(rootEl) && /^#\/timetable($|[/?])/.test(location.hash || "#/");
+const alive = () => !!rootEl && document.body.contains(rootEl) && /^#\/(timetable|schedule)($|[/?])/.test(location.hash || "#/");
 
 // ---------------------------------------------------------------- ma'lumot
 async function call(method, url, body) {
@@ -148,50 +148,280 @@ async function applyChange(l, changes, action, ctxDays, scopeForced) {
   } finally { busy = false; draw(); }
 }
 
+// ---------------------------------------------------------------- yangi dizayn: yordamchilar
+const OY = ['', 'yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+const longDate = d => `${+d.slice(8, 10)}-${OY[+d.slice(5, 7)]}`;
+const IC = {
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+  dl: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
+  sl: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  warn: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  l: '<path d="m15 18-6-6 6-6"/>', r: '<path d="m9 18 6-6-6-6"/>',
+};
+const ic = n => `<svg class="jx-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+const narrow = () => window.innerWidth < 700;
+const PER = () => [...D.periods].sort((a, b) => toMin(a.start_time) - toMin(b.start_time));
+// Dars qaysi paraga tushadi: eng ko'p ustma-ust tushgani, bo'lmasa boshlanishi eng yaqini
+function paraOf(l) {
+  const s = toMin(l.start), e = toMin(l.end); let best = null, bv = -Infinity;
+  for (const p of PER()) { const a = toMin(p.start_time), b = toMin(p.end_time); const o = Math.min(e, b) - Math.max(s, a); const v = o > 0 ? o : -Math.abs(s - a) - 1; if (v > bv) { bv = v; best = p; } }
+  return best || { number: 0, start_time: l.start, end_time: l.end };
+}
+// Para vaqtidan farq qilsa — kartada ko'k rangda ko'rsatiladi
+const offTime = (l, p) => l.start !== p.start_time ? l.start : l.end !== p.end_time ? '~' + l.end : '';
+function curPara(date = st.date) {
+  if (date !== D.today) return null; const n = tashNowMin();
+  return PER().find(p => toMin(p.start_time) <= n && n <= toMin(p.end_time)) || null;
+}
+const nextPara = () => { const n = tashNowMin(); return curPara(D.today) || PER().find(p => toMin(p.start_time) > n) || PER()[0]; };
+const TYPE_TXT = { teacher: "o'qituvchi", room: 'xona', group: 'guruh' };
+// Ziddiyatlar «bir sabab — bitta karta»: bir o'qituvchi/xona/guruh, bir kun, bir-biriga ulangan darslar
+function clusters(pred = () => true) {
+  const out = new Map();
+  for (const c of D.conflicts) {
+    if (c.level !== 'error' || !pred(c)) continue;
+    const a = M.les.get(c.lessons[0]), b = M.les.get(c.lessons[1]); if (!a || !b) continue;
+    const ent = c.type === 'teacher' ? a.teacherId : c.type === 'room' ? a.roomId : a.groupIds.find(g => b.groupIds.includes(g));
+    const k = `${c.type}|${ent}|${c.day}`;
+    let g = out.get(k); if (!g) out.set(k, g = { type: c.type, ent, day: c.day, sets: [] });
+    const hit = g.sets.filter(s => s.has(a.id) || s.has(b.id));
+    const ns = new Set([a.id, b.id, ...hit.flatMap(s => [...s])]);
+    g.sets = g.sets.filter(s => !hit.includes(s)); g.sets.push(ns);
+  }
+  const res = [];
+  for (const g of out.values()) for (const s of g.sets) {
+    const ls = [...s].map(id => M.les.get(id)).sort((x, y) => toMin(x.start) - toMin(y.start) || x.id - y.id);
+    const who = g.type === 'teacher' ? tName(g.ent) || "O'qituvchi" : g.type === 'room' ? rName(g.ent) : (M.groups.get(g.ent)?.code || '?') + '-guruh';
+    res.push({ type: g.type, ent: g.ent, day: g.day, lessons: ls, who, para: paraOf(ls[0]) });
+  }
+  return res.sort((x, y) => x.day - y.day || toMin(x.lessons[0].start) - toMin(y.lessons[0].start));
+}
+const joinUz = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' va ' + a[a.length - 1] : a[0] || '';
+const tipOf = it => [lessonLabel(it), tName(it.teacherId) || "O'qituvchi biriktirilmagan", `${it.start}–${it.end}`, rName(it.roomId), `${it.studentCount ?? '?'} o'quvchi`, it.status === 'tekshirilsin' ? 'Holat: tekshirilsin (importdagi kesishuv)' : '', it.override ? `Bir martalik: ${it.override.reason || ''}` : ''].filter(Boolean).join('\n');
+
+// Oddiy yon panel (o'ngdan chiqadi). Qaytaradi: { el, close } — modal() bilan bir xil
+function drawer({ title, sub = '', body, foot = '' }) {
+  const ov = document.createElement('div'); ov.className = 'overlay jx-dov';
+  ov.innerHTML = `<aside class="jx-drawer" role="dialog" aria-label="${esc(title)}"><header><div><h3>${title}</h3>${sub ? `<small>${sub}</small>` : ''}</div><button class="x" data-close aria-label="Yopish">&times;</button></header><div class="jx-dbody">${body}</div>${foot ? `<footer>${foot}</footer>` : ''}</aside>`;
+  const onEsc = e => { if (e.key === 'Escape' && document.querySelectorAll('.overlay').length && document.querySelector('.overlay:last-of-type') === ov) close(); };
+  const close = () => { ov.remove(); document.removeEventListener('keydown', onEsc); };
+  ov.addEventListener('mousedown', e => { if (e.target === ov) close(); });
+  ov.querySelectorAll('[data-close]').forEach(b => b.onclick = close);
+  document.addEventListener('keydown', onEsc);
+  document.body.appendChild(ov);
+  return { el: ov, close };
+}
+
 // ---------------------------------------------------------------- chizish
 function draw() {
   if (!alive()) return;
-  const P = D.perms; const p = params(); const items = viewItems(p); const s = stats(items);
-  const today = D.today; if (!st.date) st.date = today;
-  const wk = monday(st.date);
-  const sel = (key, list, all) => `<select data-f="${key}"><option value="">${all}</option>${list.map(([v, t]) => `<option value="${v}" ${String(st.f[key]) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-  const floors = [...new Set(D.rooms.map(r => r.floor ?? '-'))].sort();
+  const P = D.perms; const today = D.today; if (!st.date) st.date = today;
   const roomsSorted = [...D.rooms].sort((a, b) => (a.floor ?? 99) - (b.floor ?? 99) || a.name.localeCompare(b.name, 'uz', { numeric: true }));
-  const errCount = D.conflicts.filter(c => c.level === 'error').length;
   const wkList = st.wk.kind === 'group' ? D.groups.map(g => [g.id, g.code + '-guruh']) : st.wk.kind === 'teacher' ? D.teachers.map(t => [t.id, t.full_name]) : roomsSorted.map(r => [r.id, r.name]);
   if (st.view === 'week' && (!st.wk.id || !wkList.some(([v]) => String(v) === String(st.wk.id)))) st.wk.id = wkList[0] ? String(wkList[0][0]) : '';
-  rootEl.innerHTML = `<div class="page-head jx-head-bar"><h2>Dars jadvali</h2>
-      <div class="seg">${[['day', 'Kunlik'], ['odd', 'Toq kunlar'], ['even', 'Juft kunlar'], ['week', 'Haftalik']].map(([v, t]) => `<button data-view="${v}" class="${st.view === v ? 'active' : ''}">${t}</button>`).join('')}</div>
-      <div class="sp"></div>
-      ${P.edit ? `<button class="btn" data-undo title="Bekor qilish (Ctrl+Z)" ${undoStack.length ? '' : 'disabled'}>↶</button><button class="btn" data-redo title="Qayta bajarish (Ctrl+Shift+Z)" ${redoStack.length ? '' : 'disabled'}>↷</button>` : ''}
-      <button class="btn ${errCount ? 'jx-bad' : ''}" data-panel="conflicts">Ziddiyatlar <b>${errCount}</b></button>
-      ${P.view === 'all' ? '<button class="btn" data-panel="reports">Hisobotlar</button>' : ''}
-      ${P.history ? '<button class="btn" data-panel="history">Tarix</button>' : ''}
-      ${P.settings ? '<button class="btn" data-panel="settings">Sozlamalar</button>' : ''}
-      ${P.export ? '<button class="btn" data-export>Excel</button>' : ''}<button class="btn" data-print>Chop etish</button>
-    </div>
-    <div class="card jx-tools">
-      ${st.view === 'day' ? `<div class="jx-days"><button class="btn sm" data-wk="-7" title="Oldingi hafta">‹</button>${[1, 2, 3, 4, 5, 6, 7].map(d => { const dt = addD(wk, d - 1); return `<button class="jx-day ${dt === st.date ? 'active' : ''} ${dt === today ? 'today' : ''}" data-date="${dt}"><b>${DS[d]}</b><small>${ddmm(dt)}</small></button>`; }).join('')}<button class="btn sm" data-wk="7" title="Keyingi hafta">›</button><button class="btn sm" data-date="${today}">Bugun</button><input type="date" data-pick value="${st.date}"></div>` : ''}
-      ${st.view === 'week' ? `<div class="jx-days"><div class="seg">${[['group', 'Guruh'], ['teacher', "O'qituvchi"], ['room', 'Xona']].map(([v, t]) => `<button data-wkind="${v}" class="${st.wk.kind === v ? 'active' : ''}">${t}</button>`).join('')}</div><select data-wid>${wkList.map(([v, t]) => `<option value="${v}" ${String(v) === String(st.wk.id) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>` : ''}
-      <div class="jx-filters">
-        <input type="search" data-q placeholder="Guruh, fan yoki o'qituvchi…" value="${esc(st.q)}">
-        ${P.view === 'all' ? sel('teacher', D.teachers.map(t => [t.id, t.full_name]), "Barcha o'qituvchilar") : ''}
-        ${sel('room', roomsSorted.map(r => [r.id, r.name]), 'Barcha xonalar')}
-        ${sel('subject', D.subjects.map(x => [x.id, x.name]), 'Barcha fanlar')}
-        ${sel('floor', floors.map(f => [f, f === '-' ? 'Qavatsiz (zallar)' : f + '-qavat']), 'Barcha qavatlar')}
-        ${sel('shift', [[1, '1-smena'], [2, '2-smena']], 'Barcha smenalar')}
-        <label class="jx-chk"><input type="checkbox" data-fc="withLessons" ${st.f.withLessons ? 'checked' : ''}> Faqat darsi bor xonalar</label>
-        <label class="jx-chk"><input type="checkbox" data-fc="onlyConflicts" ${st.f.onlyConflicts ? 'checked' : ''}> Faqat ziddiyatlar</label>
-        <button class="btn sm" data-clear>Tozalash</button>
-        <span class="sp"></span>
-        <div class="seg sm">${[['v', 'Vertikal'], ['h', 'Gorizontal']].map(([v, t]) => `<button data-dir="${v}" class="${st.dir === v ? 'active' : ''}">${t}</button>`).join('')}</div>
-        <div class="seg sm">${[[15, '15 daq'], [30, '30 daq'], [60, '1 soat']].map(([v, t]) => `<button data-zoom="${v}" class="${st.zoom === v ? 'active' : ''}">${t}</button>`).join('')}</div>
+  const p = params(); const items = viewItems(p); const s = stats(items);
+  const wk = monday(st.date), w = wd(st.date);
+  const fsel = (key, list, label) => `<select data-f="${key}" class="${st.f[key] ? 'on' : ''}" aria-label="${label}"><option value="">${label}</option>${list.map(([v, t]) => `<option value="${v}" ${String(st.f[key]) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  const floors = [...new Set(D.rooms.map(r => r.floor ?? '-'))].sort();
+  const errCount = D.conflicts.filter(c => c.level === 'error').length;
+  const wkName = wkList.find(([v]) => String(v) === String(st.wk.id))?.[1] || '';
+  const ids = new Set(items.map(i => i.id));
+  const set = st.view === 'odd' ? [1, 3, 5] : st.view === 'even' ? [2, 4, 6] : null;
+  const pred = st.view === 'day' ? c => c.day === w : st.view === 'week' ? c => c.lessons.some(i => ids.has(i)) : c => set.includes(c.day);
+  const cl = clusters(pred);
+  const capN = st.view === 'day' ? items.filter(i => !i.cancelled && overCap(i)).length : new Set(D.conflicts.filter(c => c.code === 'Z-04' && pred(c) && (st.view !== 'week' || ids.has(c.lessons[0]))).map(c => c.lessons[0] + ':' + c.day)).size;
+
+  // sarlavha
+  let title = 'Dars jadvali', sub;
+  const ends = addD(wk, 5);
+  if (st.view === 'day') sub = `${DF[w]}, ${longDate(st.date)}: ${s.lessons} ta dars, ${s.students} o'quvchi, ${s.rooms} xonadan ${s.busyRooms} tasi band`;
+  else if (st.view === 'week') { title = `${esc(wkName)}, haftalik jadval`; const g = st.wk.kind === 'group' ? M.groups.get(+st.wk.id) : null; sub = `${wk.slice(5, 7) === ends.slice(5, 7) ? +wk.slice(8, 10) : longDate(wk)}–${longDate(ends)}, ${s.lessons} ta dars${g?.student_count != null ? `, ${g.student_count} o'quvchi` : ''}`; }
+  else sub = `${st.view === 'odd' ? 'Toq kunlar (Du, Chor, Ju)' : 'Juft kunlar (Se, Pay, Sha)'}: ${s.lessons} ta dars, ${s.busyRooms} xona band`;
+
+  // ziddiyat banneri
+  let banner = '';
+  if (cl.length || capN) {
+    const n = { teacher: 0, group: 0, room: 0 }; cl.forEach(c => n[c.type]++);
+    const who = joinUz([n.teacher && `${n.teacher} o'qituvchi`, n.group && `${n.group} guruh`, n.room && `${n.room} xona`].filter(Boolean));
+    const where = st.view === 'day' ? (st.date === today ? 'Bugun' : `${DF[w]} kuni`) : st.view === 'week' ? 'Bu haftada' : st.view === 'odd' ? 'Toq kunlarda' : 'Juft kunlarda';
+    const one = st.view === 'week' && cl.length === 1 ? cl[0] : null;
+    const head = one ? `${DF[one.day]} ${one.para.number}-parada ${one.lessons.length} ta dars ustma-ust` : cl.length ? `${where} ${cl.length} ta ziddiyat bor` : `${where} ${capN} ta darsda sig'im yetmaydi`;
+    const txt = one ? `${esc(one.who)} bir vaqtda ${one.lessons.length} ta darsga qo'yilgan: ${one.lessons.map(l => `${esc(gCode(l))} (${l.start})`).join(', ')}.` : (cl.length ? `${who} bir vaqtda bir nechta darsga qo'yilgan.` : 'Guruhdagi o\'quvchilar xonaga sig\'maydi.') + (cl.length && capN ? ` Yana ${capN} ta darsda xona sig'imi yetmaydi.` : '');
+    banner = `<div class="jx-banner ${cl.length ? '' : 'warn'}" role="status">${ic('warn')}<div><b>${head}</b><small>${txt}</small></div>${one && P.edit ? `<button class="btn" data-bfix="${one.lessons[one.lessons.length - 1].id}" data-bday="${one.day}">${ic('arrow')} Ko'chirish</button>` : `<button class="btn" data-panel="conflicts">${ic('arrow')} Ko'rib chiqish</button>`}</div>`;
+  }
+
+  const acts = `<div class="jx-acts">
+      ${P.edit ? `<button class="jx-ibtn" data-undo title="Bekor qilish (Ctrl+Z)" aria-label="Bekor qilish" ${undoStack.length ? '' : 'disabled'}>${ic('undo')}</button><button class="jx-ibtn" data-redo title="Qayta bajarish (Ctrl+Shift+Z)" aria-label="Qayta bajarish" ${redoStack.length ? '' : 'disabled'}>${ic('redo')}</button>` : ''}
+      ${P.export ? `<button class="btn" data-export>${ic('dl')} Eksport</button>` : ''}
+      ${P.settings ? `<button class="btn" data-panel="settings">${ic('sl')} Sozlamalar</button>` : ''}
+      <div class="jx-more"><button class="jx-ibtn" data-more title="Boshqa amallar" aria-label="Boshqa amallar">${ic('more')}</button><div class="jx-menu" hidden>
+        <button data-panel="conflicts">Ziddiyatlar <b>${errCount}</b></button>${P.view === 'all' ? '<button data-panel="reports">Hisobotlar</button>' : ''}${P.history ? '<button data-panel="history">O\'zgarishlar tarixi</button>' : ''}<button data-print>Chop etish</button></div></div>
+      ${P.edit ? `<button class="btn primary" data-add>${ic('plus')} Dars qo'shish</button>` : ''}
+    </div>`;
+  const tabs = `<div class="jx-tabs">${[['day', 'Kunlik'], ['odd', 'Toq kunlar'], ['even', 'Juft kunlar'], ['week', 'Haftalik']].map(([v, t]) => `<button data-view="${v}" class="${st.view === v ? 'active' : ''}">${t}</button>`).join('')}</div>`;
+  const showSun = D.lessons.some(l => l.days.includes(7));
+  const dayNav = `<div class="jx-dnav"><button class="jx-nav" data-wk="-7" title="Oldingi hafta" aria-label="Oldingi hafta">${ic('l')}</button>${[1, 2, 3, 4, 5, 6, 7].filter(d => d < 7 || showSun || w === 7).map(d => { const dt = addD(wk, d - 1); return `<button class="jx-dd ${dt === st.date ? 'active' : ''} ${dt === today ? 'today' : ''}" data-date="${dt}">${DS[d]} <b>${+dt.slice(8, 10)}</b></button>`; }).join('')}<button class="jx-nav" data-wk="7" title="Keyingi hafta" aria-label="Keyingi hafta">${ic('r')}</button>${monday(today) !== wk ? `<button class="btn sm" data-date="${today}">Bugun</button>` : ''}</div>`;
+
+  // mobil: kunlik ro'yxat (para bo'yicha)
+  if (narrow() && st.view === 'day' && st.mode === 'para') {
+    rootEl.innerHTML = `<div class="jx-top"><div><h2>${title}</h2><div class="jx-subt">${sub}</div></div></div>
+      <div class="jx-mtabs">${tabs}</div>
+      <div class="jx-mdays">${[1, 2, 3, 4, 5, 6, 7].filter(d => d < 7 || showSun || w === 7).map(d => { const dt = addD(wk, d - 1); return `<button class="${dt === st.date ? 'active' : ''} ${dt === today ? 'today' : ''}" data-date="${dt}">${DS[d]}<b>${+dt.slice(8, 10)}</b></button>`; }).join('')}</div>
+      ${cl.length || capN ? `<div class="jx-banner ${cl.length ? '' : 'warn'} sm">${ic('warn')}<div><b>${cl.length ? `${st.date === today ? 'Bugun' : DF[w]} ${cl.length} ta ziddiyat` : `${capN} ta darsda sig'im yetmaydi`}</b></div><button class="btn sm" data-panel="conflicts">Ko'rish</button></div>` : ''}
+      ${mobileHTML(items)}
+      ${P.edit ? `<button class="btn primary jx-fab" data-add>${ic('plus')} Dars qo'shish</button>` : ''}`;
+    return bind(items);
+  }
+
+  const timeTools = st.mode === 'time' ? `<div class="jx-tabs box sm">${[['v', 'Vertikal'], ['h', 'Gorizontal']].map(([v, t]) => `<button data-dir="${v}" class="${st.dir === v ? 'active' : ''}">${t}</button>`).join('')}</div><div class="jx-tabs box sm">${[[15, '15 daq'], [30, '30 daq'], [60, '1 soat']].map(([v, t]) => `<button data-zoom="${v}" class="${st.zoom === v ? 'active' : ''}">${t}</button>`).join('')}</div>` : '';
+  const anyF = st.q || Object.values(st.f).some(Boolean);
+  rootEl.innerHTML = `<div class="jx-top"><div><h2>${title}</h2><div class="jx-subt">${sub}</div></div><span class="sp"></span>${acts}</div>
+    ${banner}
+    <div class="jx-fcard">
+      <div class="jx-r">${tabs}<span class="sp"></span>
+        ${st.view === 'day' ? dayNav : ''}
+        ${st.view === 'week' ? `<div class="jx-tabs box">${[['group', 'Guruh'], ['teacher', "O'qituvchi"], ['room', 'Xona']].map(([v, t]) => `<button data-wkind="${v}" class="${st.wk.kind === v ? 'active' : ''}">${t}</button>`).join('')}</div><select data-wid aria-label="Tanlang">${wkList.map(([v, t]) => `<option value="${v}" ${String(v) === String(st.wk.id) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
+      </div>
+      <div class="jx-r">
+        <label class="jx-search">${ic('search')}<input type="search" data-q placeholder="Guruh, fan, o'qituvchi" value="${esc(st.q)}" aria-label="Qidirish"></label>
+        ${P.view === 'all' && !(st.view === 'week' && st.wk.kind === 'teacher') ? fsel('teacher', D.teachers.map(t => [t.id, t.full_name]), "O'qituvchi") : ''}
+        ${st.view === 'week' && st.wk.kind === 'room' ? '' : fsel('room', roomsSorted.map(r => [r.id, r.name]), 'Xona')}
+        ${fsel('subject', D.subjects.map(x => [x.id, x.name]), 'Fan')}
+        ${st.view === 'week' ? '' : fsel('floor', floors.map(f => [f, f === '-' ? 'Zallar' : f + '-qavat']), 'Qavat')}
+        ${fsel('shift', [[1, '1-smena'], [2, '2-smena']], 'Smena')}
+        ${st.f.onlyConflicts ? `<button class="jx-tg" data-untg="onlyConflicts">Faqat ziddiyatlar ✕</button>` : ''}
+        ${st.mode === 'time' && st.view !== 'week' ? `<label class="jx-chk"><input type="checkbox" data-fc="withLessons" ${st.f.withLessons ? 'checked' : ''}> Darsi bor xonalar</label>` : ''}
+        ${anyF ? '<button class="btn sm" data-clear>Tozalash</button>' : ''}
+        <span class="sp"></span>${timeTools}
+        <div class="jx-tabs box">${[['para', 'Para'], ['time', 'Vaqt']].map(([v, t]) => `<button data-mode="${v}" class="${st.mode === v ? 'active' : ''}">${t}</button>`).join('')}</div>
       </div>
     </div>
-    ${P.view === 'own' ? `<p class="muted" style="margin:8px 2px">Faqat sizning darslaringiz ko'rsatilmoqda.${D.own && !D.own.length ? " Jadvalda sizning ismingiz topilmadi — administrator o'qituvchini bog'lashi kerak." : ''}</p>` : ''}
-    <div class="jx-grid-wrap">${gridHTML(items)}</div>
-    <div class="jx-foot"><span><b>${s.lessons}</b> dars</span><span><b>${s.students}</b> o'quvchi</span><span><b>${s.busyRooms}</b>/${s.rooms} xona band</span><span>O'rtacha bandlik <b>${s.occupancy}%</b></span>${st.view === 'day' ? `<span class="muted">${DF[wd(st.date)]}, ${ddmm(st.date)}</span>` : ''}${P.edit ? '<span class="muted">Tahrirlash — darsni 2 marta bosing · surish va chetidan tortish mumkin · bo\'sh joyni 2 marta bosib dars qo\'shing</span>' : ''}</div>`;
+    ${P.view === 'own' ? `<p class="muted" style="margin:0 2px 8px">Faqat sizning darslaringiz ko'rsatilmoqda.${D.own && !D.own.length ? " Jadvalda sizning ismingiz topilmadi — administrator o'qituvchini bog'lashi kerak." : ''}</p>` : ''}
+    <div class="jx-grid-wrap">${st.mode === 'para' ? (st.view === 'week' ? weekGridHTML(items) : paraGridHTML(items)) : gridHTML(items)}</div>
+    ${st.mode === 'para' ? footHTML(items) : `<div class="jx-foot"><span><b>${s.lessons}</b> dars</span><span><b>${s.students}</b> o'quvchi</span><span><b>${s.busyRooms}</b>/${s.rooms} xona band</span><span>O'rtacha bandlik <b>${s.occupancy}%</b></span>${P.edit ? '<span class="muted">Tahrirlash — darsni 2 marta bosing · surish va chetidan tortish mumkin · bo\'sh joyni 2 marta bosib dars qo\'shing</span>' : ''}</div>`}`;
   bind(items);
+}
+
+// Xonalar × paralar (kunlik, toq/juft)
+function paraGridHTML(items) {
+  const pers = PER(); const tracks = tracksOf(items); const cur = st.view === 'day' ? curPara() : null;
+  if (!tracks.length) return `<div class="card muted" style="text-align:center;padding:40px">Tanlangan filtr bo'yicha xona yoki dars yo'q</div>`;
+  const ed = D.perms.edit ? 'ed' : '';
+  let lastF; const rows = [];
+  for (const t of tracks) {
+    const r = M.rooms.get(t.key); const f = r?.floor ?? null;
+    if (f !== lastF) { lastF = f; rows.push(`<tr class="jx-fl"><td colspan="${pers.length + 1}">${f == null ? 'Zallar' : f + '-qavat'}</td></tr>`); }
+    const byP = new Map(); for (const it of t.items) { const n = paraOf(it).number; (byP.get(n) || byP.set(n, []).get(n)).push(it); }
+    rows.push(`<tr><th class="jx-rh2 c0" scope="row"><b>${esc(t.label)}</b><small class="${t.unknown ? 'unk' : ''}">${t.unknown ? "sig'im yo'q" : esc(t.sub)}</small></th>${pers.map(p => `<td class="jx-cell ${ed} ${cur?.number === p.number ? 'cur' : ''}" data-room="${t.key}" data-para="${p.number}">${(byP.get(p.number) || []).map(cardP).join('')}</td>`).join('')}</tr>`);
+  }
+  return `<div class="jx-pscroll" data-scroll><table class="jx-pt" style="--minw:${130 + pers.length * 150}px"><thead><tr><th class="c0">Xona</th>${pers.map(p => `<th class="${cur?.number === p.number ? 'cur' : ''}">${p.number}-para<small>${p.start_time}–${p.end_time}</small></th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+}
+// Haftalik: paralar × kunlar (tanlangan guruh / o'qituvchi / xona)
+function weekGridHTML(items) {
+  const pers = PER(); const wk = monday(st.date); const ed = D.perms.edit ? 'ed' : '';
+  const days = [1, 2, 3, 4, 5, 6]; if (items.some(i => i.day === 7)) days.push(7);
+  const cell = new Map(); for (const it of items) { const k = it.day + ':' + paraOf(it).number; (cell.get(k) || cell.set(k, []).get(k)).push(it); }
+  const isT = d => addD(wk, d - 1) === D.today;
+  return `<div class="jx-pscroll" data-scroll><table class="jx-pt wk" style="--minw:${110 + days.length * 150}px"><thead><tr><th class="c0">Para</th>${days.map(d => { const n = items.filter(i => i.day === d).length; return `<th class="${isT(d) ? 'cur' : ''}">${DF[d]}<small>${ddmm(addD(wk, d - 1))}, ${n} dars</small></th>`; }).join('')}</tr></thead>
+    <tbody>${pers.map(p => `<tr><th class="jx-rh2 c0" scope="row"><b>${p.number}-para</b><small>${p.start_time}–${p.end_time}</small></th>${days.map(d => `<td class="jx-cell ${ed} ${isT(d) ? 'cur' : ''}" data-day="${d}" data-para="${p.number}">${(cell.get(d + ':' + p.number) || []).map(cardP).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function cardP(it) {
+  const p = paraOf(it); const off = offTime(it, p); const cap = overCap(it); const conf = isConflict(it);
+  const wk = st.view === 'week';
+  const cls = ['jx-pc', conf ? 'conf' : '', cap && !conf ? 'cap' : '', it.status === 'tekshirilsin' ? 'chk' : '', !it.teacherId ? 'draft' : '', it.cancelled ? 'cancel' : '', it.override && !it.cancelled ? 'ov' : ''].join(' ');
+  const top = wk && st.wk.kind !== 'room' ? rName(it.roomId) : gCode(it) + (it.subgroup ? ' ' + it.subgroup : '');
+  const bottom = wk && st.wk.kind === 'teacher' ? gCode(it) + '-guruh' : it.teacherId ? tShort(it.teacherId) : "o'qituvchi yo'q";
+  const n = it.studentCount ?? '?'; const days = it.shownDays ? it.shownDays.map(d => DS[d]).join(', ') : '';
+  const drag = D.perms.edit && !it.cancelled && !it.override && !narrow();
+  return `<div class="${cls}" data-id="${it.id}" data-day="${it.day || ''}" ${drag ? 'draggable="true"' : ''} title="${esc(tipOf(it))}" tabindex="0">
+    <div class="jx-p1"><b>${esc(top)}</b>${it.override ? `<span class="jx-tag ov">${it.cancelled ? 'bekor' : '1 kun'}</span>` : ''}${off ? `<span class="jx-off">${off}</span>` : ''}</div>
+    <div class="jx-p2"><span>${esc(subj(it.subjectId))}</span><em>${cap ? `${n}/${cap}` : n}</em></div>
+    <div class="jx-p3">${esc(bottom)}${days ? ` · ${days}` : ''}</div></div>`;
+}
+function footHTML(items) {
+  const P = D.perms; let free = '';
+  if (st.view === 'day') {
+    const used = new Set(effectiveOn(st.date).filter(l => !l.cancelled).map(l => l.roomId));
+    const fr = D.rooms.filter(r => r.is_active && !used.has(r.id)).sort((a, b) => (b.capacity ?? 0) - (a.capacity ?? 0));
+    free = `<div class="jx-free"><b>${st.date === D.today ? 'Bugun' : DF[wd(st.date)]} bo'sh:</b>${fr.slice(0, 8).map(r => `<span class="ch">${esc(r.name)}${r.capacity != null ? `, ${r.capacity} o'rin` : ''}</span>`).join('') || '<span class="muted">bo\'sh xona yo\'q</span>'}${fr.length > 8 ? `<span class="muted">+${fr.length - 8}</span>` : ''}</div>`;
+  }
+  return `<div class="jx-pfoot">${free}<div class="jx-legend"><span class="lc"><i></i>Ziddiyat: bir vaqtda ikki dars</span><span class="lw"><i></i>Sig'imdan oshgan</span><span class="lk"><i></i>Tekshirilsin (uzuq chiziq)</span><span class="muted">${P.edit ? "Darsni suring yoki bo'sh katakni bosing · tahrirlash uchun 2 marta bosing" : "Darsni ko'rish uchun 2 marta bosing"}</span></div></div>`;
+}
+// Mobil: tanlangan para bo'yicha xonalar ro'yxati
+function mobileHTML(items) {
+  const pers = PER(); if (!pers.length) return '';
+  const cur = curPara(); if (!st.mPara || !pers.some(p => p.number === st.mPara)) st.mPara = (cur || (st.date === D.today ? nextPara() : pers[0])).number;
+  const p = pers.find(x => x.number === st.mPara);
+  const here = items.filter(i => paraOf(i).number === p.number);
+  const tracks = tracksOf(here).filter(t => t.items.length);
+  const used = new Set(here.filter(i => !i.cancelled).map(i => i.roomId));
+  const fr = D.rooms.filter(r => r.is_active && !used.has(r.id));
+  return `<div class="jx-mpara"><div><b>${p.number}-para, ${p.start_time}–${p.end_time}</b><small>${cur?.number === p.number ? 'Hozir davom etmoqda' : `${here.length} ta dars`}</small></div>${st.date === D.today ? '<button class="btn sm" data-mnow>Hozir</button>' : ''}</div>
+    <div class="jx-mchips">${pers.map(x => `<button data-mp="${x.number}" class="${x.number === p.number ? 'active' : ''} ${cur?.number === x.number ? 'now' : ''}">${x.number}</button>`).join('')}</div>
+    ${tracks.map(t => `<div class="jx-mrow"><div class="jx-mroom"><b>${esc(t.label)}</b><small class="${t.unknown ? 'unk' : ''}">${t.unknown ? "sig'im yo'q" : esc(t.sub)}</small></div><div class="jx-mcards">${t.items.map(cardP).join('')}</div></div>`).join('') || '<div class="card muted" style="text-align:center;padding:24px">Bu parada dars yo\'q</div>'}
+    ${fr.length ? `<div class="jx-free" style="margin:6px 2px 10px"><b>Bo'sh:</b>${fr.slice(0, 6).map(r => `<span class="ch">${esc(r.name)}</span>`).join('')}${fr.length > 6 ? `<span class="muted">+${fr.length - 6}</span>` : ''}</div>` : ''}`;
+}
+// Yangi dars: joriy ko'rinishdan kun, para, xona/guruh oldindan to'ldiriladi
+function newLesson(pre = {}) {
+  const p = (st.view === 'day' && narrow() && PER().find(x => x.number === st.mPara)) || curPara() || nextPara();
+  const base = { start: p?.start_time || '08:30', end: p?.end_time || '09:50' };
+  if (st.view === 'day') base.days = [wd(st.date)];
+  else if (st.view === 'odd') base.days = [1, 3, 5];
+  else if (st.view === 'even') base.days = [2, 4, 6];
+  else { base.days = [Math.min(6, wd(D.today))]; if (st.wk.id) { if (st.wk.kind === 'room') base.roomId = +st.wk.id; if (st.wk.kind === 'teacher') base.teacherId = +st.wk.id; if (st.wk.kind === 'group') base.groupIds = [+st.wk.id]; } }
+  lessonModal(null, { ...base, ...pre });
+}
+// Kartani boshqa katakka tashlash: xona/kun va para o'zgaradi (davomiylik saqlanadi)
+async function dropTo(it, td) {
+  const l = M.les.get(it.id); if (!l) return;
+  const p = PER().find(x => x.number === +td.dataset.para); if (!p) return;
+  const changes = {};
+  if (p.number !== paraOf(it).number) { const dur = toMin(l.end) - toMin(l.start); changes.start = p.start_time; changes.end = toHM(Math.min(toMin(p.start_time) + dur, 24 * 60 - 5)); }
+  if (st.view === 'week') {
+    const nd = +td.dataset.day;
+    if (nd !== it.day) {
+      if (l.days.includes(nd)) { toast(`Bu dars ${DF[nd]} kuni allaqachon bor`, 'err'); return; }
+      if (l.days.length === 1) return applyChange(l, { ...changes, days: [nd] }, 'move', [], { scope: 'all' });
+      return applyChange(l, { ...changes, days: [nd] }, 'move', [], { scope: 'day', day: it.day });
+    }
+    if (!Object.keys(changes).length) return;
+    return applyChange(l, changes, 'move', [it.day]);
+  }
+  const room = +td.dataset.room; if (room && room !== l.roomId) changes.roomId = room;
+  if (!Object.keys(changes).length) return;
+  return applyChange(l, changes, 'move', st.view === 'day' ? [wd(st.date)] : it.shownDays);
+}
+function bindPara(items) {
+  const R = rootEl; const P = D.perms;
+  const find = c => items.find(x => x.id === +c.dataset.id && String(x.day || '') === c.dataset.day);
+  const open = c => { const it = find(c); if (it) lessonModal(M.les.get(it.id), null, it); };
+  R.querySelectorAll('.jx-pc').forEach(c => {
+    c.addEventListener('dblclick', () => open(c));
+    c.addEventListener('keydown', e => { if (e.key === 'Enter') open(c); });
+    if (narrow()) c.addEventListener('click', () => open(c));
+    else c.addEventListener('click', () => { R.querySelectorAll('.jx-pc.sel').forEach(x => x.classList.remove('sel')); c.classList.add('sel'); });
+    c.addEventListener('dragstart', e => { dragging = true; c.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.dataset.id + '|' + c.dataset.day); });
+    c.addEventListener('dragend', () => { dragging = false; c.classList.remove('dragging'); R.querySelectorAll('.jx-cell.over').forEach(x => x.classList.remove('over')); });
+  });
+  R.querySelectorAll('.jx-cell').forEach(td => {
+    if (P.edit) td.addEventListener('click', e => {
+      if (e.target !== td || busy) return; const p = PER().find(x => x.number === +td.dataset.para); if (!p) return;
+      const pre = { start: p.start_time, end: p.end_time };
+      if (st.view === 'week') { pre.days = [+td.dataset.day]; if (st.wk.kind === 'room') pre.roomId = +st.wk.id; if (st.wk.kind === 'teacher') pre.teacherId = +st.wk.id; if (st.wk.kind === 'group') pre.groupIds = [+st.wk.id]; }
+      else pre.roomId = +td.dataset.room;
+      newLesson(pre);
+    });
+    td.addEventListener('dragover', e => { if (!dragging) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (!td.classList.contains('over')) { R.querySelectorAll('.jx-cell.over').forEach(x => x.classList.remove('over')); td.classList.add('over'); } });
+    td.addEventListener('dragleave', e => { if (!td.contains(e.relatedTarget)) td.classList.remove('over'); });
+    td.addEventListener('drop', e => { e.preventDefault(); td.classList.remove('over'); dragging = false; const [id, day] = (e.dataTransfer.getData('text/plain') || '').split('|'); const it = items.find(x => x.id === +id && String(x.day || '') === day); if (it) dropTo(it, td); });
+  });
+  R.querySelectorAll('[data-mp]').forEach(b => b.onclick = () => { st.mPara = +b.dataset.mp; draw(); });
+  R.querySelector('[data-mnow]')?.addEventListener('click', () => { st.mPara = nextPara().number; draw(); });
 }
 
 // Treklar: kun/toq/juft — xonalar; haftalik — kunlar. Har trekda ustma-ust darslar yonma-yon (yo'laklar)
@@ -278,15 +508,22 @@ function bind(items) {
   R.querySelector('[data-wid]')?.addEventListener('change', e => { st.wk.id = e.target.value; draw(); });
   R.querySelectorAll('[data-f]').forEach(s => s.onchange = () => { st.f[s.dataset.f] = s.value; draw(); });
   R.querySelectorAll('[data-fc]').forEach(c => c.onchange = () => { st.f[c.dataset.fc] = c.checked; draw(); });
-  const q = R.querySelector('[data-q]'); let qt; q.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { st.q = q.value; draw(); const n = rootEl.querySelector('[data-q]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
-  R.querySelector('[data-clear]').onclick = () => { st.q = ''; st.f = { teacher: '', room: '', subject: '', floor: '', shift: '', withLessons: false, onlyConflicts: false }; draw(); };
+  const q = R.querySelector('[data-q]'); let qt; if (q) q.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { st.q = q.value; draw(); const n = rootEl.querySelector('[data-q]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
+  const clr = R.querySelector('[data-clear]'); if (clr) clr.onclick = () => { st.q = ''; st.f = { teacher: '', room: '', subject: '', floor: '', shift: '', withLessons: false, onlyConflicts: false }; draw(); };
   R.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => { st.dir = b.dataset.dir; draw(); });
   R.querySelectorAll('[data-zoom]').forEach(b => b.onclick = () => { st.zoom = +b.dataset.zoom; draw(); });
   R.querySelector('[data-undo]')?.addEventListener('click', () => history(true));
   R.querySelector('[data-redo]')?.addEventListener('click', () => history(false));
   R.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => ({ conflicts: conflictsPanel, reports: reportsPanel, history: historyPanel, settings: settingsPanel })[b.dataset.panel]());
   R.querySelector('[data-export]')?.addEventListener('click', exportXlsx);
-  R.querySelector('[data-print]').onclick = printDlg;
+  R.querySelectorAll('[data-print]').forEach(b => b.onclick = printDlg);
+  R.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { st.mode = b.dataset.mode; st._scrolled = false; draw(); });
+  R.querySelectorAll('[data-add]').forEach(b => b.onclick = () => newLesson());
+  R.querySelectorAll('[data-untg]').forEach(b => b.onclick = () => { st.f[b.dataset.untg] = false; draw(); });
+  const more = R.querySelector('[data-more]');
+  if (more) { const menu = more.nextElementSibling; more.onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; }; menu.addEventListener('click', () => { menu.hidden = true; }); document.addEventListener('click', function h(e) { if (!menu.isConnected) return document.removeEventListener('click', h); if (!more.parentElement.contains(e.target)) menu.hidden = true; }); }
+  R.querySelector('[data-bfix]')?.addEventListener('click', e => { const b = e.currentTarget; const l = M.les.get(+b.dataset.bfix); if (l) lessonModal(l, null, { ...l, day: +b.dataset.bday }); });
+  if (st.mode === 'para' || !R.querySelector('[data-layer]')) { bindPara(items); fitHeight(); lastW = rootEl.clientWidth; return; }
   const layer = R.querySelector('[data-layer]'); if (!layer) return;
   layer.addEventListener('pointerdown', e => onDown(e, layer));
   layer.addEventListener('dblclick', e => onDbl(e, layer));
@@ -314,7 +551,7 @@ function onDbl(e, layer) {
 // Jadval balandligi ekranga moslanadi: pastki qator doim ko'rinadi
 function fitHeight() {
   const sc = rootEl?.querySelector('[data-scroll]'); if (!sc) return;
-  const top = sc.getBoundingClientRect().top; const foot = rootEl.querySelector('.jx-foot')?.offsetHeight || 40;
+  const top = sc.getBoundingClientRect().top; const foot = rootEl.querySelector('.jx-foot, .jx-pfoot')?.offsetHeight || 40;
   sc.style.maxHeight = Math.max(320, window.innerHeight - Math.max(top, 60) - foot - 24) + 'px';
 }
 let lastW = 0, rzT;
@@ -378,27 +615,25 @@ function lessonModal(l, pre = {}, inst = null) {
   const ovs = l ? D.overrides.filter(o => o.lesson_id === l.id).sort((a, b) => a.date.localeCompare(b.date)) : [];
   const ovDate = (() => { if (!l) return ''; if (st.view === 'day' && l.days.includes(wd(st.date))) return st.date; let d = D.today; for (let i = 0; i < 14; i++, d = addD(d, 1)) if (l.days.includes(wd(d))) return d; return D.today; })();
   const body = `<div class="jx-form ${ro ? 'ro' : ''}">
-    <div class="grid2">
-      <div><div class="jx-lbl">Guruh(lar) <small class="muted">— qo'shma dars uchun bir nechtasini belgilang</small></div><div class="jx-gchips" data-groups>${D.groups.map(g => `<label class="jx-gchip"><input type="checkbox" value="${g.id}" ${base.groupIds.includes(g.id) ? 'checked' : ''} ${ro ? 'disabled' : ''}><span>${esc(g.code)}${g.student_count != null ? ` <small>${g.student_count}</small>` : ''}</span></label>`).join('')}</div></div>
-      <div><label>Fan<select name="subjectId" ${ro ? 'disabled' : ''}>${opt(D.subjects.map(s => [s.id, s.name]), base.subjectId, '— tanlang —')}</select></label>
-        <label>Kichik guruh<select name="subgroup" ${ro ? 'disabled' : ''}>${opt([['A', 'A'], ['B', 'B']], base.subgroup, "— bo'linmagan —")}</select></label>
-        <label>O'quvchilar soni<input name="studentCount" type="number" min="0" value="${base.studentCount ?? ''}" ${ro ? 'disabled' : ''}></label></div>
-    </div>
+    <div data-capwarn></div>
+    <div class="jx-lbl">Guruh <small class="muted">(qo'shma dars uchun bir nechtasini tanlang)</small></div><div class="jx-gchips" data-groups>${D.groups.map(g => `<label class="jx-gchip"><input type="checkbox" value="${g.id}" ${base.groupIds.includes(g.id) ? 'checked' : ''} ${ro ? 'disabled' : ''}><span>${esc(g.code)}${g.student_count != null ? ` <small>${g.student_count}</small>` : ''}</span></label>`).join('')}</div>
+    <div class="grid2"><label>Fan<select name="subjectId" ${ro ? 'disabled' : ''}>${opt(D.subjects.map(s => [s.id, s.name]), base.subjectId, '— tanlang —')}</select></label>
+      <label>Kichik guruh<select name="subgroup" ${ro ? 'disabled' : ''}>${opt([['A', 'A'], ['B', 'B']], base.subgroup, "Bo'linmagan")}</select></label></div>
     <label>O'qituvchi<select name="teacherId" ${ro ? 'disabled' : ''}></select></label>
-    <label>Xona<select name="roomId" ${ro ? 'disabled' : ''}></select></label>
-    <div class="grid3"><label>Boshlanish<input name="start" type="time" step="300" value="${base.start}" ${ro ? 'disabled' : ''}></label><label>Davomiylik (daq)<input name="dur" type="number" min="15" max="300" step="5" value="${dur}" ${ro ? 'disabled' : ''}></label><label>Tugash<input name="end" type="time" step="300" value="${base.end}" ${ro ? 'disabled' : ''}></label></div>
-    <div class="jx-dayschk">${[1, 2, 3, 4, 5, 6, 7].map(d => `<label><input type="checkbox" name="d${d}" ${base.days.includes(d) ? 'checked' : ''} ${ro ? 'disabled' : ''}> ${DS[d]}</label>`).join('')}</div>
+    <div class="grid2"><label>Xona<select name="roomId" ${ro ? 'disabled' : ''}></select></label>
+      <label>O'quvchilar soni<input name="studentCount" type="number" min="0" value="${base.studentCount ?? ''}" ${ro ? 'disabled' : ''}></label></div>
+    <div class="grid3"><label>Boshlanish<input name="start" type="time" step="300" value="${base.start}" ${ro ? 'disabled' : ''}></label><label>Tugash<input name="end" type="time" step="300" value="${base.end}" ${ro ? 'disabled' : ''}></label><label>Davomiyligi<span class="jx-durw"><input name="dur" type="number" min="15" max="300" step="5" value="${dur}" ${ro ? 'disabled' : ''}> daqiqa</span></label></div>
+    <div class="jx-lbl">Hafta kunlari</div><div class="jx-dchips">${[1, 2, 3, 4, 5, 6, 7].map(d => `<label class="jx-dchip"><input type="checkbox" name="d${d}" ${base.days.includes(d) ? 'checked' : ''} ${ro ? 'disabled' : ''}><span>${DS[d]}</span></label>`).join('')}</div>
     ${l ? `<p class="muted" style="margin:6px 0 0">Holat: <b>${l.status}</b>${l.passed != null ? ` · o'tilgan darslar: <b>${l.passed}</b>` : ''}${l.lcupId ? ` · LC-UP #${l.lcupId}` : ''}${l.reason ? ` · sabab: ${esc(l.reason)}` : ''}</p>` : ''}
     <div class="jx-check" data-check></div>
-    ${l ? `<details class="jx-sec" ${inst?.override ? 'open' : ''}><summary>Bir martalik almashtirish (aniq sana)</summary>
+    ${l ? `<details class="jx-sec" ${inst?.override ? 'open' : ''}><summary>Faqat bir kunga almashtirish</summary>
       ${ovs.length ? `<ul class="jx-ovs">${ovs.map(o => `<li>${ddmm(o.date)} (${DS[wd(o.date)]}) — ${o.is_cancelled ? '<b>bekor qilingan</b>' : [o.teacher_id ? tShort(o.teacher_id) : '', o.room_id ? rName(o.room_id) : '', o.start_time ? `${o.start_time}–${o.end_time}` : ''].filter(Boolean).join(', ')} · <i>${esc(o.reason || '')}</i> ${P.edit ? `<button class="btn sm" data-ovdel="${o.id}">O'chirish</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted">Almashtirish yo\'q</p>'}
       ${P.edit ? `<div class="grid3"><label>Sana<input type="date" data-o="date" value="${ovDate}"></label><label>O'qituvchi<select data-o="teacherId">${opt(D.teachers.map(t => [t.id, t.full_name]), '', "— o'zgarmaydi —")}</select></label><label>Xona<select data-o="roomId">${opt(D.rooms.filter(r => r.is_active).map(r => [r.id, r.name]), '', '— o\'zgarmaydi —')}</select></label></div>
       <div class="grid3"><label>Boshlanish<input type="time" step="300" data-o="start" value="${l.start}"></label><label>Tugash<input type="time" step="300" data-o="end" value="${l.end}"></label><label class="jx-chk" style="margin-top:22px"><input type="checkbox" data-o="isCancelled"> Dars bekor</label></div>
       <label>Sabab<input data-o="reason" placeholder="Masalan: o'qituvchi kasal"></label><button class="btn" data-ovsave>Almashtirishni saqlash</button>` : ''}</details>` : ''}
     ${l && P.history ? `<details class="jx-sec" data-hist><summary>O'zgarishlar tarixi</summary><div data-histbody class="muted">Yuklanmoqda…</div></details>` : ''}
   </div>`;
-  const m = modal({ title: l ? esc(lessonLabel(l)) : 'Yangi dars', size: 'lg', body, footer: !ro, okText: 'Saqlash', extra: l && P.edit ? '<button class="btn danger" data-del style="margin-right:auto">O\'chirish (arxiv)</button>' : '',
-    onOk: async (ov, close) => {
+  const onOk = async (ov, close) => {
       const v = read(ov); if (!v) return false;
       if (!l) {
         const r = await mutate('POST', '/api/lessons', { lesson: v, action: 'create' }); if (!r) return false;
@@ -410,13 +645,25 @@ function lessonModal(l, pre = {}, inst = null) {
       const daysChanged = 'days' in changes;
       const ctxDays = daysChanged ? [] : inst?.day ? [inst.day] : inst?.shownDays || (st.view === 'day' ? [wd(st.date)] : []);
       return (await applyChange(l, changes, 'edit', ctxDays)) ? undefined : false;
-    } });
+    };
+  const title = l ? `${esc(gCode(l))}-guruh, ${esc(subj(l.subjectId))}${l.subgroup ? ' ' + l.subgroup : ''}` : 'Yangi dars';
+  const subT = l ? (inst?.day ? `${DF[inst.day]}, ${paraOf(inst).number}-para · ${inst.start}–${inst.end}` : `${l.days.map(d => DS[d]).join(', ')} · ${l.start}–${l.end}`) : `${(base.days || []).map(d => DF[d]).join(', ')}${base.days?.length ? ', ' : ''}${paraOf(base).number}-para`;
+  const m = drawer({ title, sub: subT, body, foot: ro ? '<span class="sp"></span><button class="btn" data-close>Yopish</button>' : `${l && P.edit ? '<button class="btn jx-arch" data-del>Arxivlash</button>' : ''}<span class="sp"></span><button class="btn" data-close>Bekor qilish</button><button class="btn primary" data-ok>Saqlash</button>` });
   const ov = m.el;
+  const okb = ov.querySelector('[data-ok]');
+  if (okb) okb.onclick = async () => { okb.disabled = true; try { const r = await onOk(ov, m.close); if (r !== false) m.close(); } catch (e) { toast(e.message, 'err'); } okb.disabled = false; };
   const read = el => {
     const g = n => el.querySelector(`[name="${n}"]`);
     const days = [1, 2, 3, 4, 5, 6, 7].filter(d => g('d' + d).checked);
     const v = { groupIds: [...el.querySelectorAll('[data-groups] input:checked')].map(o => +o.value), subjectId: +g('subjectId').value || null, subgroup: g('subgroup').value, studentCount: g('studentCount').value === '' ? null : +g('studentCount').value, teacherId: +g('teacherId').value || null, roomId: +g('roomId').value || null, start: g('start').value, end: g('end').value, days };
     return v;
+  };
+  const showFree = async () => {
+    const v = read(ov); const day = v.days[0] || inst?.day || wd(st.date);
+    const r = await call('GET', `/api/rooms/free?day=${day}&start=${v.start}&end=${v.end}&seats=${v.studentCount || 0}`); const box = ov.querySelector('[data-freel]'); if (!box) return;
+    if (!r.ok) { box.innerHTML = `<span class="bad">${esc(r.j.error || 'Xatolik')}</span>`; return; }
+    box.innerHTML = r.j.free.length ? r.j.free.map(x => `<button type="button" data-setroom="${x.id}">${esc(x.name)} <small>${x.unknownCapacity ? "sig'im ?" : x.capacity + " o'rin"}</small></button>`).join('') : '<span class="muted">Bu vaqtda sig\'adigan bo\'sh xona yo\'q</span>';
+    box.querySelectorAll('[data-setroom]').forEach(b => b.onclick = () => { ov.querySelector('[name=roomId]').value = b.dataset.setroom; refresh(); });
   };
   // band xona va o'qituvchilarni belgilash (F-14) + serverda jonli tekshiruv
   const refresh = () => {
@@ -427,6 +674,8 @@ function lessonModal(l, pre = {}, inst = null) {
     const rv = rs.value || base.roomId, tv = ts.value || base.teacherId;
     rs.innerHTML = `<option value="">— tanlang —</option>` + [...D.rooms].filter(r => r.is_active || r.id === base.roomId).sort((a, b) => a.name.localeCompare(b.name, 'uz', { numeric: true })).map(r => { const b = br.get(r.id); return `<option value="${r.id}" ${String(r.id) === String(rv) ? 'selected' : ''} ${b ? 'class="busy"' : ''}>${esc(r.name)} (${r.capacity ?? "sig'im ?"})${b ? ` — band: ${esc(gCode(b))} ${b.start}–${b.end}` : ''}</option>`; }).join('');
     ts.innerHTML = `<option value="">— biriktirilmagan —</option>` + D.teachers.filter(t => t.is_active || t.id === base.teacherId).map(t => { const b = bt.get(t.id); return `<option value="${t.id}" ${String(t.id) === String(tv) ? 'selected' : ''}>${esc(t.full_name)}${b ? ` — band: ${esc(gCode(b))} ${b.start}–${b.end}` : ''}</option>`; }).join('');
+    const cw = ov.querySelector('[data-capwarn]'); const rr = M.rooms.get(+rs.value); const nn = Number(ov.querySelector('[name=studentCount]').value);
+    if (cw) { const over = rr && rr.capacity != null && nn > rr.capacity; if (!over) { cw.innerHTML = ''; cw.dataset.k = ''; } else if (cw.dataset.k !== rr.id + ':' + nn) { cw.dataset.k = rr.id + ':' + nn; cw.innerHTML = `<div class="jx-capw">${ic('warn')}<div><b>${esc(rr.name)}ga ${nn - rr.capacity} o'quvchi sig'maydi</b><small>Guruhda ${nn} o'quvchi, xonada ${rr.capacity} o'rin bor</small></div>${ro ? '' : '<button type="button" class="btn sm" data-freebtn>Bo\'sh xonalarni ko\'rish</button>'}</div><div class="jx-freel" data-freel></div>`; cw.querySelector('[data-freebtn]')?.addEventListener('click', showFree); } }
     clearTimeout(ov._ct); ov._ct = setTimeout(async () => {
       const r = await call('POST', '/api/lessons/check', { id: l?.id, lesson: read(ov) }); const box = ov.querySelector('[data-check]'); if (!box || !r.ok) return;
       const j = r.j; box.innerHTML = [...j.invalid.map(x => `<div class="bad">${esc(x)}</div>`), ...j.conflicts.map(c => `<div class="bad"><b>${c.code}</b> ${esc(c.message)}</div>`), ...j.known.map(c => `<div class="warn"><b>${c.code}</b> ${esc(c.message)} <small>(importdan qolgan, tekshirilsin)</small></div>`), ...j.warnings.map(w => `<div class="warn"><b>${w.code}</b> ${esc(w.message)}${w.link && D.perms.settings ? ' <a href="#" data-gosettings>Sozlamalar</a>' : ''}</div>`)].join('') || (ro ? '' : '<div class="ok">Ziddiyat yo\'q</div>');
@@ -441,6 +690,7 @@ function lessonModal(l, pre = {}, inst = null) {
     ov.querySelectorAll('[name^=d],[name=roomId],[name=teacherId],[name=subgroup],[name=studentCount],[data-groups] input,[name=subjectId]').forEach(x => x.addEventListener('change', refresh));
     ov.querySelector('[data-groups]').addEventListener('change', () => { const c = ov.querySelector('[name=studentCount]'); if (!l && !ov.querySelector('[name=subgroup]').value) { const v = read(ov); const n = v.groupIds.map(g => M.groups.get(g)?.student_count).filter(x => x != null); if (n.length === v.groupIds.length && n.length) c.value = n.reduce((a, b) => a + b, 0); } });
   }
+  if (!l && !ro && base.groupIds?.length && base.studentCount === '') { const n = base.groupIds.map(g => M.groups.get(g)?.student_count); if (n.every(x => x != null)) ov.querySelector('[name=studentCount]').value = n.reduce((a, b) => a + b, 0); }
   refresh();
   ov.querySelector('[data-del]')?.addEventListener('click', async () => {
     const a = await dlg({ title: "Darsni o'chirish", body: `<p style="margin:0">${esc(lessonLabel(l))} (${l.days.map(d => DS[d]).join(', ')} ${l.start}–${l.end}) arxivga o'tadi. Ctrl+Z bilan qaytarish mumkin.</p>`, buttons: [{ t: 'Bekor qilish', v: '' }, { t: "O'chirish", v: 'ok', cls: 'danger' }] });
@@ -460,14 +710,34 @@ function lessonModal(l, pre = {}, inst = null) {
 }
 
 // ---------------------------------------------------------------- panellar
-function conflictsPanel() {
-  const TYPES = { 'Z-01': "O'qituvchi bir vaqtda ikki darsda", 'Z-02': 'Xona band', 'Z-03': 'Guruh bir vaqtda ikki darsda', 'Z-04': "Sig'imdan oshgan", 'Z-05': "O'qituvchi biriktirilmagan", 'Z-07': "Xona sig'imi kiritilmagan" };
-  const byDay = {}; for (const c of D.conflicts) (byDay[c.day] = byDay[c.day] || []).push(c);
-  const err = D.conflicts.filter(c => c.level === 'error');
-  const body = `<p class="muted" style="margin:0 0 10px">Kesishgan juftlar: o'qituvchi <b>${err.filter(c => c.code === 'Z-01').length}</b>, xona <b>${err.filter(c => c.code === 'Z-02').length}</b>, guruh <b>${err.filter(c => c.code === 'Z-03').length}</b>. Bitta juft bir necha turda sanalishi mumkin. Bosilganda karta ochiladi.</p>
-    ${Object.keys(byDay).sort().map(d => { const list = byDay[d]; const codes = [...new Set(list.map(c => c.code))].sort(); return `<h4 class="jx-h4">${DF[d]} <small class="muted">${list.filter(c => c.level === 'error').length} ta ziddiyat</small></h4>${codes.map(code => { const xs = list.filter(c => c.code === code); const isErr = xs[0].level === 'error'; return `<details class="jx-cgroup ${isErr ? 'err' : 'warn'}" ${isErr ? 'open' : ''}><summary><b class="jx-code">${code}</b> ${TYPES[code] || ''} — ${xs.length}</summary><ul class="jx-clist">${xs.map(c => `<li><a href="#" data-open="${c.lessons[0]}" data-oday="${c.day}">${esc(c.message)}</a></li>`).join('')}</ul></details>`; }).join('')}`; }).join('') || '<p>Ziddiyat yo\'q</p>'}`;
-  const m = modal({ title: 'Ziddiyatlar', size: 'lg', body, footer: false });
-  m.el.querySelectorAll('[data-open]').forEach(a => a.onclick = e => { e.preventDefault(); m.close(); const d = +a.dataset.oday; st.view = 'day'; st.date = addD(monday(st.date || D.today), d - 1); draw(); const l = M.les.get(+a.dataset.open); if (l) lessonModal(l, null, { ...l, day: d }); });
+function conflictsPanel(tab) {
+  const P = D.perms;
+  const daysAll = [1, 2, 3, 4, 5, 6]; if (D.conflicts.some(c => c.day === 7)) daysAll.push(7);
+  let cur = tab ?? (st.view === 'day' ? wd(st.date) : 'week');
+  const m = drawer({ title: 'Ziddiyatlar', sub: 'Bir sabab bitta kartaga jamlandi', body: '<div class="jx-dtabs" data-tabs></div><div data-cbody></div>',
+    foot: `${P.export ? `<button class="btn" data-cexp>${ic('dl')} Eksport</button>` : ''}<span class="sp"></span><button class="btn primary" data-cshow>${ic('arrow')} Jadvalda ko'rsatish</button>` });
+  const el = m.el;
+  const go = (id, day) => { m.close(); st.view = 'day'; st.date = addD(monday(st.date || D.today), day - 1); draw(); const l = M.les.get(id); if (l) lessonModal(l, null, { ...l, day }); };
+  const row = (l, day, extra = '') => `<div class="jx-ccr"><div><b>${esc(gCode(l))}-guruh, ${esc(subj(l.subjectId))}</b><small>${esc(rName(l.roomId))}, ${l.studentCount ?? '?'} o'quvchi · ${l.start}–${l.end}${extra}</small></div><button class="btn sm" data-go="${l.id}" data-gday="${day}">${P.edit ? "Ko'chirish" : 'Ochish'} ›</button></div>`;
+  const render = () => {
+    const pred = c => cur === 'week' || c.day === cur;
+    const count = d => clusters(c => d === 'week' || c.day === d).length;
+    el.querySelector('[data-tabs]').innerHTML = [['week', 'Hafta'], ...daysAll.map(d => [d, DS[d]])].map(([v, t]) => { const n = count(v); return `<button data-ct="${v}" class="${String(v) === String(cur) ? 'active' : ''}">${t}${n ? `<small>${n}</small>` : ''}</button>`; }).join('');
+    const cl = clusters(pred);
+    const warn = code => { const seen = new Set(); return D.conflicts.filter(c => c.code === code && pred(c) && !seen.has(c.lessons[0] + ':' + c.day) && seen.add(c.lessons[0] + ':' + c.day)); };
+    const cap = warn('Z-04'), noT = warn('Z-05'), noCap = warn('Z-07');
+    const wl = (list, label, cls, txt) => list.length ? `<details class="jx-capd ${cls}"><summary><span>${label}: ${list.length} ta dars</span><b>Ochish</b></summary><ul>${list.map(c => { const l = M.les.get(c.lessons[0]); return l ? `<li><span>${cur === 'week' ? `<b>${DS[c.day]}</b> ` : ''}${esc(gCode(l))}-guruh, ${esc(subj(l.subjectId))} · ${esc(txt(l))}</span><button class="btn sm" data-go="${l.id}" data-gday="${c.day}">Ochish</button></li>` : ''; }).join('')}</ul></details>` : '';
+    el.querySelector('[data-cbody]').innerHTML = cl.map(c => `<div class="jx-cc"><div class="jx-cch">${ic('warn')}<b>${esc(c.who)}</b><span>— ${cur === 'week' ? DF[c.day] + ', ' : ''}${c.para.number}-para, ${c.lessons.length} dars</span><small>${TYPE_TXT[c.type]}</small></div>${c.lessons.map(l => row(l, c.day, c.type !== 'teacher' && l.teacherId ? ' · ' + esc(tShort(l.teacherId)) : '')).join('')}</div>`).join('')
+      + wl(cap, "Sig'im yetmaydi", '', l => `${rName(l.roomId)}: ${l.studentCount}/${M.rooms.get(l.roomId)?.capacity}`)
+      + wl(noT, "O'qituvchi biriktirilmagan", 'gray', l => rName(l.roomId))
+      + wl(noCap, "Xona sig'imi kiritilmagan", 'gray', l => rName(l.roomId))
+      || `<div class="jx-empty">${cur === 'week' ? 'Bu haftada' : DF[cur] + ' kuni'} ziddiyat yo'q</div>`;
+    el.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => { cur = b.dataset.ct === 'week' ? 'week' : +b.dataset.ct; render(); });
+    el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(+b.dataset.go, +b.dataset.gday));
+  };
+  render();
+  el.querySelector('[data-cshow]').onclick = () => { st.f.onlyConflicts = true; if (cur !== 'week') { st.view = 'day'; st.date = addD(monday(st.date || D.today), cur - 1); } m.close(); draw(); };
+  el.querySelector('[data-cexp]')?.addEventListener('click', async () => { const prev = st.f.onlyConflicts; st.f.onlyConflicts = true; try { await exportXlsx(); } finally { st.f.onlyConflicts = prev; } });
 }
 function histTable(rows) {
   const val = (k, v) => v == null ? '—' : k === 'roomId' ? rName(v) : k === 'teacherId' ? (tName(v) || '—') : k === 'subjectId' ? subj(v) : k === 'groupIds' ? v.map(g => M.groups.get(g)?.code).join('-') : k === 'days' ? v.map(d => DS[d]).join(', ') : String(v);
@@ -517,11 +787,11 @@ async function exportXlsx() {
 async function printDlg() {
   const a = await dlg({ title: 'Chop etish', body: '<p style="margin:0">Joriy ko\'rinish (filtrlar bilan) albom holatda chop etiladi.</p>', buttons: [{ t: 'Bekor qilish', v: '' }, { t: 'A4', v: 'A4', cls: 'primary' }, { t: 'A3', v: 'A3', cls: 'primary' }] });
   if (!a.v) return;
-  const grid = rootEl.querySelector('.jx-v, .jx-h'); if (!grid) return toast("Chop etiladigan jadval yo'q", 'err');
+  const grid = rootEl.querySelector('.jx-v, .jx-h, .jx-pt'); if (!grid) return toast("Chop etiladigan jadval yo'q", 'err');
   const pageW = a.v === 'A4' ? 1050 : 1500; const w = grid.scrollWidth; const z = Math.min(1, pageW / w);
   const title = st.view === 'day' ? `${DF[wd(st.date)]}, ${st.date}` : st.view === 'odd' ? 'Toq kunlar (Du, Chor, Ju)' : st.view === 'even' ? 'Juft kunlar (Se, Pay, Sha)' : 'Haftalik: ' + (rootEl.querySelector('[data-wid] option:checked')?.textContent || '');
   const box = document.createElement('div'); box.id = 'jx-print';
-  box.innerHTML = `<h2>TOPEX TECHNIKUM — Dars jadvali</h2><p>${esc(title)} · ${esc(rootEl.querySelector('.jx-foot').textContent.replace(/Kartani.*$/, ''))}</p><div style="zoom:${z}">${grid.outerHTML}</div>`;
+  box.innerHTML = `<h2>TOPEX TECHNIKUM — Dars jadvali</h2><p>${esc(title)} · ${esc(rootEl.querySelector('.jx-subt')?.textContent || '')}</p><div style="zoom:${z}">${grid.outerHTML}</div>`;
   const style = document.createElement('style'); style.textContent = `@page{size:${a.v} landscape;margin:8mm}`;
   document.head.appendChild(style); document.body.appendChild(box); document.body.classList.add('jx-printing');
   const done = () => { box.remove(); style.remove(); document.body.classList.remove('jx-printing'); window.removeEventListener('afterprint', done); };
