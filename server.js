@@ -1,4 +1,5 @@
 // Topex School CRM — nol bog'liqlikdagi server (Node 22+, node:sqlite)
+try { process.loadEnvFile(); } catch {} // .env (bo'lsa) — parol va kalitlar kodga yozilmaydi
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -386,6 +387,30 @@ const readBody = req => new Promise((r, rj) => {
 });
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json' };
 
+// ---- Dars jadvali moduli (TZ): alohida tt_* jadvallar, ziddiyat tekshiruvi, rollar — lib/tt/
+const TT_STORE = require('./lib/tt/store').makeStore(db);
+const TT = require('./lib/tt/api').makeApi({ store: TT_STORE, isCeo, permsOf, getRec });
+// Birinchi ishga tushishda (dars jadvali bo'sh bo'lsa) B-ilova CSV'larini bir marta yuklash. O'chirish: TT_AUTO_IMPORT=0
+if (process.env.TT_AUTO_IMPORT !== '0' && !TT_STORE.one('SELECT COUNT(*) c FROM tt_lessons').c) {
+  const dir = process.env.TT_IMPORT_DIR ? path.resolve(process.env.TT_IMPORT_DIR) : path.join(__dirname, 'import', 'schedule');
+  if (fs.existsSync(path.join(dir, 'lessons.csv'))) {
+    try { const r = require('./lib/tt/importer').runImport(TT_STORE, { roomsCsv: path.join(dir, 'rooms.csv'), lessonsCsv: path.join(dir, 'lessons.csv') }); console.log(`Dars jadvali importi: ${r.lessons.added} dars; TZ sonlari bilan ${r.verify.ok ? 'MOS' : 'MOS EMAS: ' + r.verify.diffs.join('; ')}`); }
+    catch (e) { console.error('Dars jadvali importida xato:', e.message); }
+  }
+}
+// Har kuni zaxira nusxa (DATA_DIR/backups), 30 kundan eskilari o'chiriladi. Vaqt — Toshkent.
+const BACKUP_DIR = process.env.BACKUP_DIR ? path.resolve(process.env.BACKUP_DIR) : path.join(DATA_DIR, 'backups');
+const BACKUP_KEEP_DAYS = Number(process.env.BACKUP_KEEP_DAYS) || 30;
+function dailyBackup() {
+  try {
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const day = tashNow().date; const file = path.join(BACKUP_DIR, 'app-' + day + '.db');
+    if (!fs.existsSync(file)) { db.exec("VACUUM INTO '" + file.replace(/'/g, "''") + "'"); console.log('Zaxira nusxa:', file); }
+    const limit = Date.parse(day) - BACKUP_KEEP_DAYS * 864e5;
+    for (const f of fs.readdirSync(BACKUP_DIR)) { const m = /^app-(\d{4}-\d{2}-\d{2})\.db$/.exec(f); if (m && Date.parse(m[1]) < limit) fs.unlinkSync(path.join(BACKUP_DIR, f)); }
+  } catch (e) { console.error('Zaxira nusxada xato:', e.message); }
+}
+
 async function handler(req, res) {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
@@ -421,6 +446,7 @@ async function handler(req, res) {
       const user = userOf(req);
       if (!user) return send(res, 401, { error: 'Kirish talab qilinadi' });
       if (parts[0] === 'me') return send(res, 200, user);
+      if (TT.matches(parts)) return await TT.handle(req, res, parts, url, user, { send, readBody });
       PAY.tick(); // har oy avtomatik hisob (soatiga ko'pi bilan bir marta tekshiriladi)
       billTick(); // o'quvchilar oylik to'lovi — har oy avtomatik yechiladi
       const canPay = PAY.can(user);
@@ -541,4 +567,7 @@ async function handler(req, res) {
   }
 }
 module.exports = handler;
-if (require.main === module) http.createServer(handler).listen(PORT, () => console.log('Topex CRM: port ' + PORT));
+if (require.main === module) {
+  http.createServer(handler).listen(PORT, () => console.log('Topex CRM: port ' + PORT));
+  if (!ON_VERCEL && process.env.BACKUP_DISABLED !== '1') { dailyBackup(); setInterval(dailyBackup, 3600e3).unref(); }
+}

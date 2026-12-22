@@ -67,3 +67,32 @@ Lokal bazani Railway'ga ko'chirish: volume'ga `data/app.db` faylini `DB_PATH` da
   1. `python import/xl2json.py "TOPEX TEXNIKUMI-9 2026-2027.xlsx" import/topex9.json`
   2. Serverni to'xtating va `node import-excel.js` ni ishga tushiring (oldin `data/app.before-import.db` zaxirasi olinadi).
 - Moliya → **Kontrakt dashboard**: guruhlar bo'yicha kontrakt, tushum, qoldiq, bugungi qarz va to'lov % (Excel'dagi «Dashboard» varag'i kabi). Guruhni bossangiz, o'quvchilari ochiladi.
+
+## Dars jadvali moduli (TZ 22.12.2026)
+Menyu: **O'quv bo'limi → Dars jadvali** (`#/timetable`). Eski jadval (davomat bog'langan) — «Dars jadvali (eski)».
+
+### Bitta buyruq bilan ishga tushirish
+```
+cp .env.example .env     # kerak bo'lsa qiymatlarni to'ldiring (parol/kalit faqat .env da)
+npm run setup            # B-ilova CSV'larini yuklaydi, sonlarni tekshiradi va serverni yoqadi
+```
+Alohida: `npm run tt:import` (faqat import; qayta ishga tushsa takror yozuv yaratmaydi), `npm test` (avtotestlar).
+Import natijasi TZ sonlari bilan solishtiriladi: 74 yozuv, haftasiga 218 dars (Du 35, Se 38, Chor 41, Pay 34, Ju 32, Sha 38),
+kesishgan juftlar o'qituvchi 23 / xona 5 / guruh 14, sig'imdan oshgan 34. Mos kelmasa skript xato bilan tugaydi.
+
+### Tuzilma
+- `lib/tt/core.js` — ziddiyat qoidalari Z-01…Z-07 (alohida sof funksiya), vaqt va sana hisobi (Asia/Tashkent).
+- `lib/tt/store.js` — jadvallar: `tt_rooms, tt_teachers, tt_subjects, tt_groups, tt_periods, tt_lessons, tt_lesson_groups, tt_lesson_days, tt_lesson_overrides, tt_audit_log` (+ `tt_tolerated`, `tt_settings`).
+- `lib/tt/importer.js` — CSV import (`import/schedule/rooms.csv`, `lessons.csv`).
+- `lib/tt/api.js` — API: `GET /api/schedule?date=|mode=odd|even`, `GET /api/schedule/week?group=&teacher=&room=`, `POST /api/lessons`, `PATCH /api/lessons/{id}`, `DELETE /api/lessons/{id}`, `POST /api/lessons/{id}/overrides`, `POST /api/lessons/check`, `GET /api/conflicts`, `GET /api/rooms/free`, `GET /api/rooms/efficiency`, `GET /api/schedule/export?format=xlsx`, `GET /api/schedule/history`. Ziddiyatda — 409.
+- `lib/tt/xlsx.js` — Excel (.xlsx) yozuvchi, tashqi kutubxonasiz.
+- `public/js/timetable.js` — sahifa.
+
+### Qoidalar
+- Ikki dars bir kunda bo'lib, biri ikkinchisi tugashidan oldin boshlansa — kesishadi; tugagan daqiqada boshlansa — ziddiyat yo'q.
+- Z-01/Z-02/Z-03 — saqlanmaydi (qo'shma dars — bitta yozuv; A va B kichik guruh — ziddiyat emas). Z-04 — sabab yozilsa saqlanadi. Z-05/Z-06/Z-07 — ogohlantirish.
+- Importdagi kesishgan darslar o'chirilmaydi, «tekshirilsin» holatida qoladi; ularni tuzatish mumkin, lekin yangi ziddiyat yaratib bo'lmaydi. Ctrl+Z ularni avvalgi holatiga qaytara oladi.
+- «Faqat shu kun» — dars yozuvi ikkiga ajraladi, tanlangan kun yangi yozuvga o'tadi. Aniq sana uchun almashtirish — «Bir martalik almashtirish».
+- Pastki qatordagi o'rtacha bandlik = dars daqiqalari ÷ (faol xonalar × ish vaqti 08:30–18:00) — LC-UP raqamlari (33/36/41/32/31/36%) bilan bir xil chiqadi.
+- Rollar: CEO yoki «Sozlamalar» ruxsati — administrator; «O'quv bo'limi» xodimi — tahrirlaydi; boshqa xodimlar — ko'radi, Excel, tarix; o'qituvchi — faqat o'z darslari (F.I.O. yoki Sozlamalardagi «CRM hisobi» bo'yicha), tahrirlay olmaydi.
+- Kunlik zaxira: `<baza papkasi>/backups/app-YYYY-MM-DD.db`, 30 kun saqlanadi.

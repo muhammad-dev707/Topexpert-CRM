@@ -3,6 +3,9 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
+    "test": "node --test test/",
+    "tt:import": "node scripts/tt-import.js",
+    "setup": "node scripts/tt-import.js && node server.js",
     "snapshot": "node -e \"const fs=require('fs');fs.mkdirSync('snapshot',{recursive:true});try{fs.unlinkSync('snapshot/app.db')}catch{};new (require('node:sqlite').DatabaseSync)('data/app.db').exec(\\\"VACUUM INTO 'snapshot/app.db'\\\")\""
   },
   "engines": {

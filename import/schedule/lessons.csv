@@ -1,0 +1,75 @@
+lcup_id,groups,subject,subgroup,teacher,start,end,room,students,weekdays
+13736,1,Biologiya,,Burtseva Aleksandra Vasilevna,11:20,12:40,2-qavat 8-xona,12,23456
+22531,102,Biologiya,,Mirzayev Alisher,08:30,09:50,2-qavat 16-xona,27,123456
+22532,101,Biologiya,,Mirzayev Alisher,09:55,11:15,2-qavat 16-xona,29,123456
+22533,102,Kimyo,,Zoirov Javohir,09:55,11:15,2-qavat 15-xona,27,123456
+22534,101,Kimyo,,Zoirov Javohir,08:30,09:50,2-qavat 15-xona,29,123456
+22535,103,Kimyo,,Abilkasimov Akmal Bekturdiyevich,09:55,11:15,2-qavat 14-xona,30,123456
+22536,103,Biologiya,,Burtseva Aleksandra Vasilevna,08:30,09:50,2-qavat 14-xona,30,123456
+22539,101,Matematika,,Norboyev Ne'matbek Choriyevich,11:20,12:40,2-qavat 11-xona,29,34
+22541,101,Tarix,,Abdujalilov Xamidullo Lutfilla o'g'li,11:20,12:40,2-qavat 11-xona,29,1
+22542,101,Ingliz tili,,Muhammadova Ferangiz,11:20,12:40,2-qavat 11-xona,29,56
+22543,101,Tibbiyot,,Khurshidbek Nabiyev Alijon o'g'li,11:20,12:40,2-qavat 15-xona,29,6
+22545,102,Matematika,,Soataliyeva Mohlaroyim,11:20,12:40,2-qavat 15-xona,27,16
+22546,102,Ingliz tili,,Gulomova Aziza O'tkir qizi,11:20,12:40,2-qavat 15-xona,27,2
+22548,102,Ona tili,,Xusanova Oybarchin Muzaffarxon Qizi,11:20,12:40,2-qavat 15-xona,27,4
+22550,102,Tarix,,Abdujalilov Xamidullo Lutfilla o'g'li,11:20,12:40,2-qavat 15-xona,27,3
+22551,102,Tibbiyot,,Khurshidbek Nabiyev Alijon o'g'li,12:40,14:05,Aktov. zal 2,27,6
+22552,103,Ingliz tili,,Zafar Qurbonboyev,11:20,12:40,2-qavat 14-xona,30,36
+22553,103,Matematika,,Abdumurodiv Jahongir G'ayratovich,11:20,12:40,2-qavat 14-xona,30,26
+22555,103,Rus tili,,Ishanova Nargis,11:20,12:40,3-qavat 3-xona,30,46
+22651,104;106;110,Ingliz tili,B,Erkinov Ayubxon Komiljon o'g'li,08:30,09:50,2-qavat 11-xona,28,12345
+22904,104;106;110,Ingliz tili,A,Gulomova Aziza O'tkir qizi,08:30,09:50,2-qavat 10-xona,20,12345
+23075,103,Tarix,,Abdujalilov Xamidullo Lutfilla o'g'li,11:20,12:40,2-qavat 14-xona,30,1
+23080,104,Ona tili,,Xusanova Oybarchin Muzaffarxon Qizi,11:20,12:40,2-qavat 10-xona,25,2
+23082,104,Dasturlash,,Xalikova Nargiza Taxirovna,11:20,12:40,Aktov. zal 1,24,24
+23083,104;106;110,Tarix,,Abdujalilov Xamidullo Lutfilla o'g'li,11:20,12:40,2-qavat-4 / Zal,40,6
+23086,105;108;111,Ona tili,,Xusanova Oybarchin Muzaffarxon Qizi,11:20,12:40,2-qavat 4-xona,42,6
+23087,105;108;111,Ingliz tili,A,Gulomova Aziza O'tkir qizi,09:55,11:15,2-qavat 1-xona,22,12345
+23088,105;108;111,Ingliz tili,B,Erkinov Ayubxon Komiljon o'g'li,09:55,11:15,2-qavat 4-xona,19,12345
+23089,106;107,Marketing,,,11:20,12:40,2-qavat 1/10,24,145
+23103,107;109,Ingliz tili,,Muhammadova Ferangiz,08:30,09:50,2-qavat 8-xona,17,123456
+23108,107;109,Matematika,,Abdumurodiv Jahongir G'ayratovich,09:55,11:15,2-qavat 8-xona,18,23456
+23542,107;109,Tarix,,Abdujalilov Xamidullo Lutfilla o'g'li,11:20,12:40,2-qavat 1-xona,18,2
+23563,110,Kompyuter Grafikasi va Dizayn,,Sultonov Sirojiddin Farxod o'g'li,11:20,12:50,2-qavat 1-xona,9,45
+23567,111,Dasturlash,,Xalikova Nargiza Taxirovna,11:20,14:20,2-qavat 7-xona,16,35
+23603,104;106;110,Ona tili,,Xusanova Oybarchin Muzaffarxon Qizi,08:30,09:50,Aktov. zal 1,49,6
+23619,105;108;111,Tarix,,Abdujalilov Xamidullo Lutfilla o'g'li,09:55,11:15,Aktov. zal 2,41,6
+23667,104;106;110,Matematika,A,Norboyev Ne'matbek Choriyevich,09:55,11:15,2-qavat 11-xona,27,123456
+23683,104;106;110,Matematika,B,Soataliyeva Mohlaroyim,09:55,11:15,2-qavat 10-xona,21,123456
+23689,105;108;111,Matematika,A,Norboyev Ne'matbek Choriyevich,08:30,09:55,2-qavat 1-xona,23,123456
+23690,105;108;111,Matematika,B,Soataliyeva Mohlaroyim,08:30,09:55,2-qavat 4-xona,18,123456
+23824,1,Kimyo,,Abilkasimov Akmal Bekturdiyevich,13:00,14:20,2-qavat 8-xona,12,12456
+23825,1,Ingliz tili,,Zafar Qurbonboyev,14:25,15:45,2-qavat 8-xona,11,26
+23826,1,Matematika,,Maqsudova Madina,13:00,15:45,2-qavat 8-xona,12,3
+23828,1,Tarix,,Abdujalilov Xamidullo Lutfilla o'g'li,14:25,15:40,2-qavat 8-xona,12,3
+23829,2;5,Matematika,,Maqsudova Madina,13:00,14:20,2-qavat 11-xona,25,1234
+23830,2;5,Ingliz tili,B,Zafar Qurbonboyev,14:25,15:45,2-qavat 14-xona,11,12345
+23831,2;5,Tarix,,Abdujalilov Xamidullo Lutfilla o'g'li,16:00,17:00,2-qavat 15-xona,25,1
+23832,2;5,Dasturlash,,Izzatillo Akbarov,14:30,15:50,2-qavat-4 / Zal,25,356
+23833,2;5,Ingliz tili,A,Zafar Qurbonboyev,14:25,15:45,2-qavat 15-xona,14,12345
+23834,3;6,Biologiya,,Mirzayev Alisher,11:25,12:40,2-qavat 16-xona,31,123456
+23836,3;6,Kimyo,,Islomov Mavlon Muhammadxonovich,14:25,15:45,2-qavat 16-xona,31,123456
+23837,3;6,Matematika,,Norboyev Ne'matbek Choriyevich,13:00,14:20,2-qavat 16-xona,31,12
+23838,3;6,Ingliz tili,B,Zafar Qurbonboyev,13:00,14:25,2-qavat 1-xona,15,3
+23839,3;6,Tarix,,Abdujalilov Xamidullo Lutfilla o'g'li,13:00,14:20,2-qavat 16-xona,31,6
+23840,3;6,Ona tili,,Xusanova Oybarchin Muzaffarxon Qizi,13:00,14:20,2-qavat 16-xona,31,13
+23842,4,Ingliz tili,,Gulomova Aziza O'tkir qizi,13:00,14:20,2-qavat 15-xona,15,12345
+23843,4,Matematika,,Norboyev Ne'matbek Choriyevich,14:25,15:45,2-qavat 10-xona,15,123456
+23844,4;7,Dasturlash,,Izzatillo Akbarov,15:50,17:20,2-qavat 7-xona,30,1245
+23845,4,Ona tili,,Xusanova Oybarchin Muzaffarxon Qizi,15:50,17:20,2-qavat 15-xona,15,36
+23846,4,Tarix,,Abdujalilov Xamidullo Lutfilla o'g'li,14:25,15:45,2-qavat 10-xona,15,6
+23847,7,Ingliz tili,,Zafar Qurbonboyev,13:00,14:20,2-qavat 10-xona,15,12346
+23848,7,Matematika,,Norboyev Ne'matbek Choriyevich,14:25,15:45,2-qavat 11-xona,15,12345
+23849,7,Ona tili,,Xusanova Oybarchin Muzaffarxon Qizi,15:45,17:10,2-qavat 10-xona,15,36
+23850,7,Tarix,,Abdujalilov Xamidullo Lutfilla o'g'li,14:25,15:45,2-qavat 15-xona,15,6
+24040,3;6,Ingliz tili,A,Gulomova Aziza O'tkir qizi,13:00,14:20,2-qavat 4-xona,16,3
+24201,2;5,Rus tili,,Atadjanova Feruza Baxriyarovna,16:00,17:00,2-qavat 11-xona,25,6
+24326,101,Ona tili,,Xusanova Oybarchin Muzaffarxon Qizi,11:20,12:40,2-qavat 11-xona,29,2
+24333,105,Ona tili,,Xusanova Oybarchin Muzaffarxon Qizi,11:20,12:40,2-qavat 4-xona,15,5
+24340,107;109,Rus tili,,Ishanova Nargis,09:55,11:15,2-qavat 8-xona,17,1
+24341,108,Rus tili,,Ishanova Nargis,11:20,12:40,2-qavat 4-xona,10,2
+24342,110,Ona tili,,Xusanova Oybarchin Muzaffarxon Qizi,11:20,12:40,2-qavat 1-xona,9,3
+24344,110,Tarix,,Abdujalilov Xamidullo Lutfilla o'g'li,13:00,14:30,Aktov. zal 1,8,6
+24345,1,Rus tili,,Ishanova Nargis,16:00,17:00,2-qavat 8-xona,12,3
+25401,105,Bank ishi,,Iminoxunova Dildora Tursinboyevna,11:20,12:50,Aktov. zal 2,15,123
