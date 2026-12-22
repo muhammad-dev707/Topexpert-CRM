@@ -111,10 +111,10 @@ export function contractTemplatePage(root) {
     const st = SET(); const tpl = st.contractTemplate || DEFAULT_TEMPLATE; const f = st.contractFile;
     const demo = { number: 'NAMUNA-1', date: todayISO(), studentId: S.data.students[0]?.id, groupId: S.data.groups[0]?.id, baseAmount: 12000000, discount: '10', amount: 10800000 };
     root.innerHTML = `<div class="page-head"><h2>Shartnoma shabloni</h2><div class="sp"></div><button class="btn" data-prev>${ico('eye')} Namuna ko'rish</button><button class="btn primary" data-save>Saqlash</button></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
       <div class="stack"><div class="card"><h4 style="margin-top:0">1. Shartnoma namunasini yuklash (rasm yoki PDF)</h4>
         <p class="muted" style="font-size:13px">Qog'ozdagi shartnomaning rasmi yoki PDF faylini yuklang. U shu yerda saqlanadi, shablon matni shunga qarab tuziladi.</p>
-        <input type="file" accept="image/*,application/pdf" data-file>
+        <label class="file-picker">${ico('upload')}<span><b>Fayl tanlash</b><small>PDF, JPG yoki PNG</small></span><input type="file" accept="image/*,application/pdf" data-file style="display:none"></label>
         ${f ? `<div style="margin-top:10px"><b>${esc(f.name)}</b> <button class="btn sm" data-delfile style="color:var(--bad)">O'chirish</button><div style="margin-top:8px;border:1px solid var(--line);border-radius:8px;overflow:hidden">${f.type === 'application/pdf' ? `<embed src="${f.data}" type="application/pdf" style="width:100%;height:420px">` : `<img src="${f.data}" style="width:100%">`}</div></div>` : ''}</div>
         <div class="card"><h4 style="margin-top:0">O'zgaruvchilar</h4><p class="muted" style="font-size:12.5px">Matnda shu belgilar o'quvchi ma'lumoti bilan almashtiriladi:</p>
         <div style="display:flex;flex-wrap:wrap;gap:6px">${PLACEHOLDERS.map(([k, l]) => `<span class="tagc" title="${esc(l)}" data-ins="${k}" style="cursor:pointer">${k} <small class="muted">${esc(l)}</small></span>`).join('')}</div></div></div>

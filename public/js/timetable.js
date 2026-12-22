@@ -21,6 +21,8 @@ let D = null; const M = {};
 const st = { view: 'day', date: '', dir: 'v', zoom: 30, q: '', f: { teacher: '', room: '', subject: '', floor: '', shift: '', withLessons: false, onlyConflicts: false }, wk: { kind: 'group', id: '' } };
 const undoStack = [], redoStack = [];
 let rootEl = null, busy = false, dragging = false;
+// Jadval sahifasi hozir ochiqmi (sahifalar bitta umumiy konteynerda chiziladi)
+const alive = () => !!rootEl && document.body.contains(rootEl) && /^#\/(timetable|schedule)($|[/?])/.test(location.hash || "#/");
 
 // ---------------------------------------------------------------- ma'lumot
 async function call(method, url, body) {
@@ -148,7 +150,7 @@ async function applyChange(l, changes, action, ctxDays, scopeForced) {
 
 // ---------------------------------------------------------------- chizish
 function draw() {
-  if (!rootEl || !document.body.contains(rootEl)) return;
+  if (!alive()) return;
   const P = D.perms; const p = params(); const items = viewItems(p); const s = stats(items);
   const today = D.today; if (!st.date) st.date = today;
   const wk = monday(st.date);
@@ -316,7 +318,7 @@ function fitHeight() {
   sc.style.maxHeight = Math.max(320, window.innerHeight - Math.max(top, 60) - foot - 24) + 'px';
 }
 let lastW = 0, rzT;
-window.addEventListener('resize', () => { fitHeight(); clearTimeout(rzT); rzT = setTimeout(() => { const w = rootEl?.isConnected ? rootEl.clientWidth : 0; if (w && lastW && Math.abs(w - lastW) > 8 && !dragging) draw(); lastW = w; }, 150); });
+window.addEventListener('resize', () => { fitHeight(); clearTimeout(rzT); rzT = setTimeout(() => { const w = alive() ? rootEl.clientWidth : 0; if (w && lastW && Math.abs(w - lastW) > 8 && !dragging) draw(); lastW = w; }, 150); });
 function onDown(e, layer) {
   if (e.button > 0 || busy) return;
   const card = e.target.closest('.jx-card');
@@ -572,7 +574,7 @@ function settingsPanel() {
 // ---------------------------------------------------------------- sahifa
 let keyBound = false, poll = null;
 function onKey(e) {
-  if (!rootEl || !document.body.contains(rootEl) || !D?.perms.edit) return;
+  if (!alive() || !D?.perms.edit) return;
   if (document.querySelector('.overlay') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'я')) { e.preventDefault(); history(!e.shiftKey); }
@@ -586,5 +588,5 @@ export async function timetable(root) {
   draw();
   if (!keyBound) { keyBound = true; document.addEventListener('keydown', onKey); }
   clearInterval(poll); // boshqa foydalanuvchilar o'zgarishlari — har 60 soniyada (tahrir paytida emas)
-  poll = setInterval(async () => { if (!document.body.contains(root)) return clearInterval(poll); if (dragging || busy || document.querySelector('.overlay') || document.hidden || root.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return; try { await reload(); draw(); } catch {} }, 60000);
+  poll = setInterval(async () => { if (!alive()) return clearInterval(poll); if (dragging || busy || document.querySelector('.overlay') || document.hidden || root.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return; try { await reload(); draw(); } catch {} }, 60000);
 }

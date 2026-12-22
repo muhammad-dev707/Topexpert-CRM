@@ -16,7 +16,7 @@ export const MONTHS = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyun', 'Iyul', 'Avg',
 
 export async function api(url, method = 'GET', body) {
   const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
-  if (r.status === 401 && !url.includes('login')) { S.user = null; location.hash = '#/login'; throw new Error('401'); }
+  if (r.status === 401 && !url.includes('login') && !url.endsWith('/api/me')) { S.user = null; location.hash = '#/login'; throw new Error('401'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Xatolik');
   return j;
@@ -290,7 +290,7 @@ export function table({ id, cols, rows, perPage = 20, empty = "Ma'lumot topilmad
   const view = list.slice((st.page - 1) * perPage, st.page * perPage);
   const off = (st.page - 1) * perPage;
   const head = cols.map((c, i) => `<th class="${c.sort ? 'sortable' : ''} ${c.num ? 'num' : ''}" ${c.sort ? `data-sort="${i}" data-tbl="${id}"` : ''}>${c.label}${st.sort === i ? (st.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('');
-  const body = view.map((r, i) => `<tr class="${onRow ? 'clickable' : ''}" ${onRow ? `data-rowid="${r.id}"` : ''}>${cols.map(c => `<td class="${c.num ? 'num' : ''}">${c.render ? c.render(r, off + i + 1) : esc(r[c.key] ?? '')}</td>`).join('')}</tr>`).join('');
+  const body = view.map((r, i) => `<tr class="${onRow ? 'clickable' : ''}" ${onRow ? `data-rowid="${r.id}"` : ''}>${cols.map(c => `<td class="${c.num ? 'num' : ''}${/^(sana|.*sanasi|yaratilgan vaqt|vaqt)$/i.test(String(c.label || '')) ? ' nowrap' : ''}">${c.render ? c.render(r, off + i + 1) : esc(r[c.key] ?? '')}</td>`).join('')}</tr>`).join('');
   let pager = '';
   if (pages > 1) { const ps = []; for (let p = 1; p <= pages; p++) if (p === 1 || p === pages || Math.abs(p - st.page) <= 2) ps.push(p); let last = 0; pager = `<div class="pager"><span>Jami: ${list.length}</span>${ps.map(p => { const gap = p - last > 1 ? '<span>…</span>' : ''; last = p; return `${gap}<button class="${p === st.page ? 'active' : ''}" data-page="${p}" data-tbl="${id}">${p}</button>`; }).join('')}</div>`; }
   else pager = `<div class="pager"><span>Jami: ${list.length}</span></div>`;

@@ -118,7 +118,7 @@ function shell() {
       <nav class="side-list">${orderedNav().map(sideHTML).join('')}</nav>
       <div class="side-lock" id="slock">${menuSet().menuLocked ? `<button type="button" class="side-lock-btn" data-unlock title="Menyu tartibi qulflangan. Bosing — tartibni o'zgartirishni yoqish">${ico('lock')}<span>Ochish</span></button>` : `<button type="button" class="side-lock-btn on" data-lock title="Bo'lim va sahifalarni sichqoncha bilan sudrab joyini o'zgartiring. Bosing — tartibni qulflash">${ico('move')}<span>Qulflash</span></button>`}</div></aside><div class="sb-back" id="sbb"></div>
     <div class="main">
-      <div class="topbar"><button class="icon-btn mnu" id="mnu" title="Menyu">${ico('menu')}</button><div class="search"><input id="gs" placeholder="Qidirish (talaba, guruh, o'qituvchi, lid, telefon)  —  Ctrl+K"><div class="sresults hidden" id="gsr"></div></div>
+      <div class="topbar"><button class="icon-btn mnu" id="mnu" title="Menyu">${ico('menu')}</button><div class="search"><input id="gs" placeholder="${innerWidth < 700 ? 'Qidirish…' : "Qidirish (talaba, guruh, o'qituvchi, lid, telefon)  —  Ctrl+K"}"><div class="sresults hidden" id="gsr"></div></div>
         <button type="button" class="chip chip-btn" id="brc" title="Filiallar — yangi filial qo'shish">${esc(st.center || 'Tashkent Topexpert Technikum')}</button>
         <a class="icon-btn" href="#/timetable" title="Dars jadvali">${ico('calDays')}</a>
         <a class="icon-btn" href="#/archive/student" title="Arxiv">${ico('archive')}</a>
