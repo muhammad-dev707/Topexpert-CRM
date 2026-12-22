@@ -89,6 +89,7 @@ export function schedule(root) {
     };
     const semCount = TT().filter(x => !x.date && semOfRec(x) === st.sem && String(x[key]) === st.id && !x.to).length;
     root.innerHTML = `<div class="page-head"><h2>Dars jadvali</h2><div class="sp"></div>
+        <button class="btn primary" data-entry>${ico('plus')} Dars qo'shish</button>
         ${st.mode === 'group' && isAll ? `<button class="btn" data-auto>Avtomatik to'ldirish</button>` : ''}
         ${st.mode === 'group' && !isAll ? `<button class="btn" data-copy>${ico('refresh')} Boshqa semestrga o'tkazish</button><button class="btn" data-auto>Avtomatik to'ldirish</button><button class="btn" data-clear style="color:var(--bad)">${ico('trash')} Tozalash</button>` : ''}
         <button class="btn" data-hols>${ico('cal')} Dam olish kunlari</button><button class="btn" data-sems>${ico('cal')} Semestr sanalari</button><button class="btn" data-print>${ico('print')} Chop etish</button></div>
@@ -119,6 +120,7 @@ export function schedule(root) {
     root.querySelector('[data-today]')?.addEventListener('click', () => goDate(t));
     root.querySelector('[data-month]')?.addEventListener('change', e => { st.month = e.target.value; draw(); });
     root.querySelectorAll('[data-cal-ed]').forEach(b => b.onclick = () => editLesson(by('timetable', b.dataset.calEd), b.dataset.date, st.sem, draw));
+    root.querySelector('[data-entry]').onclick = () => entryModal({ sem: st.sem, groupId: st.mode === 'group' && st.id !== 'all' ? Number(st.id) : null, roomId: st.mode === 'room' && st.id !== 'all' ? Number(st.id) : null, teacherId: st.mode === 'teacher' ? Number(st.id) : null, day: WDAYS[st.day] }, draw);
     root.querySelector('[data-print]').onclick = () => window.print();
     root.querySelector('[data-sems]').onclick = () => semModal(draw);
     root.querySelector('[data-hols]').onclick = () => holidayModal(draw);
@@ -470,6 +472,50 @@ function addLesson(rec, after) {
       }
       toast(`${added} ta dars qo\'shildi${skipped ? `, ${skipped} tasi band yoki toqnashgan uchun qo\'shilmadi` : ''}`, added ? 'ok' : 'err'); after();
     } });
+}
+
+// Dars kiritish: guruh, semestr, kunlar, para, fan, o'qituvchi, xona tanlanadi; band yoki to'qnashgan kataklar o'tkazib yuboriladi
+function entryModal(pre, after) {
+  const D = S.data; if (!D.groups.length) return toast("Avval guruh qo'shing", 'err');
+  const opt = (arr, val, lab, sel) => arr.map(x => `<option value="${x[val]}" ${String(x[val]) === String(sel ?? '') ? 'selected' : ''}>${esc(lab(x))}</option>`).join('');
+  const gid0 = pre.groupId || D.groups[0].id;
+  const body = `<div class="form-grid">
+    <div class="fld"><label>Guruh *</label><select data-e="groupId">${opt(D.groups, 'id', g => g.name, gid0)}</select></div>
+    <div class="fld"><label>Semestr *</label><select data-e="sem">${sems().map((s, i) => `<option value="${i + 1}" ${pre.sem === i + 1 ? 'selected' : ''}>${i + 1}-semestr (${fd(s.from)} – ${fd(s.to)})</option>`).join('')}</select></div>
+    <div class="fld full"><label>Kunlar *</label><div style="display:flex;flex-wrap:wrap;gap:6px 14px">${WDAYS.map(d => `<label style="display:flex;align-items:center;gap:5px;font-weight:400"><input type="checkbox" data-day="${d}" ${d === pre.day ? 'checked' : ''}> ${d}</label>`).join('')}</div></div>
+    <div class="fld"><label>Para *</label><select data-e="slot">${SLOTS.map((_, i) => `<option value="${i + 1}">${slotLabel(i + 1)}</option>`).join('')}</select></div>
+    <div class="fld"><label>Fan *</label><select data-e="courseId"></select></div>
+    <div class="fld"><label>Kichik guruh</label><select data-e="sub"><option value="">Butun sinf</option><option value="A">A guruh</option><option value="B">B guruh</option></select></div>
+    <div class="fld"><label>O'qituvchi *</label><select data-e="teacherId"><option value="">— tanlang —</option>${opt(D.teachers, 'id', x => x.fullname, pre.teacherId)}</select></div>
+    <div class="fld"><label>Xona *</label><select data-e="roomId"><option value="">— tanlang —</option>${opt(D.rooms, 'id', r => r.name, pre.roomId)}</select></div>
+    </div><p class="muted" style="font-size:12px;margin:8px 0 0">Dars tanlangan semestr davomida har hafta shu kun va parada takrorlanadi. Guruh, o'qituvchi yoki xona band bo'lgan kunlar qo'shilmaydi.</p>`;
+  modal({ title: "Dars qo'shish", okText: "Qo'shish", body, onMount: ov => {
+    const $ = k => ov.querySelector(`[data-e="${k}"]`);
+    const fillCourses = () => {
+      const g = by('groups', Number($('groupId').value)); const subs = groupSubjects(g.id);
+      const ids = subs.length ? subs.map(x => x.courseId) : D.courses.map(c => c.id);
+      $('courseId').innerHTML = ids.map(id => `<option value="${id}">${esc(nameOf('courses', id))}</option>`).join('');
+      if (!pre.roomId && g.roomId) $('roomId').value = g.roomId;
+      syncT();
+    };
+    const syncT = () => { const cs = groupSubjects(Number($('groupId').value)).find(x => String(x.courseId) === $('courseId').value); if (!cs) return; const tid = cs.split && $('sub').value === 'B' ? cs.teacherIdB : cs.teacherId; if (tid) $('teacherId').value = tid; };
+    $('groupId').onchange = fillCourses; $('courseId').onchange = syncT; $('sub').onchange = syncT; fillCourses();
+  }, onOk: async ov => {
+    const $ = k => ov.querySelector(`[data-e="${k}"]`).value;
+    const days = [...ov.querySelectorAll('[data-day]:checked')].map(c => c.dataset.day);
+    if (!days.length) throw new Error('Kamida bitta kunni belgilang');
+    if (!$('courseId') || !$('teacherId') || !$('roomId')) throw new Error("Fan, o'qituvchi va xonani tanlang");
+    const base = { sem: Number($('sem')), groupId: Number($('groupId')), slot: Number($('slot')), courseId: Number($('courseId')), sub: $('sub') || '', teacherId: Number($('teacherId')), roomId: Number($('roomId')) };
+    let added = 0; const skipped = [];
+    for (const day of days) {
+      const d = { ...base, day };
+      if (sameCellBusy(d)) { skipped.push(`${day}: guruhda bu parada dars bor`); continue; }
+      const c = clashBase(d, null, null); if (c) { skipped.push(`${day}: ${clashMsg(c, d)}`); continue; }
+      await save('timetable', d); added++;
+    }
+    if (!added) throw new Error("Qo'shilmadi — " + skipped.join('; '));
+    toast(`${added} ta dars qo'shildi${skipped.length ? ". Qo'shilmadi: " + skipped.join('; ') : ''}`, 'ok'); after();
+  } });
 }
 
 // Darsni o'zgartirish: so'raydi — faqat shu kunga yoki semestr oxirigacha
