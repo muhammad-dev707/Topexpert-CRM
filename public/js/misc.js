@@ -174,13 +174,56 @@ export function workerAttendance(root) {
 // ---- Takliflar
 export const feedbackPage = crudPage({ id: 'fb', col: 'feedback', title: 'Takliflar', addLabel: 'Taklif yuborish', fields: [{ key: 'message', label: 'Xabar', type: 'textarea', required: true }], transform: d => ({ ...d, user: S.user.fullname }), cols: [{ label: 'T/r', render: (r, i) => i }, { label: 'Yaratgan foydalanuvchi', key: 'user' }, { label: 'Xabar', key: 'message' }] });
 
-// ---- Profil
+// ---- Profil: shaxsiy ma'lumotlarni tahrirlash, parol, zaxira nusxa
 export function profile(root) {
-  root.innerHTML = `<div class="page-head"><h2>Profil va hisob</h2></div><div class="card" style="max-width:520px"><dl class="kv" style="margin-bottom:16px"><dt>FISH</dt><dd>${esc(S.user.fullname)}</dd><dt>Telefon</dt><dd>${esc(S.user.phone || '')}${S.user.phone2 ? `<br><small class="muted">Qo‘shimcha: ${esc(S.user.phone2)}</small>` : ''}</dd><dt>Lavozim</dt><dd>${esc(S.user.position || nameOf('roles', S.user.roleId))}</dd></dl>
-    <h4 style="margin-bottom:8px">Parolni o'zgartirish</h4><div class="fld"><label>Yangi parol</label><input type="password" id="np" style="width:100%"></div><button class="btn primary" id="sp" style="margin-top:10px">Saqlash</button>
-    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><button class="btn" id="bk">${ico('download')} Ma'lumotlar zaxira nusxasini yuklab olish (JSON)</button></div>`;
-  root.querySelector('#sp').onclick = async () => { const p = root.querySelector('#np').value; if (p.length < 6) return toast("Parol kamida 6 belgi bo'lsin", 'err'); await api('/api/password', 'POST', { col: S.user.isTeacher ? 'teachers' : 'workers', id: S.user.id, password: p }); toast('Parol yangilandi', 'ok'); root.querySelector('#np').value = ''; };
-  root.querySelector('#bk').onclick = () => { location.href = '/api/export'; };
+  const col = S.user.isTeacher ? 'teachers' : 'workers';
+  const me = () => ({ ...(S.data[col] || []).find(x => x.id === S.user.id), ...S.user });
+  const isCeo = (by('roles', S.user.roleId)?.permissions || []).includes('ceo');
+  const F = [
+    { key: 'fullname', label: 'F.I.O', required: true, full: true, placeholder: 'Familiya Ism Otasining ismi' },
+    { key: 'phone', label: 'Telefon raqam (login)', type: 'tel', required: true },
+    { key: 'phone2', label: "Qo'shimcha telefon", type: 'tel' },
+    { key: 'email', label: 'Email', type: 'email', full: true, placeholder: 'misol@gmail.com' },
+  ];
+  const draw = () => {
+    const u = me(); const ini = String(u.fullname || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+    const role = u.position || nameOf('roles', u.roleId) || (S.user.isTeacher ? "O'qituvchi" : 'Xodim');
+    const pw = (id, ph) => `<label class="pw-inp prof-pw"><input type="password" id="${id}" autocomplete="new-password" placeholder="${ph}"><button type="button" class="pw-eye" data-eye="${id}" title="Ko'rsatish">${ico('eye')}</button></label>`;
+    root.innerHTML = `<div class="page-head"><h2>Profil va hisob</h2></div>
+    <div class="prof">
+      <div class="card prof-hero">
+        <div class="prof-av">${esc(ini)}</div>
+        <div class="prof-who"><h3>${esc(u.fullname || '—')}</h3><div class="prof-tags"><span class="badge pri">${esc(role)}</span>${isCeo ? '<span class="badge ok">To\'liq huquq</span>' : ''}${u.branch ? `<span class="badge">${esc(u.branch)}</span>` : ''}</div>
+          <div class="prof-meta"><span>${ico('phone')} ${esc(u.phone || '—')}</span>${u.email ? `<span>${ico('mail')} ${esc(u.email)}</span>` : ''}</div></div>
+      </div>
+      <div class="prof-grid">
+        <div class="card"><h4 class="prof-h">${ico('user')} Shaxsiy ma'lumotlar</h4><div data-pf>${formHTML(F, u)}</div>
+          <div class="prof-foot"><small class="muted">Telefon raqam — tizimga kirish logini. O'zgartirsangiz, keyingi safar yangi raqam bilan kirasiz.</small><button class="btn primary" id="psave">${ico('check')} Saqlash</button></div></div>
+        <div class="stack">
+          <div class="card"><h4 class="prof-h">${ico('lock')} Xavfsizlik — parolni o'zgartirish</h4>
+            <div class="fld"><label>Yangi parol</label>${pw('np', 'Kamida 6 belgi')}</div>
+            <div class="fld" style="margin-top:10px"><label>Yangi parolni takrorlang</label>${pw('np2', 'Yana bir marta')}</div>
+            <div class="prof-str" data-str><i></i></div><small class="muted" data-strt>Harf, raqam va belgilarni aralashtirsangiz, parol kuchliroq bo'ladi</small>
+            <div class="prof-foot"><span></span><button class="btn primary" id="sp">${ico('lock')} Parolni yangilash</button></div></div>
+          ${isCeo ? `<div class="card"><h4 class="prof-h">${ico('download')} Zaxira nusxa</h4><p class="muted" style="margin:0 0 10px;font-size:13px">Barcha ma'lumotlarni bitta faylga (JSON) yuklab oling va xavfsiz joyda saqlang.</p><button class="btn" id="bk">${ico('download')} Zaxira nusxani yuklab olish</button></div>` : ''}
+        </div>
+      </div>
+    </div>`;
+    root.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => { const i = root.querySelector('#' + b.dataset.eye); const h = i.type === 'password'; i.type = h ? 'text' : 'password'; b.classList.toggle('on', h); });
+    const np = root.querySelector('#np'), np2 = root.querySelector('#np2');
+    np.oninput = () => { const p = np.value; const sc = !p ? 0 : Math.min(4, (p.length >= 6) + (p.length >= 10) + (/[A-Za-z]/.test(p) && /\d/.test(p)) + (/[^A-Za-z0-9]/.test(p) || /[A-Z]/.test(p) && /[a-z]/.test(p))); const L = ['', 'Zaif', "O'rtacha", 'Yaxshi', 'Kuchli'][sc]; const bar = root.querySelector('[data-str]'); bar.className = 'prof-str s' + sc; root.querySelector('[data-strt]').textContent = p ? `Parol kuchi: ${L}` : "Harf, raqam va belgilarni aralashtirsangiz, parol kuchliroq bo'ladi"; };
+    root.querySelector('#psave').onclick = async e => {
+      const b = e.currentTarget; b.disabled = true;
+      try { const d = readForm(root.querySelector('[data-pf]'), F); const r = await api('/api/profile', 'POST', d); const { record, ...u } = r; S.user = { ...S.user, ...u }; if (record) { const arr = S.data[col] || []; const i = arr.findIndex(x => x.id === record.id); if (i >= 0) arr[i] = record; } toast("Ma'lumotlar saqlandi", 'ok'); draw(); document.querySelectorAll('[data-uname]').forEach(el => (el.textContent = S.user.fullname)); }
+      catch (err) { toast(err.message, 'err'); b.disabled = false; }
+    };
+    root.querySelector('#sp').onclick = async () => {
+      const p = np.value; if (p.length < 6) return toast("Parol kamida 6 belgi bo'lsin", 'err'); if (p !== np2.value) return toast('Parollar bir xil emas', 'err');
+      try { await api('/api/password', 'POST', { col, id: S.user.id, password: p }); toast('Parol yangilandi', 'ok'); np.value = np2.value = ''; np.oninput(); } catch (err) { toast(err.message, 'err'); }
+    };
+    root.querySelector('#bk')?.addEventListener('click', () => { location.href = '/api/export'; });
+  };
+  draw();
 }
 
 export const notFound = root => { root.innerHTML = '<div class="card" style="text-align:center;padding:60px"><h2>404</h2><p class="muted">Sahifa topilmadi</p><a class="btn primary" href="#/">Bosh sahifa</a></div>'; };

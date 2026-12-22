@@ -448,6 +448,24 @@ async function handler(req, res) {
         // o'z parolini almashtirgan foydalanuvchi tizimdan chiqib ketmasligi uchun yangi sessiya beriladi
         return send(res, 200, { ok: true }, self ? { 'Set-Cookie': COOKIE(sessionFor({ ...d, id: Number(id) }, user.isTeacher), SESSION_DAYS * 86400) } : {});
       }
+      // O'z profilini tahrirlash: F.I.O, telefon, qo'shimcha telefon, email (rol va boshqa maydonlarga tegilmaydi)
+      if (parts[0] === 'profile' && req.method === 'POST') {
+        const b = await readBody(req); const col = user.isTeacher ? 'teachers' : 'workers';
+        const r = q.get.get(col, user.id); if (!r) return send(res, 404, { error: 'Topilmadi' });
+        const d = JSON.parse(r.data);
+        const fullname = String(b.fullname ?? d.fullname ?? '').trim().replace(/\s+/g, ' ');
+        if (fullname.length < 3) return send(res, 400, { error: "F.I.O ni to'liq yozing" });
+        const fmtPh = v => { const x = String(v || '').replace(/\D/g, '').replace(/^998/, ''); if (!x) return ''; if (x.length !== 9) return null; return '+998 ' + x.replace(/^(\d{2})(\d{3})(\d{2})(\d{2})$/, '$1 $2-$3-$4'); };
+        const phone = fmtPh(b.phone ?? d.phone), phone2 = fmtPh(b.phone2 ?? d.phone2);
+        if (!phone) return send(res, 400, { error: "Telefon raqam to'liq bo'lishi kerak (+998 va 9 raqam)" });
+        if (phone2 === null) return send(res, 400, { error: "Qo'shimcha telefon raqam to'liq bo'lishi kerak" });
+        const taken = ['workers', 'teachers'].some(c => q.list.all(c, 0).some(x => !(c === col && x.id === user.id) && phoneKey(JSON.parse(x.data).phone) === phoneKey(phone)));
+        if (taken) return send(res, 400, { error: "Bu telefon raqam boshqa xodimda band" });
+        const email = String(b.email ?? d.email ?? '').trim();
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 400, { error: "Email noto'g'ri" });
+        const next = { ...d, fullname, phone, phone2, email }; q.upd.run(JSON.stringify(next), col, user.id);
+        return send(res, 200, { ...user, fullname, phone, record: pubRow(col, q.get.get(col, user.id)) });
+      }
       if (parts[0] === 'export') {
         if (!isCeo(user)) return send(res, 403, { error: "Zaxira nusxani faqat CEO yuklab oladi" });
         const out = {}; for (const r of q.all.all()) if (canPay || !PAY.PRIVATE.has(r.col)) (out[r.col] = out[r.col] || []).push(pub(r.col, row(r))); // zaxirada ham parol xeshi bo'lmaydi
