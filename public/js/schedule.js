@@ -65,7 +65,7 @@ function monthCal(ym, sem, semNo, key, id, mode) {
 
 export function schedule(root) {
   const t = todayISO();
-  const st = { mode: 'group', id: 'all', day: Math.min(5, (new Date(t + 'T00:00:00').getDay() + 6) % 7), q: '', ft: '', fr: '', sem: Math.max(1, sems().findIndex(s => t <= s.to) + 1), week: '', view: 'week', month: '', date: '' };
+  const st = { mode: 'group', id: 'all', day: Math.min(5, (new Date(t + 'T00:00:00').getDay() + 6) % 7), q: '', ft: '', fr: '', sem: Math.max(1, sems().findIndex(s => t <= s.to) + 1), week: '', view: 'week', month: '', date: '', ovv: 'line', zoom: 30, dir: 'h' };
   const fixWeek = () => { const s = sems()[st.sem - 1]; if (!st.week || st.week < mondayOf(s.from) || st.week > s.to) st.week = mondayOf(t >= s.from && t <= s.to ? t : s.from); };
   const fixMonth = () => { const ms = monthsOf(sems()[st.sem - 1]); if (!ms.includes(st.month)) st.month = ms.includes(t.slice(0, 7)) ? t.slice(0, 7) : ms[0]; };
   const draw = () => {
@@ -97,7 +97,7 @@ export function schedule(root) {
         <div class="filters">
         <div class="seg">${[['group', 'Guruh'], ['teacher', "O'qituvchi"], ['room', 'Xona']].map(([v, l]) => `<button class="btn sm ${st.mode === v ? 'primary' : ''}" data-mode="${v}">${l}</button>`).join('')}</div>
         ${st.mode === 'group' && isAll ? '' : `<select data-id>${list.filter(x => !(st.mode === 'group' && x.id === 'all')).map(x => `<option value="${x.id}" ${String(x.id) === st.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`}
-        ${isAll ? `<label style="display:flex;align-items:center;gap:6px">Sana: <input type="date" data-week value="${dates[st.day]}" min="${sems()[0].from}" max="${sems()[sems().length - 1].to}"></label><button class="btn sm" data-today>Bugun</button><span class="muted">${weeksOf(sem).indexOf(st.week) + 1}-hafta</span></div>${overviewHTML(st, dates, inSem(dates[st.day]))}` : `
+        ${isAll ? `<label style="display:flex;align-items:center;gap:6px">Sana: <input type="date" data-week value="${dates[st.day]}" min="${sems()[0].from}" max="${sems()[sems().length - 1].to}"></label><button class="btn sm" data-today>Bugun</button><span class="muted">${weeksOf(sem).indexOf(st.week) + 1}-hafta</span><span style="flex:1"></span><div class="seg tl-seg"><button class="btn sm ${st.ovv === 'line' ? 'primary' : ''}" data-ovv="line">${ico('list')} Xonalar · vaqt bo'yicha</button><button class="btn sm ${st.ovv === 'grid' ? 'primary' : ''}" data-ovv="grid">${ico('cal')} Paralar jadvali</button></div></div>${st.ovv === 'line' ? timelineHTML(st, dates, inSem(dates[st.day])) : overviewHTML(st, dates, inSem(dates[st.day]))}` : `
         <div class="seg">${[['week', 'Hafta'], ['month', 'Oy'], ['sem', "To'liq semestr"]].map(([v, l]) => `<button class="btn sm ${st.view === v ? 'primary' : ''}" data-view="${v}">${l}</button>`).join('')}</div>
         ${st.view === 'week' ? `<label style="display:flex;align-items:center;gap:6px">Sana: <input type="date" data-week value="${st.date && mondayOf(st.date) === st.week ? st.date : st.week}" min="${sems()[0].from}" max="${sems()[sems().length - 1].to}"></label><button class="btn sm" data-today>Bugun</button><span class="muted">${weeksOf(sem).indexOf(st.week) + 1}-hafta: ${fd(st.week)} – ${fd(addDays(st.week, 5))}</span>` : ''}
         ${st.view === 'month' ? `<select data-month>${monthsOf(sem).map(m => `<option value="${m}" ${m === st.month ? 'selected' : ''}>${monthName(m)}</option>`).join('')}</select>` : ''}
@@ -134,6 +134,11 @@ export function schedule(root) {
       return { date, day: WDAYS[st.day], slot, ...(col ? { roomId: Number(col) } : {}) };
     }, st.sem, draw);
     root.querySelector('[data-auto]')?.addEventListener('click', () => isAll ? confirmBox(`${st.sem}-semestr: barcha guruhlar jadvali fan soatlari bo'yicha avtomatik to'ldiriladi`, () => autoFill(null, st.sem, draw), "To'ldirish") : autoFillModal(Number(st.id), st.sem, draw));
+    root.querySelectorAll('[data-ovv]').forEach(b => b.onclick = () => { st.ovv = b.dataset.ovv; draw(); });
+    root.querySelectorAll('[data-zoom]').forEach(b => b.onclick = () => { st.zoom = Number(b.dataset.zoom); draw(); });
+    root.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => { st.dir = b.dataset.dir; draw(); });
+    clearInterval(window.__tlNow);
+    if (root.querySelector('[data-tl-now]')) window.__tlNow = setInterval(() => { const el = document.querySelector('[data-tl-now]'); if (!el) return clearInterval(window.__tlNow); const m = nowMin(); el.style[el.dataset.v ? 'top' : 'left'] = (m - Number(el.dataset.t0)) * Number(el.dataset.ppm) + 'px'; el.querySelector('span').textContent = new Date().toTimeString().slice(0, 5); }, 30000);
     if (isAll) {
       root.querySelectorAll('[data-oday]').forEach(b => b.onclick = () => { st.day = Number(b.dataset.oday); st.date = dates[st.day]; draw(); });
       root.querySelector('[data-ft]').onchange = e => { st.ft = e.target.value; draw(); };
@@ -221,14 +226,101 @@ function overviewHTML(st, dates, inSemDay) {
     <tbody>${SLOTS.map(([a, b], i) => `<tr class="${curSlot === i + 1 ? 'ov-now' : ''}"><th class="ov-time"><b>${i + 1}-para</b><small>${a}–${b}</small></th>${freeMode ? freeCell(i + 1) : ''}${cols.map(c => { const inner = Object.values(cards).filter(k => k.slot === i + 1 && k.col === c.id).map(card).join(''); return `<td class="${sel(c)}" data-drop-slot="${i + 1}" data-drop-col="${c.id}">${inner || emptyCell(c, i + 1)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
     <div class="ov-foot"><b>${gset.size}</b> / ${D.groups.length} guruhda dars bor · <b>${[...gset].reduce((s, g) => s + stud(g), 0)}</b> o'quvchi · <b>${usedRooms.size}</b> / ${D.rooms.length} xona band · o'rtacha bandlik <b>${D.rooms.length ? Math.round(busy / (D.rooms.length * SLOTS.length) * 100) : 0}%</b></div>`;
 }
+// Vaqt chizig'i: qatorlar — xonalar, gorizontal o'q — vaqt (para soatlari bo'yicha), kartochka — dars
+const toMin = hm => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+export function timelineHTML(st, dates, inSemDay) {
+  const D = S.data; const t = todayISO(); const date = dates[st.day];
+  const hol = holidayOn(date);
+  const days = `<div class="ov-days">${WDAYS.map((d, i) => `<button class="${i === st.day ? 'on' : ''}" data-oday="${i}">${d}<small>${fdm(dates[i])}</small></button>`).join('')}</div>`;
+  if (hol) return days + `<div class="card empty" style="margin-top:10px"><span class="hol-tag">Dam olish</span> ${fd(date)} — <b>${esc(hol.name)}</b>. Bu kunda dars yo'q.</div>`;
+  const dayAll = inSemDay ? lessonsOn(date, WDAYS[st.day], st.sem) : [];
+  let ls = dayAll;
+  if (st.ft) ls = ls.filter(x => String(x.teacherId) === st.ft || String(x.teacherIdB) === st.ft);
+  const roomKey = x => by('rooms', x.roomId) ? String(x.roomId) : '';
+  // bir xil para / xona / fan / o'qituvchi — bitta kartochka (bir nechta guruh birga)
+  const cards = {};
+  for (const x of ls) { const k = [x.slot, roomKey(x), x.courseId, x.teacherId, x.sub || ''].join('|'); (cards[k] = cards[k] || { slot: Number(x.slot), room: roomKey(x), items: [] }).items.push(x); }
+  let rows = D.rooms.map(r => ({ id: String(r.id), name: r.name }));
+  if (Object.values(cards).some(c => !c.room)) rows.push({ id: '', name: 'Xonasiz' });
+  if (st.fr && st.fr !== 'free') rows = rows.filter(r => r.id === st.fr);
+  const busyRoom = new Set(dayAll.map(roomKey).filter(Boolean));
+  if (st.fr === 'free') rows = rows.filter(r => r.id && !busyRoom.has(r.id) || r.id && SLOTS.some((_, i) => !dayAll.some(x => Number(x.slot) === i + 1 && roomKey(x) === r.id)));
+  // vaqt oralig'i: 08:00 dan, eng kech darsgacha (kamida 18:00)
+  const used = Object.values(cards).map(c => SLOTS[c.slot - 1]).filter(Boolean);
+  const t0 = Math.min(8 * 60, ...used.map(([a]) => Math.floor(toMin(a) / 60) * 60));
+  const t1 = Math.max(18 * 60, ...used.map(([, b]) => Math.ceil(toMin(b) / 60) * 60));
+  const V = st.dir === 'v';
+  const step = st.zoom || 30, colW = V ? (step === 15 ? 26 : step === 60 ? 64 : 40) : (step === 15 ? 46 : step === 60 ? 96 : 64), ppm = colW / step, W = (t1 - t0) * ppm;
+  // paralar (vaqt o'qi ustida / yonida): 1-para 08:30–09:50 ...
+  const paras = SLOTS.map(([a, b], i) => ({ n: i + 1, a, b, s: toMin(a), e: toMin(b) })).filter(p => p.s >= t0 && p.e <= t1);
+  const ticks = []; for (let m = t0; m <= t1; m += step) ticks.push(m);
+  const stud = gid => (D.enrollments || []).filter(e => e.groupId === gid).length;
+  const card = c => {
+    const x = c.items[0]; const gids = [...new Set(c.items.map(i => i.groupId))];
+    const gnames = gids.map(g => nameOf('groups', g)); const course = nameOf('courses', x.courseId);
+    const teacher = by('teachers', x.teacherId) ? nameOf('teachers', x.teacherId, 'fullname') : '';
+    const [a, b] = SLOTS[c.slot - 1] || ['08:30', '09:50'];
+    const left = (toMin(a) - t0) * ppm, width = (toMin(b) - toMin(a)) * ppm - 6;
+    const n = gids.reduce((s2, g) => s2 + stud(g), 0);
+    const ss = [...gnames, course, teacher, nameOf('rooms', x.roomId)].join(' ').toLowerCase();
+    const pos = V ? `top:${left + 2}px;height:${width + 2}px;left:calc(${c.lane} * (100% / ${c.nl}) + 4px);width:calc(100% / ${c.nl} - 8px);` : `left:${left}px;width:${width}px;top:calc(${c.lane} * var(--tl-lane) + 6px);`;
+    return `<div class="ov-card tl-card ${V ? 'tl-v' : ''} ${c.items.some(i => i.date) ? 'tt-one' : ''}" data-ed="${x.id}" data-date="${date}" data-s="${esc(ss)}" style="${pos}--c:${darkOf(x.courseId)};background:${colorOf(x.courseId)}" title="${esc(gnames.join(', '))} · ${esc(course)} · ${a}–${b}">
+      <b class="tl-t">${esc(gnames.join(', '))} | ${esc(course)}${x.sub ? ' ' + x.sub : ''}</b>
+      <span class="tl-c">${esc(course)}</span>
+      ${teacher ? `<small class="tl-tch">${ico('user')} ${esc(teacher)}</small>` : '<small style="color:var(--bad)">O\'qituvchi yo\'q</small>'}
+      <div class="tl-ft"><small>${a}–${b}</small><small>${ico('users')} ${n}</small></div></div>`;
+  };
+  const rowHTML = r => {
+    const cs = Object.values(cards).filter(c => c.room === r.id).sort((p, q) => p.slot - q.slot);
+    // bir xonada bir vaqtda ikki dars bo'lsa — ustma-ust emas, alohida qatorchaga (to'qnashuv)
+    const lanes = []; for (const c of cs) { let l = 0; while ((lanes[l] || []).includes(c.slot)) l++; (lanes[l] = lanes[l] || []).push(c.slot); c.lane = l; }
+    const nl = Math.max(1, lanes.length); cs.forEach(c => (c.nl = nl));
+    return `<div class="tl-row ${nl > 1 ? 'tl-clash' : ''}" style="--tl-n:${nl}"><div class="tl-room" title="${esc(r.name)}">${esc(r.name)}${nl > 1 ? '<small>to\'qnashuv</small>' : ''}</div><div class="tl-track" style="width:${W}px">${cs.map(card).join('')}</div></div>`;
+  };
+  const courseCnt = {}; dayAll.forEach(x => { courseCnt[x.courseId] = (courseCnt[x.courseId] || 0) + 1; });
+  const gset = new Set(dayAll.map(x => x.groupId));
+  const busy = new Set(dayAll.map(x => x.slot + '|' + x.roomId)).size;
+  const nm = nowMin(), showNow = date === t && nm >= t0 && nm <= t1;
+  const colHTML = r => {
+    const cs = Object.values(cards).filter(c => c.room === r.id).sort((p, q) => p.slot - q.slot);
+    const lanes = []; for (const c of cs) { let l = 0; while ((lanes[l] || []).includes(c.slot)) l++; (lanes[l] = lanes[l] || []).push(c.slot); c.lane = l; }
+    const nl = Math.max(1, lanes.length); cs.forEach(c => (c.nl = nl));
+    return { head: `<div class="tlv-h ${nl > 1 ? 'tl-clash' : ''}" style="--tl-n:${nl}" title="${esc(r.name)}">${esc(r.name)}${nl > 1 ? '<small>to\'qnashuv</small>' : ''}</div>`, body: `<div class="tlv-col ${nl > 1 ? 'tl-clash' : ''}" style="--tl-n:${nl}">${cs.map(card).join('')}</div>` };
+  };
+  const vertical = () => { const cols = rows.map(colHTML); return `<div class="tl-wrap"><div class="tlv" style="--tl-h:${W}px">
+      <div class="tlv-head"><div class="tlv-corner">Para / vaqt</div>${cols.map(c => c.head).join('')}</div>
+      <div class="tlv-body"><div class="tlv-time" style="height:${W}px">${paras.map(p => `<div class="tlv-para" style="top:${(p.s - t0) * ppm}px;height:${(p.e - p.s) * ppm}px"><b>${p.n}-para</b><small>${p.a}</small><small>${p.b}</small></div>`).join('')}${ticks.map(m => `<span class="${m % 60 ? '' : 'h'}" style="top:${(m - t0) * ppm}px">${hm(m)}</span>`).join('')}</div>
+        <div class="tlv-cols" style="height:${W}px">${ticks.map(m => `<i class="${m % 60 ? '' : 'h'}" style="top:${(m - t0) * ppm}px"></i>`).join('')}${paras.map(p => `<i class="p" style="top:${(p.s - t0) * ppm}px"></i>`).join('')}
+          ${showNow ? `<div class="tl-now tlv-now" data-tl-now data-v="1" data-t0="${t0}" data-ppm="${ppm}" style="top:${(nm - t0) * ppm}px"><span>${hm(nm)}</span></div>` : ''}${cols.map(c => c.body).join('') || '<div class="empty">Xona topilmadi</div>'}</div></div>
+    </div></div>`; };
+  return days + `
+    <div class="filters" style="margin-top:10px">
+      <input type="search" data-q value="${esc(st.q)}" placeholder="Guruh, fan yoki o'qituvchi..." style="min-width:240px">
+      <select data-ft><option value="">Barcha o'qituvchilar</option>${D.teachers.map(x => `<option value="${x.id}" ${String(x.id) === st.ft ? 'selected' : ''}>${esc(x.fullname)}</option>`).join('')}</select>
+      <select data-fr><option value="">Barcha xonalar</option><option value="free" ${st.fr === 'free' ? 'selected' : ''}>Bo'sh joyi bor xonalar</option>${D.rooms.map(r => `<option value="${r.id}" ${String(r.id) === st.fr ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>
+      <span class="muted" data-qinfo></span><span style="flex:1"></span>
+      <div class="seg tl-zoom">${[['h', 'Gorizontal'], ['v', 'Vertikal']].map(([d, l]) => `<button class="btn sm ${(st.dir || 'h') === d ? 'primary' : ''}" data-dir="${d}">${l}</button>`).join('')}</div>
+      <div class="seg tl-zoom">${[[15, '15 daq'], [30, '30 daq'], [60, '1 soat']].map(([z, l]) => `<button class="btn sm ${step === z ? 'primary' : ''}" data-zoom="${z}">${l}</button>`).join('')}</div></div>
+    ${Object.keys(courseCnt).length ? `<div class="ov-legend"><span class="muted">Kurslar:</span>${Object.entries(courseCnt).map(([cid, n]) => { const cn = nameOf('courses', cid); return `<button class="ov-chip" data-ochip="${esc(cn)}"><i style="background:${darkOf(cid)}"></i>${esc(cn)} <small>${n}</small></button>`; }).join('')}</div>` : ''}
+    ${!inSemDay ? '<p class="muted">Bu kun semestrdan tashqarida.</p>' : ''}
+    ${V ? vertical() : `<div class="tl-wrap"><div class="tl" style="--tl-w:${W}px">
+      <div class="tl-head"><div class="tl-room tl-corner">Xona / vaqt</div><div><div class="tl-paras" style="width:${W}px">${paras.map(p => `<div style="left:${(p.s - t0) * ppm}px;width:${(p.e - p.s) * ppm}px" title="${p.a}–${p.b}"><b>${p.n}-para</b> <small>${p.a}–${p.b}</small></div>`).join('')}</div><div class="tl-axis" style="width:${W}px">${ticks.map(m => `<span class="${m % 60 ? '' : 'h'}" style="left:${(m - t0) * ppm}px">${hm(m)}</span>`).join('')}</div></div></div>
+      <div class="tl-body"><div class="tl-grid" style="width:${W}px">${ticks.map(m => `<i class="${m % 60 ? '' : 'h'}" style="left:${(m - t0) * ppm}px"></i>`).join('')}</div>
+        ${showNow ? `<div class="tl-now" data-tl-now data-t0="${t0}" data-ppm="${ppm}" style="left:${(nm - t0) * ppm}px"><span>${hm(nm)}</span></div>` : ''}
+        ${rows.map(rowHTML).join('') || '<div class="empty">Xona topilmadi</div>'}</div>
+    </div></div>`}
+    <div class="ov-foot"><b>${gset.size}</b> guruh · <b>${[...gset].reduce((s2, g) => s2 + stud(g), 0)}</b> o'quvchi · <b>${busyRoom.size}</b> / ${D.rooms.length} xona band · o'rtacha bandlik <b>${D.rooms.length ? Math.round(busy / (D.rooms.length * SLOTS.length) * 100) : 0}%</b><span style="float:right">Darsni bosing — o'zgartirish yoki ko'chirish</span></div>`;
+}
 // Qidiruv: mos ustun (guruh/xona) va kartochkalar ajratiladi, birinchisiga scroll qilinadi
 function ovSearch(root, q, scroll) {
   q = (q || '').trim().toLowerCase();
-  const table = root.querySelector('.ov'); if (!table) return;
-  const ths = [...table.querySelectorAll('thead th[data-col]')];
+  const table = root.querySelector('.ov');
+  const ths = table ? [...table.querySelectorAll('thead th[data-col]')] : [];
   const colHits = ths.filter(th => q && th.dataset.s.includes(q));
   const idx = new Set(colHits.map(th => th.cellIndex));
-  table.querySelectorAll('tr').forEach(tr => [...tr.children].forEach((c, i) => { if (i) c.classList.toggle('ov-qcol', idx.has(i)); }));
+  table?.querySelectorAll('tr').forEach(tr => [...tr.children].forEach((c, i) => { if (i) c.classList.toggle('ov-qcol', idx.has(i)); }));
   const cards = [...root.querySelectorAll('.ov-card')];
   const hits = cards.filter(c => q && c.dataset.s.includes(q));
   cards.forEach(c => { if (c.classList.contains('ov-room')) return; c.classList.toggle('ov-hit', hits.includes(c)); c.classList.toggle('ov-dim', !!q && !hits.includes(c)); });
