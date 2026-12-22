@@ -493,3 +493,34 @@ div.ps-debt{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:12.5px}
 .prof-str.s1 i{width:25%;background:#ef4444}.prof-str.s2 i{width:50%;background:#f59e0b}.prof-str.s3 i{width:75%;background:#3b82f6}.prof-str.s4 i{width:100%;background:#16a34a}
 
 .debt-tbl tfoot tr.yr-tot th{background:#f8fafc;border-top:2px solid var(--line);font-size:13.5px}
+
+/* Dars jadvali — vaqt chizig'i (xonalar × vaqt) */
+.tl-wrap{overflow:auto;border:1px solid #e2e8f0;border-radius:10px;max-height:72vh;background:#fff;margin-top:6px}
+.tl{--tl-room:150px;--tl-lane:66px;position:relative;min-width:calc(var(--tl-room) + var(--tl-w))}
+.tl-head{display:flex;position:sticky;top:0;z-index:4;background:#f8fafc;border-bottom:1px solid #e2e8f0}
+.tl-room{position:sticky;left:0;z-index:3;width:var(--tl-room);min-width:var(--tl-room);background:#f8fafc;border-right:1px solid #e2e8f0;padding:0 10px;font-size:12.5px;font-weight:700;color:#334155;display:flex;flex-direction:column;justify-content:center;line-height:1.25}
+.tl-room small{color:var(--bad);font-weight:600;font-size:10.5px}
+.tl-corner{font-size:10.5px;color:#94a3b8;letter-spacing:.4px;text-transform:uppercase;height:34px;z-index:5}
+.tl-axis{position:relative;height:34px}
+.tl-axis span{position:absolute;top:10px;transform:translateX(-50%);font-size:11px;color:#94a3b8;white-space:nowrap}
+.tl-axis span.h{color:#334155;font-weight:700}
+.tl-axis span:first-child{transform:none;padding-left:4px}
+.tl-body{position:relative}
+.tl-grid{position:absolute;top:0;bottom:0;left:var(--tl-room);pointer-events:none}
+.tl-grid i{position:absolute;top:0;bottom:0;border-left:1px dashed #eef2f7}
+.tl-grid i.h{border-left:1px solid #e2e8f0}
+.tl-row{display:flex;border-bottom:1px solid #eef2f7;min-height:calc(var(--tl-n) * var(--tl-lane) + 12px)}
+.tl-row:hover .tl-room{background:#f1f5f9}
+.tl-row.tl-clash{background:#fff7f7}
+.tl-track{position:relative}
+.tl-card{position:absolute;height:calc(var(--tl-lane) - 6px);margin:0;border-top:1px solid rgba(15,23,42,.08);border-left:4px solid var(--c);overflow:hidden;display:flex;flex-direction:column;gap:1px;padding:5px 8px;z-index:1}
+.tl-card:hover{z-index:2}
+.tl-card .tl-t{font-size:12px;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-card .tl-c{font-size:11px;font-weight:700;color:var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-card .tl-tch{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.tl-card .tl-tch .ic{vertical-align:-2px}
+.tl-ft{display:flex;justify-content:space-between;margin-top:auto}
+.tl-ft small{display:inline-flex;align-items:center;gap:3px}
+.tl-now{position:absolute;top:0;bottom:0;width:2px;background:#ef4444;z-index:3;margin-left:var(--tl-room);pointer-events:none}
+.tl-now span{position:absolute;top:2px;left:50%;transform:translateX(-50%);background:#ef4444;color:#fff;font-size:10px;font-weight:700;padding:1px 5px;border-radius:5px}
+@media print{.tl-wrap{max-height:none;overflow:visible}}
