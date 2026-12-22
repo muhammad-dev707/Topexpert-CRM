@@ -667,3 +667,7 @@ div.ps-debt{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:12.5px}
 .jx-gchip span small{color:var(--muted);font-weight:500}
 .jx-gchip input:checked+span{background:var(--primary);border-color:var(--primary);color:#fff}.jx-gchip input:checked+span small{color:#e0e7ff}
 .jx-foot{position:sticky;bottom:0;background:var(--bg);z-index:5}
+
+.jx-danger{margin-top:22px;border:1px solid #fecaca;background:#fff7f7;border-radius:10px;padding:12px 14px}
+.jx-danger h4{margin:0 0 6px;color:var(--bad)}
+.jx-danger .ok-note{background:var(--ok-l);color:#166534;padding:6px 10px;border-radius:8px}

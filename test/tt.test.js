@@ -275,4 +275,22 @@ describe('API va qabul mezonlari', () => {
     const bad = await req('PUT', `/api/schedule/rooms/${room.id}`, { capacity: -3 }); assert.equal(bad.status, 400);
     const h = (await req('GET', '/api/schedule/history')).json; assert.ok(h.some(x => x.action === 'settings:rooms'));
   });
+  test("Jadvalni to'liq tozalash: darslar va LC-UP xonalari o'chadi, xona/o'qituvchi/guruh CRM'dan olinadi", async () => {
+    const room = await req('POST', '/api/rooms', { name: '1-xona', capacity: 26 }); assert.equal(room.status, 201);
+    const grp = await req('POST', '/api/groups', { name: '101-25' }); assert.equal(grp.status, 201);
+    assert.equal((await req('POST', '/api/courses', { name: 'Matematika' })).status, 201);
+    assert.equal((await req('POST', '/api/schedule/reset', {})).status, 400, "tasdiq so'zisiz tozalanmaydi");
+    const r = await req('POST', '/api/schedule/reset', { confirm: 'TOZALASH' });
+    assert.equal(r.status, 200, JSON.stringify(r.json)); assert.ok(r.json.before.lessons >= 74);
+    const all = (await req('GET', '/api/schedule/all')).json;
+    assert.equal(all.source, 'crm'); assert.equal(all.lessons.length, 0); assert.equal(all.conflicts.length, 0);
+    assert.deepEqual(all.rooms.filter(x => x.is_active).map(x => [x.name, x.capacity]), [['1-xona', 26]]);
+    assert.ok(!all.rooms.some(x => /Aktov|qavat/.test(x.name)), "LC-UP xona va zallari o'chdi");
+    assert.ok(all.groups.some(g => g.code === '101-25')); assert.ok(all.teachers.some(x => x.full_name.startsWith('Norboyev') && x.crm_teacher_id));
+    assert.equal(store.setting('source'), 'crm');
+    // CRM xonasiga yangi dars qo'shiladi
+    const sub = all.subjects.find(x => x.name === 'Matematika'); assert.ok(sub && sub.crm_id);
+    { const c = await req('POST', '/api/lessons', { lesson: { groupIds: [all.groups.find(g => g.code === '101-25').id], subjectId: sub.id, roomId: all.rooms.find(x => x.name === '1-xona').id, start: '08:30', end: '09:50', days: [1], studentCount: 10 } }); assert.equal(c.status, 201, JSON.stringify(c.json)); }
+    const h = (await req('GET', '/api/schedule/history')).json; assert.ok(h.some(x => x.action === 'reset'));
+  });
 });

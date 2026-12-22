@@ -389,9 +389,10 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 
 // ---- Dars jadvali moduli (TZ): alohida tt_* jadvallar, ziddiyat tekshiruvi, rollar — lib/tt/
 const TT_STORE = require('./lib/tt/store').makeStore(db);
-const TT = require('./lib/tt/api').makeApi({ store: TT_STORE, isCeo, permsOf, getRec });
+const TT = require('./lib/tt/api').makeApi({ store: TT_STORE, isCeo, permsOf, getRec, listCol: col => q.list.all(col, 0).map(row) });
 // Birinchi ishga tushishda (dars jadvali bo'sh bo'lsa) B-ilova CSV'larini bir marta yuklash. O'chirish: TT_AUTO_IMPORT=0
-if (process.env.TT_AUTO_IMPORT !== '0' && !TT_STORE.one('SELECT COUNT(*) c FROM tt_lessons').c) {
+// Jadval tozalangan yoki CRM rejimiga o'tgan bo'lsa (source=crm), import qayta ishlamaydi
+if (process.env.TT_AUTO_IMPORT !== '0' && TT_STORE.setting('source') !== 'crm' && !TT_STORE.one('SELECT COUNT(*) c FROM tt_lessons').c && !TT_STORE.one('SELECT COUNT(*) c FROM tt_rooms').c) {
   const dir = process.env.TT_IMPORT_DIR ? path.resolve(process.env.TT_IMPORT_DIR) : path.join(__dirname, 'import', 'schedule');
   if (fs.existsSync(path.join(dir, 'lessons.csv'))) {
     try { const r = require('./lib/tt/importer').runImport(TT_STORE, { roomsCsv: path.join(dir, 'rooms.csv'), lessonsCsv: path.join(dir, 'lessons.csv') }); console.log(`Dars jadvali importi: ${r.lessons.added} dars; TZ sonlari bilan ${r.verify.ok ? 'MOS' : 'MOS EMAS: ' + r.verify.diffs.join('; ')}`); }
