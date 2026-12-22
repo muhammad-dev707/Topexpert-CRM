@@ -191,14 +191,14 @@ export const formHTML = (fields, rec = {}) => {
         reader.readAsDataURL(file);
       });
     });
-    document.querySelectorAll('select[name="region"][data-district-region], select[name="region"]').forEach(regionSelect => {
-      const form = regionSelect.closest('form');
-      const districtSelect = form?.querySelector('select[name="district"]');
-      if (!districtSelect) return;
+    document.querySelectorAll('select[data-district-region]').forEach(districtSelect => {
+      if (districtSelect.dataset.dBound) return; districtSelect.dataset.dBound = '1';
+      const form = districtSelect.closest('form') || districtSelect.closest('.modal') || document;
+      const regionSelect = form.querySelector(`select[name="${districtSelect.dataset.districtRegion || 'region'}"]`);
+      if (!regionSelect) return;
       const updateDistrict = () => {
-        const region = regionSelect.value;
         const current = districtSelect.value;
-        const districts = globalThis.DISTRICT_OPTIONS?.[region] || [];
+        const districts = globalThis.DISTRICT_OPTIONS?.[regionSelect.value] || [];
         districtSelect.innerHTML = `<option value="">Tumanni tanlang</option>${districts.map(x => `<option value="${esc(x)}" ${x === current ? 'selected' : ''}>${esc(x)}</option>`).join('')}`;
       };
       regionSelect.addEventListener('change', updateDistrict);

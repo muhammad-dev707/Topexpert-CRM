@@ -3,6 +3,8 @@ import { certificateModal, viewCertificate } from './certificates.js';
 import { contractsPanel } from './contracts.js';
 import { payModal, discountModal, discountCols, bindDiscountDel, addToGroupModal, removeFromGroup, coinsModal, statusBadge, balHTML, revertPayment } from './actions.js';
 import { smsModal } from './lids.js';
+import { REGIONS } from './staff.js';
+const NATIONS = ["O'zbek", 'Qoraqalpoq', 'Qozoq', 'Tojik', "Qirg'iz", 'Turkman', 'Rus', 'Tatar', 'Koreys', 'Boshqa'];
 
 export const studentFields = () => [
   // Tartib foydalanuvchi belgilagan (2026-12-14)
@@ -17,6 +19,18 @@ export const studentFields = () => [
   { key: 'mother', label: 'Ona F.I.O' },
   { key: 'motherPhone', label: 'Ona telefon raqami', type: 'tel', required: true },
   { key: 'telegram', label: "O'quvchining Telegrami", placeholder: '@username' },
+  { type: 'section', key: '_sdoc', label: "Hujjat bo'yicha (doimiy ro'yxatdagi manzil)" },
+  { key: 'nation', label: 'Millati', type: 'select', options: NATIONS, placeholder: 'Millatini tanlang' },
+  { key: 'region', label: 'Viloyat', type: 'select', options: REGIONS, placeholder: 'Viloyatni tanlang' },
+  { key: 'district', label: 'Tuman', type: 'district', regionKey: 'region', placeholder: 'Avval viloyatni tanlang' },
+  { key: 'mahalla', label: 'Mahalla', placeholder: 'Mahalla nomi' },
+  { key: 'address', label: 'Manzil', full: true, placeholder: "Ko'cha, uy raqami" },
+  { type: 'section', key: '_scur', label: 'Hozirgi yashash joyi' },
+  { key: 'curRegion', label: 'Hozirgi viloyat', type: 'select', options: REGIONS, placeholder: 'Viloyatni tanlang' },
+  { key: 'curDistrict', label: 'Hozirgi tuman', type: 'district', regionKey: 'curRegion', placeholder: 'Avval viloyatni tanlang' },
+  { key: 'curAddress', label: 'Hozirgi yashash manzili', full: true, placeholder: "Ko'cha, uy raqami" },
+  { key: 'school', label: 'Bitirgan maktabi', full: true, placeholder: 'Masalan: Chilonzor tumani 45-maktab' },
+  { type: 'section', key: '_soth', label: 'Boshqa' },
   { key: 'note', label: 'Izoh', type: 'textarea' },
   { key: 'tags', label: "Teg (Texnik bo'lim → Teglar)", type: 'multi', ref: 'tags', filter: t => t.type === 'Talaba' },
 ];
@@ -166,7 +180,7 @@ export function studentDetail(root, { id }) {
         ${s.leave && s.leave.orderNo ? `<div class="card" style="margin-top:10px;padding:10px;background:#fff7ed;border-color:#fed7aa;font-size:13px;display:flex;gap:8px;align-items:flex-start"><span style="flex:none;color:#c2410c;display:inline-flex;width:18px;height:18px">${ico('fileText')}</span><span>Akademik ta'til: buyruq № <b>${esc(s.leave.orderNo)}</b>, ${fdate(s.leave.orderDate)}${s.leave.until ? ` — ${fdate(s.leave.until)} gacha` : ''}${s.leave.reason ? `<br><span class="muted">${esc(s.leave.reason)}</span>` : ''}</span></div>` : ''}
         <div style="margin:12px 0;display:flex;gap:6px;flex-wrap:wrap"><span class="badge ${s.balance < 0 ? 'bad' : 'ok'}" style="font-size:12.5px">${money(s.balance)} balans (so'm)</span><span class="badge warn" style="font-size:12.5px">${s.coins || 0} ta tanga <a href="#" data-coin>✎</a></span><span class="badge ok" style="font-size:12.5px">${s.crystals || 0} ta kristal</span></div>
         ${paySchedule(s, gs)}
-        <dl class="kv"><dt>LC-UP guruh:</dt><dd>${esc(s.lcupGroup || '—')}</dd><dt>Ona telefoni:</dt><dd>${esc(s.motherPhone || '—')}</dd><dt>JSHSHIR:</dt><dd>${esc(s.pinfl || '—')}</dd><dt>Passport:</dt><dd>${esc(s.passport || '—')}</dd><dt>Telefon raqam:</dt><dd>${esc(s.phone || '—')}</dd><dt>Ota-ona telefoni:</dt><dd>${esc(s.parentPhone || '—')}</dd><dt>Tug'ilgan sana:</dt><dd>${fdate(s.birth)}</dd><dt>Jinsi:</dt><dd>${esc(s.gender || '—')}</dd><dt>Manzil:</dt><dd>${esc(s.address || '—')}</dd><dt>Otasi:</dt><dd>${esc(s.father || '—')}</dd><dt>Onasi:</dt><dd>${esc(s.mother || '—')}</dd><dt>Telegram:</dt><dd>${esc(s.telegram || '—')}</dd><dt>Talaba qo'shilgan:</dt><dd>${fdate(s.createdAt)}</dd><dt>Teglar:</dt><dd>${(s.tags || []).map(t => `<span class="tagc">${esc(nameOf('tags', t))}</span>`).join('') || '—'}</dd><dt>Izoh:</dt><dd>${esc(s.note || '—')}</dd></dl>
+        <dl class="kv"><dt>LC-UP guruh:</dt><dd>${esc(s.lcupGroup || '—')}</dd><dt>Ona telefoni:</dt><dd>${esc(s.motherPhone || '—')}</dd><dt>JSHSHIR:</dt><dd>${esc(s.pinfl || '—')}</dd><dt>Passport:</dt><dd>${esc(s.passport || '—')}</dd><dt>Telefon raqam:</dt><dd>${esc(s.phone || '—')}</dd><dt>Ota-ona telefoni:</dt><dd>${esc(s.parentPhone || '—')}</dd><dt>Tug'ilgan sana:</dt><dd>${fdate(s.birth)}</dd><dt>Jinsi:</dt><dd>${esc(s.gender || '—')}</dd><dt>Millati:</dt><dd>${esc(s.nation || '—')}</dd><dt>Manzil (hujjat):</dt><dd>${esc([s.region, s.district, s.mahalla && s.mahalla + ' MFY', s.address].filter(Boolean).join(', ') || '—')}</dd><dt>Hozirgi manzil:</dt><dd>${esc([s.curRegion, s.curDistrict, s.curAddress].filter(Boolean).join(', ') || '—')}</dd><dt>Bitirgan maktabi:</dt><dd>${esc(s.school || '—')}</dd><dt>Otasi:</dt><dd>${esc(s.father || '—')}</dd><dt>Onasi:</dt><dd>${esc(s.mother || '—')}</dd><dt>Telegram:</dt><dd>${esc(s.telegram || '—')}</dd><dt>Talaba qo'shilgan:</dt><dd>${fdate(s.createdAt)}</dd><dt>Teglar:</dt><dd>${(s.tags || []).map(t => `<span class="tagc">${esc(nameOf('tags', t))}</span>`).join('') || '—'}</dd><dt>Izoh:</dt><dd>${esc(s.note || '—')}</dd></dl>
         <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn sm" data-edit>${ico('edit')} Tahrirlash</button><button class="btn sm" data-sms>${ico('mail')} SMS</button><button class="btn sm primary" data-pay>${ico('money')} To'lov</button><button class="btn sm" data-disc>Chegirma</button><button class="btn sm" data-add>${ico('plus')} Guruhga</button><button class="btn sm" data-trial style="color:#0369a1;border-color:#bae6fd">${ico('plus')} Sinov darsiga</button>${s.leave && s.leave.orderNo ? `<button class="btn sm" data-leave-end>Ta'tildan qaytarish</button>` : `<button class="btn sm" data-leave style="color:#c2410c">Akademik ta'til (buyruq)</button>`}<button class="btn sm" data-acad style="color:#7e22ce">Akademik qarzdorlik</button></div></div></div>
       <div class="card"><div class="tabs">${tabs.map(([k, l]) => `<div class="tab ${k === tab ? 'active' : ''}" data-tab="${k}">${l}</div>`).join('')}</div>${panel}</div></div>`;
     tableEvents(root, draw);
