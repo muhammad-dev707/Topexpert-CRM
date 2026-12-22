@@ -18,7 +18,7 @@ const LANE = { v: 150, h: 58 }, GUT = { v: 74, h: 170 };
 const ACTIONS = { create: "Qo'shildi", move: "Ko'chirildi", resize: 'Davomiylik', edit: 'Tahrirlandi', split: 'Kunga ajratildi', archive: "O'chirildi", restore: 'Tiklandi', undo: 'Bekor qilindi (Ctrl+Z)', redo: 'Qayta bajarildi', override: 'Bir martalik almashtirish', override_delete: "Almashtirish o'chirildi" };
 
 let D = null; const M = {};
-const st = { view: 'day', date: '', dir: 'v', zoom: 30, q: '', f: { teacher: '', room: '', subject: '', floor: '', shift: '', withLessons: false, onlyConflicts: false }, wk: { kind: 'group', id: '' }, mode: 'para', mPara: 0 };
+const st = { view: 'day', date: '', dir: 'v', zoom: 30, q: '', f: { teacher: '', room: '', subject: '', floor: '', shift: '', withLessons: false, onlyConflicts: false }, wk: { kind: 'group', id: '' }, mode: 'time', mPara: 0 };
 const undoStack = [], redoStack = [];
 let rootEl = null, busy = false, dragging = false;
 // Jadval sahifasi hozir ochiqmi (sahifalar bitta umumiy konteynerda chiziladi)
@@ -93,7 +93,9 @@ function dlg({ title, body, buttons, size = 'sm', onMount }) {
     document.body.appendChild(ov); onMount?.(ov); ov.querySelector('textarea,input')?.focus();
   });
 }
-const conflictBox = j => dlg({ title: 'Saqlanmadi — ziddiyat', size: '', body: `<p style="margin:0 0 8px">${esc(j.error)}</p>${(j.conflicts || []).length > 1 ? `<ul class="jx-clist">${j.conflicts.map(c => `<li><b class="jx-code">${c.code}</b> ${esc(c.message)}</li>`).join('')}</ul>` : ''}`, buttons: [{ t: 'Tushunarli', v: 'ok', cls: 'primary' }] });
+const BUSY_T = { 'Z-01': "O'qituvchi band", 'Z-02': 'Xona band', 'Z-03': 'Guruh band' };
+const conflictBox = j => { const cs = j.conflicts || []; const kinds = [...new Set(cs.map(c => BUSY_T[c.code]).filter(Boolean))];
+  return dlg({ title: kinds.length ? kinds.join(', ') : 'Saqlanmadi', size: '', body: `<p style="margin:0 0 8px"><b>Dars saqlanmadi.</b> Bu vaqtda joy band, jadvalga ustma-ust dars qo'yilmaydi.</p><ul class="jx-clist">${(cs.length ? cs : [{ message: j.error }]).map(c => `<li>${c.code ? `<b>${BUSY_T[c.code] || c.code}:</b> ` : ''}${esc(c.message)}</li>`).join('')}</ul><p class="muted" style="margin:8px 0 0">Boshqa xona yoki vaqtni tanlang.</p>`, buttons: [{ t: 'Tushunarli', v: 'ok', cls: 'primary' }] }); };
 
 // O'zgartiruvchi so'rov: 409 holatlari shu yerda ishlanadi (sabab so'rash, eskirgan ma'lumot, ziddiyat)
 async function mutate(method, url, body = {}) {
@@ -671,13 +673,14 @@ function lessonModal(l, pre = {}, inst = null) {
     const br = busyBy('roomId'), bt = busyBy('teacherId');
     const rs = ov.querySelector('[name=roomId]'), ts = ov.querySelector('[name=teacherId]');
     const rv = rs.value || base.roomId, tv = ts.value || base.teacherId;
-    rs.innerHTML = `<option value="">— tanlang —</option>` + [...D.rooms].filter(r => r.is_active || r.id === base.roomId).sort((a, b) => a.name.localeCompare(b.name, 'uz', { numeric: true })).map(r => { const b = br.get(r.id); return `<option value="${r.id}" ${String(r.id) === String(rv) ? 'selected' : ''} ${b ? 'class="busy"' : ''}>${esc(r.name)} (${r.capacity ?? "sig'im ?"})${b ? ` — band: ${esc(gCode(b))} ${b.start}–${b.end}` : ''}</option>`; }).join('');
-    ts.innerHTML = `<option value="">— biriktirilmagan —</option>` + D.teachers.filter(t => t.is_active || t.id === base.teacherId).map(t => { const b = bt.get(t.id); return `<option value="${t.id}" ${String(t.id) === String(tv) ? 'selected' : ''}>${esc(t.full_name)}${b ? ` — band: ${esc(gCode(b))} ${b.start}–${b.end}` : ''}</option>`; }).join('');
+    rs.innerHTML = `<option value="">— tanlang —</option>` + [...D.rooms].filter(r => r.is_active || r.id === base.roomId).sort((a, b) => a.name.localeCompare(b.name, 'uz', { numeric: true })).map(r => { const b = br.get(r.id); return `<option value="${r.id}" ${String(r.id) === String(rv) ? 'selected' : ''} ${b ? `class="busy" ${r.id === base.roomId && l ? '' : 'disabled'}` : ''}>${esc(r.name)} (${r.capacity ?? "sig'im ?"})${b ? ` — band: ${esc(gCode(b))} ${b.start}–${b.end}` : ''}</option>`; }).join('');
+    ts.innerHTML = `<option value="">— biriktirilmagan —</option>` + D.teachers.filter(t => t.is_active || t.id === base.teacherId).map(t => { const b = bt.get(t.id); return `<option value="${t.id}" ${String(t.id) === String(tv) ? 'selected' : ''} ${b && !(t.id === base.teacherId && l) ? 'disabled class="busy"' : ''}>${esc(t.full_name)}${b ? ` — band: ${esc(gCode(b))} ${b.start}–${b.end}` : ''}</option>`; }).join('');
     const cw = ov.querySelector('[data-capwarn]'); const rr = M.rooms.get(+rs.value); const nn = Number(ov.querySelector('[name=studentCount]').value);
     if (cw) { const over = rr && rr.capacity != null && nn > rr.capacity; if (!over) { cw.innerHTML = ''; cw.dataset.k = ''; } else if (cw.dataset.k !== rr.id + ':' + nn) { cw.dataset.k = rr.id + ':' + nn; cw.innerHTML = `<div class="jx-capw">${ic('warn')}<div><b>${esc(rr.name)}ga ${nn - rr.capacity} o'quvchi sig'maydi</b><small>Guruhda ${nn} o'quvchi, xonada ${rr.capacity} o'rin bor</small></div>${ro ? '' : '<button type="button" class="btn sm" data-freebtn>Bo\'sh xonalarni ko\'rish</button>'}</div><div class="jx-freel" data-freel></div>`; cw.querySelector('[data-freebtn]')?.addEventListener('click', showFree); } }
     clearTimeout(ov._ct); ov._ct = setTimeout(async () => {
       const r = await call('POST', '/api/lessons/check', { id: l?.id, lesson: read(ov) }); const box = ov.querySelector('[data-check]'); if (!box || !r.ok) return;
-      const j = r.j; box.innerHTML = [...j.invalid.map(x => `<div class="bad">${esc(x)}</div>`), ...j.conflicts.map(c => `<div class="bad"><b>${c.code}</b> ${esc(c.message)}</div>`), ...j.known.map(c => `<div class="warn"><b>${c.code}</b> ${esc(c.message)} <small>(importdan qolgan, tekshirilsin)</small></div>`), ...j.warnings.map(w => `<div class="warn"><b>${w.code}</b> ${esc(w.message)}${w.link && D.perms.settings ? ' <a href="#" data-gosettings>Sozlamalar</a>' : ''}</div>`)].join('') || (ro ? '' : '<div class="ok">Ziddiyat yo\'q</div>');
+      const j = r.j; const okb2 = ov.querySelector('[data-ok]'); if (okb2) { const blocked = j.invalid.length || j.conflicts.length; okb2.disabled = !!blocked; okb2.title = j.conflicts.length ? 'Bu vaqtda band — saqlab bo\'lmaydi' : ''; }
+      box.innerHTML = [...j.invalid.map(x => `<div class="bad">${esc(x)}</div>`), ...j.conflicts.map(c => `<div class="bad"><b>${BUSY_T[c.code] || c.code}:</b> ${esc(c.message)}</div>`), ...j.known.map(c => `<div class="warn"><b>${c.code}</b> ${esc(c.message)} <small>(importdan qolgan, tekshirilsin)</small></div>`), ...j.warnings.map(w => `<div class="warn"><b>${w.code}</b> ${esc(w.message)}${w.link && D.perms.settings ? ' <a href="#" data-gosettings>Sozlamalar</a>' : ''}</div>`)].join('') || (ro ? '' : '<div class="ok">Ziddiyat yo\'q</div>');
       box.querySelector('[data-gosettings]')?.addEventListener('click', e => { e.preventDefault(); m.close(); settingsPanel(); });
     }, 250);
   };
