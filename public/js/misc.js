@@ -221,7 +221,8 @@ export function profile(root) {
       const p = np.value; if (p.length < 6) return toast("Parol kamida 6 belgi bo'lsin", 'err'); if (p !== np2.value) return toast('Parollar bir xil emas', 'err');
       try { await api('/api/password', 'POST', { col, id: S.user.id, password: p }); toast('Parol yangilandi', 'ok'); np.value = np2.value = ''; np.oninput(); } catch (err) { toast(err.message, 'err'); }
     };
-    root.querySelector('#bk')?.addEventListener('click', () => { location.href = '/api/export'; });
+    // zaxira: sahifadan chiqmasdan (fetch + Blob) yuklanadi — ba'zi antiviruslar to'g'ridan-to'g'ri havolani to'sib qo'yadi
+    root.querySelector('#bk')?.addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; try { const r = await fetch('/api/export', { credentials: 'same-origin' }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Yuklab bo\'lmadi'); const url = URL.createObjectURL(await r.blob()); const a = document.createElement('a'); a.href = url; a.download = `topex-zaxira-${todayISO()}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); toast('Zaxira nusxa yuklab olindi', 'ok'); } catch (err) { toast(err.message, 'err'); } b.disabled = false; });
   };
   draw();
 }
