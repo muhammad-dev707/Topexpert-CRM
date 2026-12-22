@@ -467,6 +467,7 @@ if (IMPORT_TOKEN && TT_STORE.setting('students_import_token') !== IMPORT_TOKEN) 
     if (!dry) TT_STORE.setting('students_import_token', IMPORT_TOKEN);
     console.log(`O'quvchilar importi${dry ? ' (SINOV, hech narsa yozilmadi)' : ''}: qatorlar ${R.rows}, topildi ${R.found}, yangi ${R.created}, ota-ona tel=0: ${R.phoneSet}, teg qo'yildi ${R.tagged}, guruhga qo'shildi ${R.enrolled}, guruhda bor edi ${R.alreadyIn}, yangi teglar: ${R.tagsCreated.join(' ') || '—'}`);
     for (const [k, t] of [['skippedRemoved', "o'chirilgan (guruhga qo'shilmadi)"], ['skippedLeft', 'chetlashgan (guruhga qo\'shilmadi)'], ['otherGroup', 'boshqa guruhda'], ['noGroup', "guruh yo'q"]]) if (R[k].length) console.log(`  ${t}: ${R[k].length}\n    ` + R[k].join('\n    '));
+    if (dry) console.log(`  CRM: o'quvchilar ${R.crmStudents}, guruhlar (${R.crmGroups.length}): ${R.crmGroups.join(' | ')}\n  CRM teglari: ${R.crmTags.join(' | ')}`);
   } catch (e) { console.error("O'quvchilar importida xato:", e.message); }
 }, 3000);
 
