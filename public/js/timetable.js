@@ -188,7 +188,7 @@ function draw() {
     </div>
     ${P.view === 'own' ? `<p class="muted" style="margin:8px 2px">Faqat sizning darslaringiz ko'rsatilmoqda.${D.own && !D.own.length ? " Jadvalda sizning ismingiz topilmadi — administrator o'qituvchini bog'lashi kerak." : ''}</p>` : ''}
     <div class="jx-grid-wrap">${gridHTML(items)}</div>
-    <div class="jx-foot"><span><b>${s.lessons}</b> dars</span><span><b>${s.students}</b> o'quvchi</span><span><b>${s.busyRooms}</b>/${s.rooms} xona band</span><span>O'rtacha bandlik <b>${s.occupancy}%</b></span>${st.view === 'day' ? `<span class="muted">${DF[wd(st.date)]}, ${ddmm(st.date)}</span>` : ''}${P.edit ? '<span class="muted">Kartani suring yoki chetidan torting · bo\'sh joyni bosib dars qo\'shing</span>' : ''}</div>`;
+    <div class="jx-foot"><span><b>${s.lessons}</b> dars</span><span><b>${s.students}</b> o'quvchi</span><span><b>${s.busyRooms}</b>/${s.rooms} xona band</span><span>O'rtacha bandlik <b>${s.occupancy}%</b></span>${st.view === 'day' ? `<span class="muted">${DF[wd(st.date)]}, ${ddmm(st.date)}</span>` : ''}${P.edit ? '<span class="muted">Tahrirlash — darsni 2 marta bosing · surish va chetidan tortish mumkin · bo\'sh joyni 2 marta bosib dars qo\'shing</span>' : ''}</div>`;
   bind(items);
 }
 
@@ -282,6 +282,8 @@ function bind(items) {
   R.querySelector('[data-print]').onclick = printDlg;
   const layer = R.querySelector('[data-layer]'); if (!layer) return;
   layer.addEventListener('pointerdown', e => onDown(e, layer));
+  layer.addEventListener('dblclick', e => onDbl(e, layer));
+  fitHeight();
   // hozirgi vaqtga aylantirish (bugun)
   const sc = R.querySelector('[data-scroll]'); const nl = R.querySelector('.jx-now');
   if (sc && nl && !st._scrolled) { st._scrolled = true; if (st.dir === 'v') sc.scrollTop = Math.max(0, nl.offsetTop - 120); else sc.scrollLeft = Math.max(0, nl.offsetLeft - 200); }
@@ -289,18 +291,32 @@ function bind(items) {
 const trackAt = (layer, cx, cy) => { const r = layer.getBoundingClientRect(); const v = G.dir === 'v' ? cx - r.left : cy - r.top; return G.tracks.find(t => v >= t.off && v < t.off + t.size) || null; };
 const minAt = (layer, cx, cy) => { const r = layer.getBoundingClientRect(); return G.t0 + (G.dir === 'v' ? cy - r.top : cx - r.left) / G.ppm; };
 
+// Ikki marta bosish: kartada — tahrirlash oynasi, bo'sh joyda — yangi dars (F-16)
+function onDbl(e, layer) {
+  if (busy || dragging) return;
+  const card = e.target.closest('.jx-card');
+  if (card) { const it = viewItems().find(x => x.id === +card.dataset.id && String(x.day || '') === card.dataset.day); if (it) lessonModal(M.les.get(it.id), null, it); return; }
+  if (!D.perms.edit || e.target !== layer) return;
+  const t = trackAt(layer, e.clientX, e.clientY); if (!t) return;
+  const start = Math.max(G.t0, Math.floor(minAt(layer, e.clientX, e.clientY) / 5) * 5);
+  const pre = { start: toHM(start), end: toHM(Math.min(start + 80, 24 * 60 - 5)) };
+  if (st.view === 'week') { pre.days = [t.key]; if (st.wk.kind === 'room') pre.roomId = +st.wk.id; if (st.wk.kind === 'teacher') pre.teacherId = +st.wk.id; if (st.wk.kind === 'group') pre.groupIds = [+st.wk.id]; }
+  else { pre.roomId = t.key; pre.days = st.view === 'day' ? [wd(st.date)] : st.view === 'odd' ? [1, 3, 5] : [2, 4, 6]; }
+  lessonModal(null, pre);
+}
+// Jadval balandligi ekranga moslanadi: pastki qator doim ko'rinadi
+function fitHeight() {
+  const sc = rootEl?.querySelector('[data-scroll]'); if (!sc) return;
+  const top = sc.getBoundingClientRect().top; const foot = rootEl.querySelector('.jx-foot')?.offsetHeight || 40;
+  sc.style.maxHeight = Math.max(320, window.innerHeight - Math.max(top, 60) - foot - 24) + 'px';
+}
+window.addEventListener('resize', () => fitHeight());
 function onDown(e, layer) {
   if (e.button > 0 || busy) return;
   const card = e.target.closest('.jx-card');
-  if (!card) { // F-16: bo'sh joyni bosib yangi dars
-    if (!D.perms.edit || e.target !== layer) return;
-    const t = trackAt(layer, e.clientX, e.clientY); if (!t) return;
-    const start = Math.max(G.t0, Math.floor(minAt(layer, e.clientX, e.clientY) / 5) * 5);
-    const pre = { start: toHM(start), end: toHM(Math.min(start + 80, 24 * 60 - 5)) };
-    if (st.view === 'week') { pre.days = [t.key]; if (st.wk.kind === 'room') pre.roomId = +st.wk.id; if (st.wk.kind === 'teacher') pre.teacherId = +st.wk.id; if (st.wk.kind === 'group') pre.groupIds = [+st.wk.id]; }
-    else { pre.roomId = t.key; pre.days = st.view === 'day' ? [wd(st.date)] : st.view === 'odd' ? [1, 3, 5] : [2, 4, 6]; }
-    return lessonModal(null, pre);
-  }
+  if (!card) return; // bo'sh joy — ikki marta bosilganda yangi dars (onDbl)
+
+
   const it = viewItems().find(x => x.id === +card.dataset.id && String(x.day || '') === card.dataset.day);
   if (!it) return;
   const canDrag = card.classList.contains('drag') && layer.classList.contains('ed') && !it.override;
@@ -326,7 +342,7 @@ function onDown(e, layer) {
   const up = async () => {
     card.removeEventListener('pointermove', mv); card.removeEventListener('pointerup', up); card.removeEventListener('pointercancel', up);
     dragging = false;
-    if (!moved) return lessonModal(M.les.get(it.id), null, it);
+    if (!moved) { rootEl.querySelectorAll('.jx-card.sel').forEach(c => c.classList.remove('sel')); card.classList.add('sel'); return; }
     const l = M.les.get(it.id);
     if (ns === s0 && ne === e0 && nt === tOrig) { card.setAttribute('style', orig); card.classList.remove('moving'); return; }
     const changes = { start: toHM(ns), end: toHM(ne) };
@@ -355,7 +371,7 @@ function lessonModal(l, pre = {}, inst = null) {
   const ovDate = (() => { if (!l) return ''; if (st.view === 'day' && l.days.includes(wd(st.date))) return st.date; let d = D.today; for (let i = 0; i < 14; i++, d = addD(d, 1)) if (l.days.includes(wd(d))) return d; return D.today; })();
   const body = `<div class="jx-form ${ro ? 'ro' : ''}">
     <div class="grid2">
-      <label>Guruh(lar)<select name="groupIds" multiple size="4" ${ro ? 'disabled' : ''}>${D.groups.map(g => `<option value="${g.id}" ${base.groupIds.includes(g.id) ? 'selected' : ''}>${esc(g.code)}-guruh${g.student_count != null ? ` (${g.student_count})` : ''}</option>`).join('')}</select><small class="muted">Qo'shma dars uchun bir nechtasini tanlang (Ctrl)</small></label>
+      <div><div class="jx-lbl">Guruh(lar) <small class="muted">— qo'shma dars uchun bir nechtasini belgilang</small></div><div class="jx-gchips" data-groups>${D.groups.map(g => `<label class="jx-gchip"><input type="checkbox" value="${g.id}" ${base.groupIds.includes(g.id) ? 'checked' : ''} ${ro ? 'disabled' : ''}><span>${esc(g.code)}${g.student_count != null ? ` <small>${g.student_count}</small>` : ''}</span></label>`).join('')}</div></div>
       <div><label>Fan<select name="subjectId" ${ro ? 'disabled' : ''}>${opt(D.subjects.map(s => [s.id, s.name]), base.subjectId, '— tanlang —')}</select></label>
         <label>Kichik guruh<select name="subgroup" ${ro ? 'disabled' : ''}>${opt([['A', 'A'], ['B', 'B']], base.subgroup, "— bo'linmagan —")}</select></label>
         <label>O'quvchilar soni<input name="studentCount" type="number" min="0" value="${base.studentCount ?? ''}" ${ro ? 'disabled' : ''}></label></div>
@@ -391,7 +407,7 @@ function lessonModal(l, pre = {}, inst = null) {
   const read = el => {
     const g = n => el.querySelector(`[name="${n}"]`);
     const days = [1, 2, 3, 4, 5, 6, 7].filter(d => g('d' + d).checked);
-    const v = { groupIds: [...g('groupIds').selectedOptions].map(o => +o.value), subjectId: +g('subjectId').value || null, subgroup: g('subgroup').value, studentCount: g('studentCount').value === '' ? null : +g('studentCount').value, teacherId: +g('teacherId').value || null, roomId: +g('roomId').value || null, start: g('start').value, end: g('end').value, days };
+    const v = { groupIds: [...el.querySelectorAll('[data-groups] input:checked')].map(o => +o.value), subjectId: +g('subjectId').value || null, subgroup: g('subgroup').value, studentCount: g('studentCount').value === '' ? null : +g('studentCount').value, teacherId: +g('teacherId').value || null, roomId: +g('roomId').value || null, start: g('start').value, end: g('end').value, days };
     return v;
   };
   // band xona va o'qituvchilarni belgilash (F-14) + serverda jonli tekshiruv
@@ -414,8 +430,8 @@ function lessonModal(l, pre = {}, inst = null) {
     s.onchange = () => { en.value = toHM(Math.min(toMin(s.value) + (+du.value || 80), 24 * 60 - 5)); refresh(); };
     du.oninput = () => { if (+du.value >= 15) { en.value = toHM(Math.min(toMin(s.value) + +du.value, 24 * 60 - 5)); refresh(); } };
     en.onchange = () => { du.value = toMin(en.value) - toMin(s.value); refresh(); };
-    ov.querySelectorAll('[name^=d],[name=roomId],[name=teacherId],[name=subgroup],[name=studentCount],[name=groupIds],[name=subjectId]').forEach(x => x.addEventListener('change', refresh));
-    ov.querySelector('[name=groupIds]').addEventListener('change', () => { const c = ov.querySelector('[name=studentCount]'); if (!l && !ov.querySelector('[name=subgroup]').value) { const v = read(ov); const n = v.groupIds.map(g => M.groups.get(g)?.student_count).filter(x => x != null); if (n.length === v.groupIds.length && n.length) c.value = n.reduce((a, b) => a + b, 0); } });
+    ov.querySelectorAll('[name^=d],[name=roomId],[name=teacherId],[name=subgroup],[name=studentCount],[data-groups] input,[name=subjectId]').forEach(x => x.addEventListener('change', refresh));
+    ov.querySelector('[data-groups]').addEventListener('change', () => { const c = ov.querySelector('[name=studentCount]'); if (!l && !ov.querySelector('[name=subgroup]').value) { const v = read(ov); const n = v.groupIds.map(g => M.groups.get(g)?.student_count).filter(x => x != null); if (n.length === v.groupIds.length && n.length) c.value = n.reduce((a, b) => a + b, 0); } });
   }
   refresh();
   ov.querySelector('[data-del]')?.addEventListener('click', async () => {
