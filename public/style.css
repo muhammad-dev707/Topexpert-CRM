@@ -857,3 +857,6 @@ div.ps-debt{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:12.5px}
 .jx-sumt{color:var(--head)}
 .jx-sum{max-width:720px;background:#fff}
 .jx-pscroll.full{max-height:none;overflow-x:auto;overflow-y:visible}
+.pii{display:inline-flex;align-items:center;gap:8px}
+.pii-eye.on{color:var(--primary);border-color:var(--primary)}
+.pii-mask{letter-spacing:1px}
