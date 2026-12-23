@@ -303,13 +303,15 @@ function draw() {
     return bind(items);
   }
 
-  const timeTools = st.mode === 'time' && st.view !== 'month' && st.view !== 'sem' ? `<div class="jx-tabs box sm">${[['v', 'Vertikal'], ['h', 'Gorizontal']].map(([v, t]) => `<button data-dir="${v}" class="${st.dir === v ? 'active' : ''}">${t}</button>`).join('')}</div><div class="jx-tabs box sm">${[[15, '15 daq'], [30, '30 daq'], [60, '1 soat']].map(([v, t]) => `<button data-zoom="${v}" class="${st.zoom === v ? 'active' : ''}">${t}</button>`).join('')}</div>` : '';
+  const gw = st.view === 'week' && st.wk.kind === 'group' && !!st.wk.id;
+  const timeTools = st.mode === 'time' && st.view !== 'month' && st.view !== 'sem' && !gw ? `<div class="jx-tabs box sm">${[['v', 'Vertikal'], ['h', 'Gorizontal']].map(([v, t]) => `<button data-dir="${v}" class="${st.dir === v ? 'active' : ''}">${t}</button>`).join('')}</div><div class="jx-tabs box sm">${[[15, '15 daq'], [30, '30 daq'], [60, '1 soat']].map(([v, t]) => `<button data-zoom="${v}" class="${st.zoom === v ? 'active' : ''}">${t}</button>`).join('')}</div>` : '';
   const anyF = st.q || Object.values(st.f).some(Boolean);
   rootEl.innerHTML = `<div class="jx-top"><div><h2>${title}</h2><div class="jx-subt">${sub}</div></div><span class="sp"></span>${acts}</div>
     ${banner}
     <div class="jx-fcard">
       <div class="jx-r">${tabs}<span class="sp"></span>
         ${st.view === 'day' ? dayNav : ''}
+        ${st.view === 'week' && st.wk.kind === 'group' && st.wk.id ? `<div class="jx-dnav"><button class="jx-nav" data-wk="-7" aria-label="Oldingi hafta">${ic('l')}</button><span class="jx-mlabel">${ddmm(wk)} – ${ddmm(addD(wk, 5))}</span><button class="jx-nav" data-wk="7" aria-label="Keyingi hafta">${ic('r')}</button>${monday(today) !== wk ? `<button class="btn sm" data-date="${today}">Bu hafta</button>` : ''}</div>` : ''}
         ${st.view === 'month' || st.view === 'sem' ? `<div class="jx-dnav"><button class="jx-nav" data-mnav="-1" aria-label="Oldingi">${ic('l')}</button><span class="jx-mlabel">${st.view === 'month' ? `${OY[+st.date.slice(5, 7)]} ${st.date.slice(0, 4)}` : `${rangeOf().name}, ${rangeOf().from.slice(0, 4)}`}</span><button class="jx-nav" data-mnav="1" aria-label="Keyingi">${ic('r')}</button></div>` : ''}
         ${['week', 'month', 'sem'].includes(st.view) && P.view !== 'own' ? `<div class="jx-tabs box">${[['group', 'Guruh'], ['teacher', "O'qituvchi"], ['room', 'Xona']].map(([v, t]) => `<button data-wkind="${v}" class="${st.wk.kind === v ? 'active' : ''}">${t}</button>`).join('')}</div><select data-wid aria-label="Tanlang">${wkList.map(([v, t]) => `<option value="${v}" ${String(v) === String(st.wk.id) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
       </div>
@@ -327,9 +329,46 @@ function draw() {
       </div>
     </div>
     ${P.view === 'own' ? `<p class="muted" style="margin:0 2px 8px">Faqat sizning darslaringiz ko'rsatilmoqda.${D.own && !D.own.length ? " Jadvalda sizning ismingiz topilmadi — administrator o'qituvchini bog'lashi kerak." : ''}</p>` : ''}
-    <div class="jx-grid-wrap">${st.view === 'month' || st.view === 'sem' ? calHTML(items) : st.mode === 'para' ? (st.view === 'week' ? weekGridHTML(items) : paraGridHTML(items)) : gridHTML(items)}</div>
-    ${st.view === 'month' || st.view === 'sem' ? calFootHTML(items) : st.mode === 'para' ? footHTML(items) : `<div class="jx-foot"><span><b>${s.lessons}</b> dars</span><span><b>${s.students}</b> o'quvchi</span><span><b>${s.busyRooms}</b>/${s.rooms} xona band</span><span>O'rtacha bandlik <b>${s.occupancy}%</b></span>${P.edit ? '<span class="muted">Tahrirlash — darsni 2 marta bosing · surish va chetidan tortish mumkin · bo\'sh joyni 2 marta bosib dars qo\'shing</span>' : ''}</div>`}`;
+    <div class="jx-grid-wrap">${gw ? groupWeekHTML() : st.view === 'month' || st.view === 'sem' ? calHTML(items) : st.mode === 'para' ? (st.view === 'week' ? weekGridHTML(items) : paraGridHTML(items)) : gridHTML(items)}</div>
+    ${gw ? '' : st.view === 'month' || st.view === 'sem' ? calFootHTML(items) : st.mode === 'para' ? footHTML(items) : `<div class="jx-foot"><span><b>${s.lessons}</b> dars</span><span><b>${s.students}</b> o'quvchi</span><span><b>${s.busyRooms}</b>/${s.rooms} xona band</span><span>O'rtacha bandlik <b>${s.occupancy}%</b></span>${P.edit ? '<span class="muted">Tahrirlash — darsni 2 marta bosing · surish va chetidan tortish mumkin · bo\'sh joyni 2 marta bosib dars qo\'shing</span>' : ''}</div>`}`;
   bind(items);
+  if (gw) bindGW();
+}
+
+// ---------------------------------------------------------------- guruhning haftalik jadvali (kartalar)
+// Kunlar — ustunlar, har kunda shu guruhning darslari para tartibida; sanaga bog'liq o'zgarishlar (bekor, xona/vaqt) hisobga olinadi
+const gwDays = () => { const wk = monday(st.date); const sun = D.lessons.some(l => l.days.includes(7)); return [1, 2, 3, 4, 5, 6, 7].filter(d => d < 7 || sun).map(d => ({ d, dt: addD(wk, d - 1) })); };
+const gwItems = dt => { const gid = +st.wk.id; return effectiveOn(dt).filter(l => l.groupIds.includes(gid) && pass(l, { ...params(), group: '' })).map(l => ({ ...l, day: wd(dt), date: dt })).sort((a, b) => toMin(a.start) - toMin(b.start)); };
+function groupWeekHTML() {
+  const g = M.groups.get(+st.wk.id); const days = gwDays(); const wk = monday(st.date); const nowM = tashNowMin(); const ed = D.perms.edit;
+  const per = days.map(x => ({ ...x, items: gwItems(x.dt) }));
+  const live = per.flatMap(x => x.items.filter(i => !i.cancelled)); const mins = live.reduce((a, i) => a + toMin(i.end) - toMin(i.start), 0);
+  const subjN = new Set(live.map(i => i.subjectId)).size;
+  const cell = (it, dt) => {
+    const p = paraOf(it); const done = !it.cancelled && (dt < D.today || (dt === D.today && nowM > toMin(it.end))); const now = !it.cancelled && dt === D.today && nowM >= toMin(it.start) && nowM <= toMin(it.end);
+    const col = M.subjects.get(it.subjectId)?.color || '#5272be';
+    const other = it.groupIds.length > 1 ? `<span class="gw-join" title="Qo'shma dars">+ ${esc(it.groupIds.filter(x => x !== +st.wk.id).map(x => M.groups.get(x)?.code || '?').join(', '))}</span>` : '';
+    return `<div class="gw-les ${it.cancelled ? 'cancel' : ''} ${done ? 'done' : ''} ${now ? 'now' : ''}" style="--c:${col}" data-id="${it.id}" data-date="${dt}" title="${esc(tipOf(it))}">
+      <div class="gw-lh"><span class="gw-p">${p.number || '•'}</span><b>${esc(subj(it.subjectId))}${it.subgroup ? ' · ' + esc(it.subgroup) : ''}</b>${done ? '<span class="gw-ok" aria-label="O\'tildi">✓</span>' : now ? '<span class="gw-now">Hozir</span>' : it.cancelled ? '<span class="gw-x">Bekor</span>' : ''}</div>
+      <div class="gw-lm">${it.start}–${it.end}<i>|</i>${esc(rName(it.roomId))}</div>
+      <div class="gw-lt">${esc(tShort(it.teacherId) || "o'qituvchi yo'q")}${other}</div></div>`;
+  };
+  return `<section class="gw">
+    <header class="gw-top"><div class="gw-title"><span>${esc(g?.code || '')}-guruh</span> <b>DARS JADVALI</b></div><div class="gw-range">${longDate(wk)}${wk.slice(0, 4) !== addD(wk, days.length - 1).slice(0, 4) ? ' ' + wk.slice(0, 4) : ''} – ${longDate(addD(wk, days.length - 1))} ${addD(wk, days.length - 1).slice(0, 4)}</div></header>
+    <div class="gw-body">
+      <aside class="gw-side"><b>${esc(g?.code || '')}</b><span>guruh</span><div class="gw-sst"><div><b>${live.length}</b>dars</div><div><b>${Math.round(mins / 6) / 10}</b>soat</div><div><b>${subjN}</b>fan</div>${g?.student_count != null ? `<div><b>${g.student_count}</b>o'quvchi</div>` : ''}</div></aside>
+      <div class="gw-days" style="--n:${days.length}">${per.map(x => `<div class="gw-day ${x.dt === D.today ? 'cur' : ''} ${x.dt < D.today ? 'past' : ''}">
+        <div class="gw-dh"><button data-goday="${x.dt}" title="Shu kunni ochish">${DF[x.d]}</button><small>${longDate(x.dt)}</small></div>
+        <div class="gw-dl" data-gwday="${x.d}">${x.items.map(it => cell(it, x.dt)).join('') || `<div class="gw-empty">Dars yo'q</div>`}${ed ? `<button class="gw-add" data-gwadd="${x.d}" title="Shu kunga dars qo'shish">+ Dars</button>` : ''}</div></div>`).join('')}</div>
+    </div>
+    <footer class="gw-foot"><span><i class="gw-ok">✓</i> o'tilgan dars</span><span><i class="gw-p">1</i> para raqami</span><span>Kun nomini bossangiz, o'sha kun ochiladi${ed ? " · darsni 2 marta bosib tahrirlang" : ''}</span></footer>
+  </section>`;
+}
+function bindGW() {
+  const R = rootEl;
+  R.querySelectorAll('.gw [data-goday]').forEach(b => b.onclick = () => { st.date = b.dataset.goday; st.view = 'day'; draw(); });
+  R.querySelectorAll('.gw-les').forEach(c => c.addEventListener('dblclick', () => { const it = gwItems(c.dataset.date).find(x => x.id === +c.dataset.id); if (it) lessonModal(M.les.get(it.id), null, it); }));
+  R.querySelectorAll('[data-gwadd]').forEach(b => b.onclick = () => newLesson({ days: [+b.dataset.gwadd], groupIds: [+st.wk.id] }));
 }
 
 // ---------------------------------------------------------------- o'qituvchi ko'rinishi
