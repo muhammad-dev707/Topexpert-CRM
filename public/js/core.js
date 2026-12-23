@@ -67,6 +67,9 @@ export function modal({ title, body, size = '', footer = true, okText = 'Saqlash
   ov.querySelector('input:not([type=hidden]),select,textarea')?.focus();
   return { el: ov, close };
 }
+// Joriy foydalanuvchining profil rasmi (yo'q bo'lsa — bo'sh) va bosh sahifa yuqorisidagi avatarni yangilash
+export const myAvatar = () => { if (!S.user) return ''; if (S.user.avatar !== undefined) return S.user.avatar || ''; const r = (S.data[S.user.isTeacher ? 'teachers' : 'workers'] || []).find(x => x.id === S.user.id); return (r && r.avatar) || ''; };
+export const setHeaderAvatar = () => { const av = document.getElementById('av'); if (!av) return; const a = myAvatar(); const ini = (S.user?.fullname || 'A').split(' ').map(w => w[0]).slice(0, 2).join(''); av.classList.toggle('has-img', !!a); av.innerHTML = a ? `<img src="${esc(a)}" alt="">` : esc(ini); };
 export const confirmBox = (msg, onYes, okText = 'Ha') => modal({ title: 'Tasdiqlang', size: 'sm', body: `<p style="margin:0">${msg}</p>`, okText, onOk: onYes });
 
 // ---- Forma generatori

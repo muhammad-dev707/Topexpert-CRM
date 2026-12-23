@@ -1,4 +1,4 @@
-import { S, api, load, loadIfStale, ico, esc, toast, by, modal, save, branchList } from './core.js';
+import { S, api, load, loadIfStale, ico, esc, toast, by, modal, save, branchList, setHeaderAvatar } from './core.js';
 import { routes, NAV } from './routes.js';
 
 const root = document.getElementById('root');
@@ -111,7 +111,6 @@ function enableMenuDrag(sb) {
 }
 
 function shell() {
-  const initials = (S.user.fullname || 'A').split(' ').map(w => w[0]).slice(0, 2).join('');
   const st = (S.data.settings || [])[0] || {};
   root.innerHTML = `<div id="app">
     <aside class="sidebar" id="sb"><a class="logo" href="#/" title="${esc(st.center || 'Tashkent Topexpert Technikum')}"><img src="/img/tt-logo.jpg" alt="${esc(st.center || 'Tashkent Topexpert Technikum')}" draggable="false"></a>
@@ -124,7 +123,7 @@ function shell() {
         <a class="icon-btn" href="#/archive/student" title="Arxiv">${ico('archive')}</a>
         <a class="icon-btn" href="#/notifications" title="Xabarlar">${ico('bell')}${(S.data.notifications || []).some(n => !n.read) ? '<i class="dot"></i>' : ''}</a>
         <a class="icon-btn" href="#/tasks" title="Vazifalar">${ico('task')}</a>
-        <div class="avatar" id="av">${esc(initials)}</div></div>
+        <div class="avatar" id="av"></div></div>
       <div class="content" id="view"></div>
       <div class="footer"><span>${ico('user').replace('<svg', '<svg width="14" height="14"')} Texnik yordam</span><b style="color:var(--primary)">Topex CRM</b></div>
     </div></div>`;
@@ -147,7 +146,7 @@ function shell() {
   root.querySelector('[data-lock]')?.addEventListener('click', () => relock(true));
   root.querySelector('[data-unlock]')?.addEventListener('click', () => relock(false));
   root.querySelectorAll('.sidebar a').forEach(a => a.addEventListener('click', () => { closeAllSecs(); setTimeout(closeMob, 50); }));
-  const av = root.querySelector('#av');
+  const av = root.querySelector('#av'); setHeaderAvatar();
   av.onclick = e => { e.stopPropagation(); const old = root.querySelector('.menu'); if (old) return old.remove(); const m = document.createElement('div'); m.className = 'menu'; m.innerHTML = `<div style="padding:8px 12px;border-bottom:1px solid var(--line);margin-bottom:4px"><b>${esc(S.user.fullname)}</b><br><small class="muted">${esc(S.user.phone || '')}</small></div><a href="#/profile">Profil va hisob</a><a href="#/billing">Tarif va to'lov</a><a href="#/feedback">Takliflar</a><button id="lo">Chiqish</button>`; root.querySelector('.main').appendChild(m); m.querySelectorAll('a').forEach(a => a.onclick = () => m.remove()); m.querySelector('#lo').onclick = async () => { await api('/api/logout', 'POST'); S.user = null; location.hash = '#/login'; }; };
   document.addEventListener('click', () => root.querySelector('.menu')?.remove());
   globalSearch();

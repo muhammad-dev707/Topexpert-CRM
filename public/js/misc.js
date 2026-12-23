@@ -1,4 +1,4 @@
-import { S, api, load, loadArchive, stBadge, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, todayISO, editModal, sum } from './core.js';
+import { S, api, load, loadArchive, stBadge, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, todayISO, editModal, sum, setHeaderAvatar } from './core.js';
 import { crudPage } from './crud.js';
 
 // ---- Arxiv (arxivlangan yozuvlarni ko'rish / tiklash / butunlay o'chirish)
@@ -192,7 +192,10 @@ export function profile(root) {
     root.innerHTML = `<div class="page-head"><h2>Profil va hisob</h2></div>
     <div class="prof">
       <div class="card prof-hero">
-        <div class="prof-av">${esc(ini)}</div>
+        <div class="prof-avw"><div class="prof-av">${u.avatar ? `<img src="${esc(u.avatar)}" alt="">` : esc(ini)}</div>
+          <button type="button" class="prof-cam" id="pav" title="Rasmni o'zgartirish" aria-label="Profil rasmini o'zgartirish">${ico('camera')}</button>
+          <input type="file" id="pavf" accept="image/jpeg,image/png,image/webp" hidden>
+          ${u.avatar ? `<button type="button" class="prof-avdel" id="pavd">Rasmni o'chirish</button>` : ''}</div>
         <div class="prof-who"><h3>${esc(u.fullname || '—')}</h3><div class="prof-tags"><span class="badge pri">${esc(role)}</span>${isCeo ? '<span class="badge ok">To\'liq huquq</span>' : ''}${u.branch ? `<span class="badge">${esc(u.branch)}</span>` : ''}</div>
           <div class="prof-meta"><span>${ico('phone')} ${esc(u.phone || '—')}</span>${u.email ? `<span>${ico('mail')} ${esc(u.email)}</span>` : ''}</div></div>
       </div>
@@ -209,12 +212,28 @@ export function profile(root) {
         </div>
       </div>
     </div>`;
+    // profil rasmi: brauzerda 256x256 ga kesib-kichraytiriladi, JPEG holida saqlanadi
+    const saveAv = async avatar => { const r = await api('/api/profile', 'POST', { avatar }); const { record, ...x } = r; S.user = { ...S.user, ...x, avatar }; if (record) { const arr = S.data[col] || []; const i = arr.findIndex(y => y.id === record.id); if (i >= 0) arr[i] = record; } draw(); setHeaderAvatar(); };
+    const pavf = root.querySelector('#pavf');
+    root.querySelector('#pav').onclick = () => pavf.click();
+    pavf.onchange = async () => {
+      const f = pavf.files[0]; pavf.value = ''; if (!f) return;
+      if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return toast('Faqat JPG, PNG yoki WEBP rasm tanlang', 'err');
+      if (f.size > 15e6) return toast('Rasm juda katta (15 MB dan oshmasin)', 'err');
+      try {
+        const url = URL.createObjectURL(f); const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("Rasmni o'qib bo'lmadi")); i.src = url; });
+        const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const s = Math.min(img.naturalWidth, img.naturalHeight);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, N, N); g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, N, N); URL.revokeObjectURL(url);
+        await saveAv(c.toDataURL('image/jpeg', 0.85)); toast('Profil rasmi yangilandi', 'ok');
+      } catch (err) { toast(err.message, 'err'); }
+    };
+    root.querySelector('#pavd')?.addEventListener('click', () => confirmBox("Profil rasmini o'chirasizmi?", async () => { try { await saveAv(''); toast("Rasm o'chirildi", 'ok'); } catch (err) { toast(err.message, 'err'); } }, "O'chirish"));
     root.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => { const i = root.querySelector('#' + b.dataset.eye); const h = i.type === 'password'; i.type = h ? 'text' : 'password'; b.classList.toggle('on', h); });
     const np = root.querySelector('#np'), np2 = root.querySelector('#np2');
     np.oninput = () => { const p = np.value; const sc = !p ? 0 : Math.min(4, (p.length >= 6) + (p.length >= 10) + (/[A-Za-z]/.test(p) && /\d/.test(p)) + (/[^A-Za-z0-9]/.test(p) || /[A-Z]/.test(p) && /[a-z]/.test(p))); const L = ['', 'Zaif', "O'rtacha", 'Yaxshi', 'Kuchli'][sc]; const bar = root.querySelector('[data-str]'); bar.className = 'prof-str s' + sc; root.querySelector('[data-strt]').textContent = p ? `Parol kuchi: ${L}` : "Harf, raqam va belgilarni aralashtirsangiz, parol kuchliroq bo'ladi"; };
     root.querySelector('#psave').onclick = async e => {
       const b = e.currentTarget; b.disabled = true;
-      try { const d = readForm(root.querySelector('[data-pf]'), F); const r = await api('/api/profile', 'POST', d); const { record, ...u } = r; S.user = { ...S.user, ...u }; if (record) { const arr = S.data[col] || []; const i = arr.findIndex(x => x.id === record.id); if (i >= 0) arr[i] = record; } toast("Ma'lumotlar saqlandi", 'ok'); draw(); document.querySelectorAll('[data-uname]').forEach(el => (el.textContent = S.user.fullname)); }
+      try { const d = readForm(root.querySelector('[data-pf]'), F); const r = await api('/api/profile', 'POST', d); const { record, ...u } = r; S.user = { ...S.user, ...u }; if (record) { const arr = S.data[col] || []; const i = arr.findIndex(x => x.id === record.id); if (i >= 0) arr[i] = record; } toast("Ma'lumotlar saqlandi", 'ok'); draw(); document.querySelectorAll('[data-uname]').forEach(el => (el.textContent = S.user.fullname)); setHeaderAvatar(); }
       catch (err) { toast(err.message, 'err'); b.disabled = false; }
     };
     root.querySelector('#sp').onclick = async () => {

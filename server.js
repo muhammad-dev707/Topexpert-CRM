@@ -549,7 +549,9 @@ async function handler(req, res) {
         if (taken) return send(res, 400, { error: "Bu telefon raqam boshqa xodimda band" });
         const email = String(b.email ?? d.email ?? '').trim();
         if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 400, { error: "Email noto'g'ri" });
-        const next = { ...d, fullname, phone, phone2, email }; q.upd.run(JSON.stringify(next), col, user.id);
+        let avatar = d.avatar || '';
+        if (b.avatar !== undefined) { avatar = String(b.avatar || ''); if (avatar && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(avatar) || avatar.length > 400000)) return send(res, 400, { error: "Rasm noto'g'ri yoki juda katta" }); }
+        const next = { ...d, fullname, phone, phone2, email, avatar }; q.upd.run(JSON.stringify(next), col, user.id);
         return send(res, 200, { ...user, fullname, phone, record: pubRow(col, q.get.get(col, user.id)) });
       }
       if (parts[0] === 'export') {
