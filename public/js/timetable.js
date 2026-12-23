@@ -344,6 +344,8 @@ function groupWeekHTML() {
   const per = days.map(x => ({ ...x, items: gwItems(x.dt) }));
   const live = per.flatMap(x => x.items.filter(i => !i.cancelled)); const mins = live.reduce((a, i) => a + toMin(i.end) - toMin(i.start), 0);
   const subjN = new Set(live.map(i => i.subjectId)).size;
+  // qatorlar — paralar: bir xil paradagi darslar hamma kunlarda bitta qatorda turadi
+  const paras = [...new Set(per.flatMap(x => x.items.map(it => paraOf(it).number)))].sort((a, b) => a - b); if (!paras.length) paras.push(0);
   const cell = (it, dt) => {
     const p = paraOf(it); const done = !it.cancelled && (dt < D.today || (dt === D.today && nowM > toMin(it.end))); const now = !it.cancelled && dt === D.today && nowM >= toMin(it.start) && nowM <= toMin(it.end);
     const col = M.subjects.get(it.subjectId)?.color || '#5272be';
@@ -357,15 +359,17 @@ function groupWeekHTML() {
     <header class="gw-top"><div class="gw-title"><span>${esc(g?.code || '')}-guruh</span> <b>DARS JADVALI</b></div><div class="gw-range">${longDate(wk)}${wk.slice(0, 4) !== addD(wk, days.length - 1).slice(0, 4) ? ' ' + wk.slice(0, 4) : ''} – ${longDate(addD(wk, days.length - 1))} ${addD(wk, days.length - 1).slice(0, 4)}</div></header>
     <div class="gw-body">
       <aside class="gw-side"><b>${esc(g?.code || '')}</b><span>guruh</span><div class="gw-sst"><div><b>${live.length}</b>dars</div><div><b>${Math.round(mins / 6) / 10}</b>soat</div><div><b>${subjN}</b>fan</div>${g?.student_count != null ? `<div><b>${g.student_count}</b>o'quvchi</div>` : ''}</div></aside>
-      <div class="gw-days" style="--n:${days.length}">${per.map(x => `<div class="gw-day ${x.dt === D.today ? 'cur' : ''} ${x.dt < D.today ? 'past' : ''}">
-        <div class="gw-dh"><button data-goday="${x.dt}" title="Shu kunni ochish">${DF[x.d]}</button><small>${longDate(x.dt)}</small></div>
-        <div class="gw-dl" data-gwday="${x.d}">${x.items.map(it => cell(it, x.dt)).join('') || `<div class="gw-empty">Dars yo'q</div>`}${ed ? `<button class="gw-add" data-gwadd="${x.d}" title="Shu kunga dars qo'shish">+ Dars</button>` : ''}</div></div>`).join('')}</div>
+      <div class="gw-days" style="--n:${days.length};--r:${paras.length}">${per.map((x, ci) => { const col = `grid-column:${ci + 1}`; const cls = `${x.dt === D.today ? 'cur' : ''} ${x.dt < D.today ? 'past' : ''}`;
+        return `<div class="gw-dh ${cls}" style="${col};grid-row:1"><button data-goday="${x.dt}" title="Shu kunni ochish">${DF[x.d]}</button><small>${longDate(x.dt)}</small></div>`
+          + paras.map((n, ri) => { const ls = x.items.filter(it => paraOf(it).number === n); return `<div class="gw-cell ${cls} ${ls.length ? '' : 'none'}" style="${col};grid-row:${ri + 2}">${ls.map(it => cell(it, x.dt)).join('')}</div>`; }).join('')
+          + (x.items.length ? '' : `<div class="gw-cell ${cls} gw-mempty">Dars yo'q</div>`)
+          + `<div class="gw-cell gw-cadd ${cls}" style="${col};grid-row:${paras.length + 2}">${ed ? `<button class="gw-add" data-gwadd="${x.d}" title="Shu kunga dars qo'shish">+ Dars</button>` : ''}</div>`; }).join('')}</div>
     </div>
     <footer class="gw-foot"><span><i class="gw-ok">✓</i> o'tilgan dars</span><span><i class="gw-p">1</i> para raqami</span><span>Kun nomini bossangiz, o'sha kun ochiladi${ed ? " · darsni 2 marta bosib tahrirlang" : ''}</span></footer>
   </section>`;
 }
 function bindGW() {
-  const R = rootEl;
+  const R = rootEl; fitHeight();
   R.querySelectorAll('.gw [data-goday]').forEach(b => b.onclick = () => { st.date = b.dataset.goday; st.view = 'day'; draw(); });
   R.querySelectorAll('.gw-les').forEach(c => c.addEventListener('dblclick', () => { const it = gwItems(c.dataset.date).find(x => x.id === +c.dataset.id); if (it) lessonModal(M.les.get(it.id), null, it); }));
   R.querySelectorAll('[data-gwadd]').forEach(b => b.onclick = () => newLesson({ days: [+b.dataset.gwadd], groupIds: [+st.wk.id] }));
@@ -697,6 +701,7 @@ function onDbl(e, layer) {
 }
 // Jadval balandligi ekranga moslanadi: pastki qator doim ko'rinadi
 function fitHeight() {
+  const gw = rootEl?.querySelector('.gw'); if (gw) { const top = gw.getBoundingClientRect().top + window.scrollY; const foot = document.querySelector('.app-foot, footer.foot, .footer')?.offsetHeight || 48; gw.style.minHeight = narrow() ? '' : Math.max(420, window.innerHeight - top - foot - 16) + 'px'; }
   const sc = rootEl?.querySelector('[data-scroll]'); if (!sc) return;
   const top = sc.getBoundingClientRect().top; const foot = rootEl.querySelector('.jx-foot, .jx-pfoot')?.offsetHeight || 40;
   sc.style.maxHeight = Math.max(320, window.innerHeight - Math.max(top, 60) - foot - 24) + 'px';
