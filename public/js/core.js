@@ -367,7 +367,7 @@ export function monthDebts(e, student, months) {
 }
 // Filiallar: asosiy markaz nomi (Sozlamalar) + navbardagi tugma orqali qo'shilgan filiallar
 export const MAIN_BRANCH = 'Tashkent Topexpert Technikum';
-export const branchList = () => { const st = (S.data.settings || [])[0] || {}; return [...new Set([st.center || MAIN_BRANCH, ...(st.branches || [])].map(x => String(x || '').trim()).filter(Boolean))]; };
+export const branchList = () => { if (S.user?.branches) return S.user.branches.map(b => b.name); const st = (S.data.settings || [])[0] || {}; return [...new Set([st.center || MAIN_BRANCH, ...(st.branches || [])].map(x => String(x || '').trim()).filter(Boolean))]; };
 export const teacherGroupIds = tid => { const s = new Set(S.data.groups.filter(g => g.teacherId === tid).map(g => g.id)); (S.data.classSubjects || []).forEach(x => { if (x.teacherId === tid || (x.split && x.teacherIdB === tid)) s.add(x.groupId); }); return s; };
 // Semestrlar (Sozlamalar yoki standart) — dars jadvali bilan umumiy
 const DEF_SEMS = [{ from: '2026-09-02', to: '2027-01-15' }, { from: '2027-01-26', to: '2027-06-30' }, { from: '2027-09-02', to: '2028-01-15' }, { from: '2028-01-26', to: '2028-06-30' }];

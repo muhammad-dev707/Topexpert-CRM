@@ -18,8 +18,19 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 // Nusxa yaratish: npm run snapshot (lokal data/app.db → snapshot/app.db), keyin deploy
 const SNAPSHOT = path.join(__dirname, 'snapshot', 'app.db');
 if (ON_VERCEL && !fs.existsSync(DB_FILE) && fs.existsSync(SNAPSHOT)) fs.copyFileSync(SNAPSHOT, DB_FILE);
-const db = new DatabaseSync(DB_FILE);
-db.exec(`
+// ---- Filiallar: har bir filial — alohida baza fayli (DATA_DIR/branch-<id>.db). Asosiy baza — DB_FILE.
+// Har so'rov o'z filiali kontekstida bajariladi (AsyncLocalStorage); kirish/ruxsatlar har doim asosiy bazadan.
+const { AsyncLocalStorage } = require('node:async_hooks');
+const ALS = new AsyncLocalStorage();
+const CTX = { main: null };
+const cur = () => ALS.getStore() || CTX.main;
+const inMain = fn => ALS.run(CTX.main, fn);
+const HOME = new AsyncLocalStorage(); // so'rov egasining uy bazasi (ruxsat va profil uchun)
+const homeCtx = u => (u && u.b && BR_OPEN(u.b)) || CTX.main;
+const inHome = (u, fn) => ALS.run(homeCtx(u), fn);
+const proxyOf = pick => new Proxy({}, { get: (_, k) => { const o = pick(); const v = o[k]; return typeof v === 'function' ? v.bind(o) : v; } });
+const db = proxyOf(() => cur().db);
+const RECORDS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS records(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   col TEXT NOT NULL,
@@ -29,7 +40,9 @@ CREATE TABLE IF NOT EXISTS records(
   created_at TEXT DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_col ON records(col, archived);
-`);
+`;
+const mainDb = new DatabaseSync(DB_FILE);
+mainDb.exec(RECORDS_SCHEMA);
 
 const hash = (pw, salt = crypto.randomBytes(8).toString('hex')) =>
   salt + ':' + crypto.scryptSync(String(pw), salt, 32).toString('hex');
@@ -37,7 +50,7 @@ const hash = (pw, salt = crypto.randomBytes(8).toString('hex')) =>
 const phoneKey = v => { const d = String(v || '').replace(/\D/g, ''); return d.length === 9 ? '998' + d : d; };
 const verify = (pw, h) => { const [s] = String(h || '').split(':'); if (!s) return false; const a = Buffer.from(hash(pw, s)), b = Buffer.from(String(h)); return a.length === b.length && crypto.timingSafeEqual(a, b); };
 
-const q = {
+const makeQ = db => ({
   list: db.prepare('SELECT id,data,archived,archived_at,created_at FROM records WHERE col=? AND archived=? ORDER BY id'),
   get: db.prepare('SELECT id,data,archived,archived_at,created_at FROM records WHERE col=? AND id=?'),
   ins: db.prepare('INSERT INTO records(col,data) VALUES(?,?)'),
@@ -47,7 +60,9 @@ const q = {
   del: db.prepare('DELETE FROM records WHERE col=? AND id=?'),
   count: db.prepare('SELECT COUNT(*) c FROM records'),
   all: db.prepare('SELECT col,id,data,archived,archived_at,created_at FROM records ORDER BY id'),
-};
+});
+CTX.main = { id: '', name: null, db: mainDb, q: makeQ(mainDb), lastBill: 0 };
+const q = proxyOf(() => cur().q);
 const row = r => ({ ...JSON.parse(r.data), id: r.id, _archived: !!r.archived, _archivedAt: r.archived_at, _createdAt: r.created_at });
 // Klientga chiqadigan yozuv: xodim/o'qituvchi parol xeshi hech qachon jo'natilmaydi
 const SECRET_COLS = new Set(['workers', 'teachers']);
@@ -287,14 +302,14 @@ const OPS = {
 };
 
 // O'qituvchilar ish haqi moduli (payroll.js): hisob-kitob faqat serverda
-const PAY = require('./payroll')({ q, row, getRec, putRec, addRec, Bad, num });
+const payOf = c => c.PAY || (c.PAY = require('./payroll')({ q, row, getRec, putRec, addRec, Bad, num }));
+const PAY = payOf(CTX.main);
 tx(() => PAY.init());
 Object.assign(OPS, PAY.ops);
 
 // O'quvchilar oylik to'lovini avtomatik yechish: soatiga ko'pi bilan bir marta tekshiriladi
-let lastBill = 0;
 function billTick() {
-  if (Date.now() - lastBill < 3600e3) return; lastBill = Date.now();
+  const c = cur(); if (Date.now() - c.lastBill < 3600e3) return; c.lastBill = Date.now();
   try { const r = tx(() => OPS.billMonth({})); if (r.count) console.log(`Oylik to'lov yechildi: ${r.count} ta yozilish (${r.month})`); }
   catch (e) { console.error("Oylik to'lov hisobi:", e.message); }
 }
@@ -312,21 +327,24 @@ const unsign = t => { const [b, m] = String(t || '').split('.'); if (!b || !m) r
 const parseCookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(s => s.trim().split('=')).filter(a => a[0]));
 // Parol izi: parol almashsa, eski sessiyalar avtomatik bekor bo'ladi
 const pwMark = h => crypto.createHmac('sha256', SECRET).update(String(h || '')).digest('base64url').slice(0, 16);
-const sessionFor = (u, isTeacher, days = SESSION_DAYS) => sign({ id: u.id, t: isTeacher ? 1 : 0, pv: pwMark(u.password), exp: Date.now() + days * 864e5 });
+const sessionFor = (u, isTeacher, days = SESSION_DAYS, b = '') => sign({ id: u.id, t: isTeacher ? 1 : 0, pv: pwMark(u.password), exp: Date.now() + days * 864e5, ...(b ? { b } : {}) });
 // Har so'rovda foydalanuvchi bazadan qayta o'qiladi: o'chirilgan/arxivlangan bo'lsa yoki roli o'zgarsa — darhol kuchga kiradi
 const userOf = req => {
   const t = unsign(parseCookies(req).sid);
   if (!t || !t.id || !t.exp || t.exp < Date.now()) return null;
-  const u = getRec(t.t ? 'teachers' : 'workers', t.id);
-  if (!u || t.pv !== pwMark(u.password)) return null;
-  return { id: u.id, fullname: u.fullname, phone: u.phone, roleId: u.roleId || null, isTeacher: !!t.t };
+  const c = t.b ? BR_OPEN(t.b) : CTX.main; if (!c) return null; // filial o'chirilgan bo'lsa — sessiya yaroqsiz
+  return ALS.run(c, () => {
+    const u = getRec(t.t ? 'teachers' : 'workers', t.id);
+    if (!u || t.pv !== pwMark(u.password)) return null;
+    return { id: u.id, fullname: u.fullname, phone: u.phone, roleId: u.roleId || null, isTeacher: !!t.t, b: t.b || '' };
+  });
 };
 // ---- Ruxsatlar. Eng yuqori huquq — CEO (rolda 'ceo' ruxsati): parollar, xodimlar, lavozimlar, sozlamalar,
 // zaxira nusxa va butunlay o'chirish faqat CEO'da. Administrator bularni qila olmaydi.
 // Bazada hali CEO tayinlanmagan bo'lsa, «Sozlamalar» ruxsatli xodim vaqtincha CEO huquqida (CEO tayinlashi uchun).
-const permsOf = u => (!u || u.isTeacher) ? [] : (getRec('roles', u.roleId)?.permissions || []);
+const permsOf = u => (!u || u.isTeacher) ? [] : inHome(u, () => getRec('roles', u.roleId)?.permissions || []);
 const ceoAssigned = () => q.list.all('workers', 0).some(r => (getRec('roles', JSON.parse(r.data).roleId)?.permissions || []).includes('ceo'));
-const isCeo = u => { const p = permsOf(u); return p.includes('ceo') || (p.includes('settings') && !ceoAssigned()); };
+const isCeo = u => { const p = permsOf(u); return p.includes('ceo') || (p.includes('settings') && !inHome(u, ceoAssigned)); };
 const ADMIN_COLS = new Set(['workers', 'roles', 'settings']);           // faqat CEO o'zgartiradi
 const FINANCE_COLS = new Set(['payments', 'expenses', 'incomes', 'salaries', 'bonuses', 'transfers', 'charges', 'discounts', 'contracts', 'paymentTypes', 'expenseCategories']);
 const FINANCE_OPS = new Set(['pay', 'revertPayment', 'discount', 'removeDiscount', 'billMonth', 'editContract']);
@@ -334,7 +352,7 @@ const FINANCE_OPS = new Set(['pay', 'revertPayment', 'discount', 'removeDiscount
 // Boshqa paytda — O'quv bo'limi xodimi yoki CEO «ochib bergan» (attUnlocks) sanalar uchun, muddati tugaguncha.
 const ATT_FROM = 8 * 60 + 30, ATT_TO = 18 * 60;
 const tashNow = () => { const d = new Date(Date.now() + 5 * 3600e3); return { date: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes() }; };
-const canUnlockAtt = u => !!u && !u.isTeacher && (isCeo(u) || getRec('workers', u.id)?.department === "O'quv bo'limi");
+const canUnlockAtt = u => !!u && !u.isTeacher && (isCeo(u) || inHome(u, () => getRec('workers', u.id)?.department) === "O'quv bo'limi");
 const attUnlocked = (u, date, groupId) => q.list.all('attUnlocks', 0).map(row).some(x => x.from <= date && date <= x.to && Date.parse(x.until) > Date.now() && (!x.teacherId || Number(x.teacherId) === u.id) && (!x.groupId || Number(x.groupId) === Number(groupId)));
 function attGuard(u, date, groupId) {
   if (!u.isTeacher) return;
@@ -388,8 +406,10 @@ const readBody = req => new Promise((r, rj) => {
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json' };
 
 // ---- Dars jadvali moduli (TZ): alohida tt_* jadvallar, ziddiyat tekshiruvi, rollar — lib/tt/
-const TT_STORE = require('./lib/tt/store').makeStore(db);
-const TT = require('./lib/tt/api').makeApi({ store: TT_STORE, isCeo, permsOf, getRec, listCol: col => q.list.all(col, 0).map(row) });
+const mainGet = (col, id) => ALS.run(HOME.getStore() || CTX.main, () => getRec(col, id)); // foydalanuvchi (xodim/o'qituvchi) — o'z uy bazasidan
+const makeTT = c => { c.TT_STORE = require('./lib/tt/store').makeStore(c.db); c.TT = require('./lib/tt/api').makeApi({ store: c.TT_STORE, isCeo, permsOf, getRec: mainGet, listCol: col => q.list.all(col, 0).map(row) }); };
+makeTT(CTX.main);
+const TT_STORE = CTX.main.TT_STORE, TT = CTX.main.TT;
 // Birinchi ishga tushishda (dars jadvali bo'sh bo'lsa) B-ilova CSV'larini bir marta yuklash. O'chirish: TT_AUTO_IMPORT=0
 // Jadval tozalangan yoki CRM rejimiga o'tgan bo'lsa (source=crm), import qayta ishlamaydi
 if (process.env.TT_AUTO_IMPORT !== '0' && TT_STORE.setting('source') !== 'crm' && !TT_STORE.one('SELECT COUNT(*) c FROM tt_lessons').c && !TT_STORE.one('SELECT COUNT(*) c FROM tt_rooms').c) {
@@ -408,7 +428,8 @@ function dailyBackup() {
     const day = tashNow().date; const file = path.join(BACKUP_DIR, 'app-' + day + '.db');
     if (!fs.existsSync(file)) { db.exec("VACUUM INTO '" + file.replace(/'/g, "''") + "'"); console.log('Zaxira nusxa:', file); }
     const limit = Date.parse(day) - BACKUP_KEEP_DAYS * 864e5;
-    for (const f of fs.readdirSync(BACKUP_DIR)) { const m = /^app-(\d{4}-\d{2}-\d{2})\.db$/.exec(f); if (m && Date.parse(m[1]) < limit) fs.unlinkSync(path.join(BACKUP_DIR, f)); }
+    for (const bf of fs.readdirSync(DATA_DIR)) { const m = /^branch-([0-9a-f]{12})\.db$/.exec(bf); if (!m) continue; const out = path.join(BACKUP_DIR, 'branch-' + m[1] + '-' + day + '.db'); if (fs.existsSync(out)) continue; const c = BR.get(m[1]); const d = c ? c.db : new DatabaseSync(path.join(DATA_DIR, bf)); try { d.exec("VACUUM INTO '" + out.replace(/'/g, "''") + "'"); } finally { if (!c) d.close(); } }
+    for (const f of fs.readdirSync(BACKUP_DIR)) { const m = /^(?:app|branch-[0-9a-f]{12})-(\d{4}-\d{2}-\d{2})\.db$/.exec(f); if (m && Date.parse(m[1]) < limit) fs.unlinkSync(path.join(BACKUP_DIR, f)); }
   } catch (e) { console.error('Zaxira nusxada xato:', e.message); }
 }
 // Bir martalik to'liq tozalash: TT_RESET_ONCE=<belgi>. Har bir belgi faqat bir marta ishlaydi, oldin zaxira nusxa olinadi.
@@ -471,7 +492,51 @@ if (IMPORT_TOKEN && TT_STORE.setting('students_import_token') !== IMPORT_TOKEN) 
   } catch (e) { console.error("O'quvchilar importida xato:", e.message); }
 }, 3000);
 
+// Filiallar: nomlari asosiy bazadagi sozlamalarda (center — asosiy, branches — qo'shilganlar)
+const brId = name => crypto.createHash('sha1').update(String(name).trim().toLowerCase()).digest('hex').slice(0, 12);
+const mainSettings = () => inMain(() => { const r = q.list.all('settings', 0)[0]; return r ? row(r) : null; });
+const branchNames = () => { const st = mainSettings() || {}; const main = String(st.center || 'Tashkent Topexpert Technikum').trim(); return [...new Set((st.branches || []).map(x => String(x || '').trim()).filter(x => x && x.toLowerCase() !== main.toLowerCase()))]; };
+const branchInfo = id => { const st = mainSettings() || {}; const list = [{ id: '', name: String(st.center || 'Tashkent Topexpert Technikum').trim(), main: true }, ...branchNames().map(n => ({ id: brId(n), name: n }))]; const c = list.find(b => b.id === (id || '')) || list[0]; return { current: c, list }; };
+// Yangi filial bazasiga asosiy bazadan faqat sozlamalar ko'chiriladi (ma'lumotlar — bo'sh)
+const BRANCH_COPY = ['settings', 'roles', 'paymentTypes', 'expenseCategories', 'bonusTypes', 'stages', 'holidays', 'discountCategories', 'reasons', 'coinReasons', 'smsTemplates', 'salaryTariffs'];
+const BR = new Map();
+function branchCtx(id) {
+  if (!id || !/^[0-9a-f]{12}$/.test(id)) return CTX.main;
+  if (BR.has(id)) return BR.get(id);
+  const name = branchNames().find(n => brId(n) === id); if (!name) return CTX.main;
+  const d = new DatabaseSync(path.join(DATA_DIR, 'branch-' + id + '.db')); d.exec(RECORDS_SCHEMA);
+  const c = { id, name, db: d, q: makeQ(d), lastBill: 0 }; makeTT(c);
+  if (!c.q.count.get().c) {
+    const ins = d.prepare('INSERT INTO records(id,col,data) VALUES(?,?,?)');
+    d.exec('BEGIN');
+    try {
+      for (const col of BRANCH_COPY) for (const r of CTX.main.q.list.all(col, 0)) { const x = JSON.parse(r.data); if (col === 'settings') { x.center = name; delete x.branches; } ins.run(r.id, col, JSON.stringify(x)); }
+      // para vaqtlari va jadval sozlamalari (tokenlarsiz)
+      const per = mainDb.prepare('SELECT * FROM tt_periods').all();
+      if (per.length) { d.exec('DELETE FROM tt_periods'); const k = Object.keys(per[0]); const st = d.prepare(`INSERT INTO tt_periods(${k.join(',')}) VALUES(${k.map(() => '?').join(',')})`); for (const p of per) st.run(...k.map(x => p[x])); }
+      const ts = d.prepare('INSERT OR REPLACE INTO tt_settings(key, value) VALUES(?,?)');
+      for (const t of mainDb.prepare('SELECT key, value FROM tt_settings').all()) if (!/token$/.test(t.key)) ts.run(t.key, t.value);
+      d.exec('COMMIT');
+    } catch (e) { d.exec('ROLLBACK'); throw e; }
+    console.log('Yangi filial bazasi yaratildi:', name);
+  }
+  ALS.run(c, () => tx(() => payOf(c).init()));
+  BR.set(id, c); return c;
+}
+const BR_OPEN = id => { if (BR.has(id)) return BR.get(id); if (!/^[0-9a-f]{12}$/.test(id) || !fs.existsSync(path.join(DATA_DIR, 'branch-' + id + '.db'))) return null; const c = branchCtx(id); return c === CTX.main ? null : c; };
+const BR_COOKIE = (v, maxAge) => `br=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${HTTPS ? '; Secure' : ''}`;
+// Kirish, profil, parol va filial tanlovi — har doim asosiy bazada; qolgan hamma narsa tanlangan filial bazasida
+const MAIN_ONLY = new Set(['login', 'logout', 'me', 'profile', 'branch', 'branches']);
 async function handler(req, res) {
+  const seg = new URL(req.url, 'http://x').pathname.split('/')[2] || '';
+  let c = CTX.main;
+  const brc = parseCookies(req).br || '';
+  const u = seg && seg !== 'login' ? userOf(req) : null;
+  if (u && u.b) c = homeCtx(u); // filialda qo'shilgan xodim — faqat o'z filialida
+  else if (brc && !MAIN_ONLY.has(seg) && !u?.isTeacher) { try { c = branchCtx(brc); } catch (e) { console.error('Filial bazasi:', e.message); return send(res, 500, { error: 'Filial bazasini ochib bo\'lmadi' }); } }
+  return HOME.run(homeCtx(u), () => ALS.run(c, () => handle(req, res)));
+}
+async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   try {
@@ -491,25 +556,45 @@ async function handler(req, res) {
         const OPEN = ON_VERCEL || IS_PROD ? process.env.REQUIRE_PASSWORD === '0' : process.env.REQUIRE_PASSWORD !== '1'; // Vercel/production'da parol majburiy; lokalda parolsiz kirish (parol yoqish: REQUIRE_PASSWORD=1)
         let u = all.find(w => norm && phoneKey(w.phone) === norm && w.password && (OPEN || verify(password, w.password)));
         if (!u && OPEN && !password) u = all.find(w => w._t === 0 && w.roleId) || all[0];
+        let home = '';
+        if (!u && norm) for (const n of branchNames()) { const bc = BR_OPEN(brId(n)); if (!bc) continue;
+          const f = ALS.run(bc, () => [...q.list.all('workers', 0).map(r => ({ ...row(r), _t: 0 })), ...q.list.all('teachers', 0).map(r => ({ ...row(r), _t: 1 }))]).find(w => phoneKey(w.phone) === norm && w.password && (OPEN || verify(password, w.password)));
+          if (f) { u = f; home = bc.id; break; } }
         // bo'sh so'rov (sahifa ochilganda avtomatik kirish urinishi) xato urinish sanalmaydi
         if (!u) { if (norm || password) { addFail(kPhone); addFail(kIp); } return send(res, 401, { error: "Telefon raqam yoki parol noto'g'ri" }); }
         if (!OPEN && HTTPS && DEMO_PASSWORDS.includes(String(password))) return send(res, 403, { error: "Bu demo parol — xavfsizlik uchun u bilan kirish taqiqlangan. CEO parolni almashtirsin" });
         FAILS.delete(kPhone);
-        const user = { id: u.id, fullname: u.fullname, phone: u.phone, roleId: u.roleId || null, isTeacher: !!u._t };
+        const user = { id: u.id, fullname: u.fullname, phone: u.phone, roleId: u.roleId || null, isTeacher: !!u._t, b: home };
         // «Eslab qolish»: 30 kun; aks holda brauzer yopilguncha (ko'pi bilan 12 soat)
         const keep = remember !== false;
-        return send(res, 200, user, { 'Set-Cookie': COOKIE(sessionFor(u, u._t, keep ? SESSION_DAYS : 0.5), keep ? SESSION_DAYS * 86400 : null) });
+        return send(res, 200, user, { 'Set-Cookie': COOKIE(sessionFor(u, u._t, keep ? SESSION_DAYS : 0.5, home), keep ? SESSION_DAYS * 86400 : null) });
       }
       if (parts[0] === 'logout') {
         return send(res, 200, { ok: true }, { 'Set-Cookie': COOKIE('', 0) });
       }
       const user = userOf(req);
       if (!user) return send(res, 401, { error: 'Kirish talab qilinadi' });
-      if (parts[0] === 'me') return send(res, 200, user);
-      if (TT.matches(parts)) return await TT.handle(req, res, parts, url, user, { send, readBody });
-      PAY.tick(); // har oy avtomatik hisob (soatiga ko'pi bilan bir marta tekshiriladi)
+      if (parts[0] === 'me') { const b = user.b ? (i => ({ current: i.current, list: [i.current] }))(branchInfo(user.b)) : branchInfo(parseCookies(req).br); return send(res, 200, { ...user, avatar: getRec(user.isTeacher ? 'teachers' : 'workers', user.id)?.avatar || '', branch: b.current, branches: b.list }); }
+      if (parts[0] === 'branch' && req.method === 'POST') {
+        if (user.isTeacher || user.b) return send(res, 403, { error: "Filialni almashtirishga ruxsatingiz yo'q" });
+        const { id } = await readBody(req); const b = branchInfo(id);
+        if (String(id || '') !== b.current.id) return send(res, 404, { error: 'Filial topilmadi' });
+        if (b.current.id) branchCtx(b.current.id); // bazasi shu yerda yaratiladi
+        return send(res, 200, { ok: true, branch: b.current }, { 'Set-Cookie': BR_COOKIE(b.current.id, b.current.id ? 365 * 86400 : 0) });
+      }
+      if (parts[0] === 'branches' && req.method === 'POST') {
+        if (!isCeo(user) || user.b) return send(res, 403, { error: "Filialni faqat asosiy filial CEO'si qo'shadi" });
+        const name = String((await readBody(req)).name || '').trim().replace(/\s+/g, ' ');
+        if (name.length < 2) return send(res, 400, { error: 'Filial nomini kiriting' });
+        if (branchInfo().list.some(b => b.name.toLowerCase() === name.toLowerCase())) return send(res, 400, { error: 'Bunday filial allaqachon bor' });
+        const r = q.list.all('settings', 0)[0];
+        if (r) { const d = JSON.parse(r.data); d.branches = [...(d.branches || []), name]; q.upd.run(JSON.stringify(d), 'settings', r.id); } else create('settings', { branches: [name] });
+        return send(res, 200, { branches: branchInfo().list });
+      }
+      if (cur().TT.matches(parts)) return await cur().TT.handle(req, res, parts, url, user, { send, readBody });
+      payOf(cur()).tick(); // har oy avtomatik hisob (soatiga ko'pi bilan bir marta tekshiriladi)
       billTick(); // o'quvchilar oylik to'lovi — har oy avtomatik yechiladi
-      const canPay = PAY.can(user);
+      const canPay = inHome(user, () => PAY.can(user));
       if (parts[0] === 'all') {
         const out = {}; const arch = url.searchParams.get('archived') === '1';
         for (const r of q.all.all()) {
@@ -523,16 +608,21 @@ async function handler(req, res) {
         return send(res, 200, out);
       }
       if (parts[0] === 'password' && req.method === 'POST') {
-        const { col, id, password } = await readBody(req);
+        const body = await readBody(req); const { password } = body;
+        if (body.self) return inHome(user, async () => { const col = user.isTeacher ? 'teachers' : 'workers'; return setPassword(col, user.id, password, true); });
+        const { col, id } = body;
         if (!SECRET_COLS.has(col)) return send(res, 400, { error: 'Parol faqat xodim yoki o\'qituvchiga qo\'yiladi' });
-        const self = Number(id) === user.id && (col === 'teachers') === user.isTeacher;
+        const self = cur() === homeCtx(user) && Number(id) === user.id && (col === 'teachers') === user.isTeacher;
+        return setPassword(col, id, password, self);
+      }
+      function setPassword(col, id, password, self) {
         if (!self && !isCeo(user)) return send(res, 403, { error: "Boshqa foydalanuvchi parolini faqat CEO o'zgartiradi" });
         if (!password || String(password).length < 6) return send(res, 400, { error: "Parol kamida 6 belgidan iborat bo'lsin" });
         if (DEMO_PASSWORDS.includes(String(password))) return send(res, 400, { error: "Bu parol juda oddiy, boshqasini tanlang" });
         const r = q.get.get(col, Number(id)); if (!r) return send(res, 404, { error: 'Topilmadi' });
         const d = JSON.parse(r.data); d.password = hash(password); q.upd.run(JSON.stringify(d), col, id);
         // o'z parolini almashtirgan foydalanuvchi tizimdan chiqib ketmasligi uchun yangi sessiya beriladi
-        return send(res, 200, { ok: true }, self ? { 'Set-Cookie': COOKIE(sessionFor({ ...d, id: Number(id) }, user.isTeacher), SESSION_DAYS * 86400) } : {});
+        return send(res, 200, { ok: true }, self ? { 'Set-Cookie': COOKIE(sessionFor({ ...d, id: Number(id) }, user.isTeacher, SESSION_DAYS, user.b), SESSION_DAYS * 86400) } : {});
       }
       // O'z profilini tahrirlash: F.I.O, telefon, qo'shimcha telefon, email (rol va boshqa maydonlarga tegilmaydi)
       if (parts[0] === 'profile' && req.method === 'POST') {

@@ -118,7 +118,7 @@ function shell() {
       <div class="side-lock" id="slock">${menuSet().menuLocked ? `<button type="button" class="side-lock-btn" data-unlock title="Menyu tartibi qulflangan. Bosing — tartibni o'zgartirishni yoqish">${ico('lock')}<span>Ochish</span></button>` : `<button type="button" class="side-lock-btn on" data-lock title="Bo'lim va sahifalarni sichqoncha bilan sudrab joyini o'zgartiring. Bosing — tartibni qulflash">${ico('move')}<span>Qulflash</span></button>`}</div></aside><div class="sb-back" id="sbb"></div>
     <div class="main">
       <div class="topbar"><button class="icon-btn mnu" id="mnu" title="Menyu">${ico('menu')}</button><div class="search"><input id="gs" placeholder="${innerWidth < 700 ? 'Qidirish…' : "Qidirish (talaba, guruh, o'qituvchi, lid, telefon)  —  Ctrl+K"}"><div class="sresults hidden" id="gsr"></div></div>
-        <button type="button" class="chip chip-btn" id="brc" title="Filiallar — yangi filial qo'shish">${esc(st.center || 'Tashkent Topexpert Technikum')}</button>
+        <button type="button" class="chip chip-btn ${S.user.branch?.id ? 'br-on' : ''}" id="brc" title="Filiallar — boshqa filialga o'tish yoki yangi filial qo'shish">${esc(S.user.branch?.name || st.center || 'Tashkent Topexpert Technikum')}</button>
         <a class="icon-btn" href="#/schedule" title="Dars jadvali">${ico('calDays')}</a>
         <a class="icon-btn" href="#/archive/student" title="Arxiv">${ico('archive')}</a>
         <a class="icon-btn" href="#/notifications" title="Xabarlar">${ico('bell')}${(S.data.notifications || []).some(n => !n.read) ? '<i class="dot"></i>' : ''}</a>
@@ -154,16 +154,19 @@ function shell() {
 
 // Filiallar oynasi: ro'yxat + yangi filial qo'shish (o'qituvchi/xodim formasidagi «Filial» tanlovida chiqadi)
 function branchModal() {
-  const list = () => branchList().map((b, i) => `<div class="br-row"><span class="br-ico">${ico('building')}</span><b>${esc(b)}</b>${i === 0 ? '<span class="badge pri">Asosiy</span>' : `<span class="muted">${(S.data.teachers || []).filter(t => t.branch === b).length} o'qituvchi</span>`}</div>`).join('');
+  const curId = S.user.branch?.id || '';
+  const bl = () => S.user.branches || branchList().map((name, i) => ({ id: i ? null : '', name, main: !i }));
+  const list = () => bl().map(b => { const on = b.id === curId; return `<button type="button" class="br-row br-go ${on ? 'on' : ''}" data-br="${esc(b.id ?? '')}" ${on || b.id == null ? 'disabled' : ''} title="${on ? 'Hozir shu filialdasiz' : 'Shu filialga o\'tish'}"><span class="br-ico">${ico('building')}</span><b>${esc(b.name)}</b>${b.main ? '<span class="badge pri">Asosiy</span>' : ''}${on ? '<span class="badge ok">Hozir ochiq</span>' : '<span class="br-arrow">O\'tish →</span>'}</button>`; }).join('');
+  const go = async id => { try { await api('/api/branch', 'POST', { id }); toast('Filialga o\'tilmoqda…', 'ok'); location.hash = '#/'; location.reload(); } catch (e) { toast(e.message, 'err'); } };
+  if (S.user.b) return modal({ title: 'Filial', size: 'sm', okText: 'Yopish', body: `<div class="br-list">${list()}</div><p class="muted" style="margin:10px 0 0;font-size:13px">Siz shu filial xodimisiz — boshqa filialga o'tish mumkin emas.</p>`, onOk: () => {} });
   modal({ title: 'Filiallar', size: 'sm', okText: "Filial qo'shish",
-    body: `<div class="br-list">${list()}</div><div class="fld" style="margin-top:14px"><label for="brn">Yangi filial nomi *</label><input id="brn" placeholder="Masalan: Chilonzor filiali" autocomplete="off"></div>`,
-    onMount: ov => { const i = ov.querySelector('#brn'); i.focus(); i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ov.querySelector('[data-ok]').click(); } }); },
+    body: `<p class="muted" style="margin:0 0 10px;font-size:13px">Har bir filial — alohida ma'lumotlar bazasi. Filialni bosib, unga o'ting.</p><div class="br-list">${list()}</div><div class="fld" style="margin-top:14px"><label for="brn">Yangi filial nomi *</label><input id="brn" placeholder="Masalan: Chilonzor filiali" autocomplete="off"></div>`,
+    onMount: ov => { const bind = () => ov.querySelectorAll('[data-br]').forEach(b => b.onclick = () => go(b.dataset.br)); bind(); ov._bind = bind; const i = ov.querySelector('#brn'); i.focus(); i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ov.querySelector('[data-ok]').click(); } }); },
     onOk: async ov => {
       const name = ov.querySelector('#brn').value.trim().replace(/\s+/g, ' ');
       if (!name) throw new Error('Filial nomini kiriting');
       if (branchList().some(b => b.toLowerCase() === name.toLowerCase())) throw new Error('Bunday filial allaqachon bor');
-      const st = menuSet();
-      await save('settings', { ...st, branches: [...(st.branches || []), name] });
+      const r = await api('/api/branches', 'POST', { name }); S.user.branches = r.branches;
       toast(`«${name}» filiali qo'shildi`, 'ok');
     } });
 }
