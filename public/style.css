@@ -869,3 +869,39 @@ div.ps-debt{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:12.5px}
 .prof-cam .ic{width:14px;height:14px}
 .prof-avdel{border:0;background:none;color:var(--muted);font-size:11px;cursor:pointer;padding:0}
 .prof-avdel:hover{color:var(--danger,#dc2626);text-decoration:underline}
+/* Dars jadvali — o'qituvchi ko'rinishi */
+.jx-r[hidden]{display:none!important}
+.jx-ddn{font-style:normal;display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 4px;margin-left:4px;border-radius:8px;background:var(--primary);color:#fff;font-size:10px;font-weight:700}
+.jx-dd.active .jx-ddn{background:#fff;color:var(--primary)}
+.jx-olist{display:flex;flex-direction:column;gap:10px;max-width:820px}
+.jx-oc{display:flex;gap:14px;align-items:stretch;background:#fff;border:1px solid var(--border,#e5e7eb);border-left:4px solid var(--primary);border-radius:12px;padding:12px 14px}
+.jx-oct{display:flex;flex-direction:column;align-items:flex-start;min-width:62px;font-variant-numeric:tabular-nums}
+.jx-oct b{font-size:17px;line-height:1.2}
+.jx-oct span{color:var(--muted);font-size:13px}
+.jx-oct em{font-style:normal;margin-top:4px;font-size:11px;font-weight:600;color:var(--primary);background:#eef2ff;border-radius:6px;padding:1px 6px}
+.jx-ocb{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.jx-ocs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.jx-ocs b{font-size:15px}
+.jx-ocbad{font-size:11px;font-weight:600;border-radius:6px;padding:2px 7px;background:#f1f5f9;color:var(--muted)}
+.jx-ocm{display:flex;gap:6px 16px;flex-wrap:wrap;color:#475569;font-size:13px}
+.jx-ocm span{display:inline-flex;align-items:center;gap:5px}
+.jx-ocm .jx-ic{width:15px;height:15px;color:var(--muted)}
+.jx-ocn{font-size:12px;color:#b45309;background:#fffbeb;border-radius:8px;padding:6px 8px}
+.jx-oc.now{border-left-color:#16a34a;background:#f0fdf4;box-shadow:0 0 0 1px #bbf7d0}
+.jx-oc.now .jx-ocbad{background:#16a34a;color:#fff}
+.jx-oc.past{opacity:.6;border-left-color:#cbd5e1}
+.jx-oc.cancel{border-left-color:#dc2626;opacity:.75}
+.jx-oc.cancel .jx-ocs b{text-decoration:line-through}
+.jx-oc.cancel .jx-ocbad{background:#fee2e2;color:#b91c1c}
+.jx-oempty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 16px;text-align:center;max-width:820px}
+.jx-oempty .jx-ic{width:32px;height:32px;color:var(--muted)}
+.jx-oempty small{color:var(--muted)}
+.jx-oweek{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;align-items:start}
+.jx-oday{display:flex;flex-direction:column;gap:8px;background:#f8fafc;border:1px solid var(--border,#e5e7eb);border-radius:14px;padding:10px}
+.jx-oday.cur{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.jx-oday header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px}
+.jx-oday header button{border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:baseline;gap:6px;color:inherit;text-align:left}
+.jx-oday header button:hover b{color:var(--primary)}
+.jx-oday header span,.jx-oday header small{color:var(--muted);font-size:12px}
+.jx-oday .jx-oc{padding:10px 12px}
+@media (max-width:700px){.jx-ofcard .jx-r{flex-wrap:wrap}.jx-ofcard .jx-dnav{width:100%;overflow-x:auto;flex-wrap:nowrap}.jx-ofcard .jx-dd{flex:none}.jx-oc{gap:10px;padding:10px 12px}.jx-oct{min-width:52px}.jx-oweek{grid-template-columns:1fr}}

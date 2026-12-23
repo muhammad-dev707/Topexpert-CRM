@@ -57,7 +57,7 @@ function effectiveOn(date) {
 function params() {
   const p = { mode: ['month', 'sem'].includes(st.view) ? 'week' : st.view, q: st.q.trim(), teacher: st.f.teacher, room: st.f.room, subject: st.f.subject, floor: st.f.floor, shift: st.f.shift, onlyConflicts: st.f.onlyConflicts ? '1' : '' };
   if (st.view === 'day') p.date = st.date;
-  if (['week', 'month', 'sem'].includes(st.view) && st.wk.id) p[st.wk.kind] = st.wk.id;
+  if (['week', 'month', 'sem'].includes(st.view) && st.wk.id && D.perms.view !== 'own') p[st.wk.kind] = st.wk.id;
   return p;
 }
 const shiftOf = l => { const s2 = Math.min(...D.periods.filter(p => p.shift === 2).map(p => toMin(p.start_time)), Infinity); return toMin(l.start) >= (s2 === Infinity ? 780 : s2) ? 2 : 1; };
@@ -176,6 +176,9 @@ const IC = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   warn: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  door: '<path d="M11 20H2"/><path d="M11 4.562v16.157a1 1 0 0 0 1.242.97L19 20V5.562a2 2 0 0 0-1.515-1.94l-4-1A2 2 0 0 0 11 4.561z"/><path d="M11 4H8a2 2 0 0 0-2 2v14"/><path d="M14 12h.01"/><path d="M22 20h-3"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   l: '<path d="m15 18-6-6 6-6"/>', r: '<path d="m9 18 6-6-6-6"/>',
@@ -238,6 +241,7 @@ function drawer({ title, sub = '', body, foot = '' }) {
 function draw() {
   if (!alive()) return;
   const P = D.perms; const today = D.today; if (!st.date) st.date = today;
+  if (P.view === 'own') { st.wk.kind = 'teacher'; st.mode = 'time'; if (st.view === 'day' || st.view === 'week') return ownDraw(); }
   const roomsSorted = [...D.rooms].sort((a, b) => (a.floor ?? 99) - (b.floor ?? 99) || a.name.localeCompare(b.name, 'uz', { numeric: true }));
   const wkList = st.wk.kind === 'group' ? D.groups.map(g => [g.id, g.code + '-guruh']) : st.wk.kind === 'teacher' ? D.teachers.map(t => [t.id, t.full_name]) : roomsSorted.map(r => [r.id, r.name]);
   if (['week', 'month', 'sem'].includes(st.view) && (!st.wk.id || !wkList.some(([v]) => String(v) === String(st.wk.id)))) st.wk.id = wkList[0] ? String(wkList[0][0]) : '';
@@ -259,7 +263,8 @@ function draw() {
   if (st.view === 'day') sub = `${DF[w]}, ${longDate(st.date)}: ${s.lessons} ta dars, ${s.students} o'quvchi, ${s.rooms} xonadan ${s.busyRooms} tasi band`;
   else if (st.view === 'week') { title = `${esc(wkName)}, haftalik jadval`; const g = st.wk.kind === 'group' ? M.groups.get(+st.wk.id) : null; sub = `${wk.slice(5, 7) === ends.slice(5, 7) ? +wk.slice(8, 10) : longDate(wk)}–${longDate(ends)}, ${s.lessons} ta dars${g?.student_count != null ? `, ${g.student_count} o'quvchi` : ''}`; }
   else if (st.view === 'month' || st.view === 'sem') { const r = rangeOf(); const nd = new Set(items.map(i => i.date)).size;
-    title = st.view === 'month' ? `${esc(wkName)}, ${OY[+st.date.slice(5, 7)]} ${st.date.slice(0, 4)} — oylik jadval` : `${esc(wkName)}, ${r.name.toLowerCase()} jadvali`;
+    const who = P.view === 'own' ? 'Mening jadvalim' : esc(wkName);
+    title = st.view === 'month' ? `${who}, ${OY[+st.date.slice(5, 7)]} ${st.date.slice(0, 4)} — oylik jadval` : `${who}, ${r.name.toLowerCase()} jadvali`;
     sub = `${ddmm(r.from)}.${r.from.slice(0, 4)} – ${ddmm(r.to)}.${r.to.slice(0, 4)}: ${s.lessons} ta dars, ${nd} o'quv kuni${st.view === 'sem' ? `, ${Math.ceil((Date.parse(r.to) - Date.parse(monday(r.from))) / 6048e5)} hafta` : ''}`; }
   else sub = `${st.view === 'odd' ? 'Toq kunlar (Du, Chor, Ju)' : 'Juft kunlar (Se, Pay, Sha)'}: ${s.lessons} ta dars, ${s.busyRooms} xona band`;
 
@@ -306,9 +311,9 @@ function draw() {
       <div class="jx-r">${tabs}<span class="sp"></span>
         ${st.view === 'day' ? dayNav : ''}
         ${st.view === 'month' || st.view === 'sem' ? `<div class="jx-dnav"><button class="jx-nav" data-mnav="-1" aria-label="Oldingi">${ic('l')}</button><span class="jx-mlabel">${st.view === 'month' ? `${OY[+st.date.slice(5, 7)]} ${st.date.slice(0, 4)}` : `${rangeOf().name}, ${rangeOf().from.slice(0, 4)}`}</span><button class="jx-nav" data-mnav="1" aria-label="Keyingi">${ic('r')}</button></div>` : ''}
-        ${['week', 'month', 'sem'].includes(st.view) ? `<div class="jx-tabs box">${[['group', 'Guruh'], ['teacher', "O'qituvchi"], ['room', 'Xona']].map(([v, t]) => `<button data-wkind="${v}" class="${st.wk.kind === v ? 'active' : ''}">${t}</button>`).join('')}</div><select data-wid aria-label="Tanlang">${wkList.map(([v, t]) => `<option value="${v}" ${String(v) === String(st.wk.id) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
+        ${['week', 'month', 'sem'].includes(st.view) && P.view !== 'own' ? `<div class="jx-tabs box">${[['group', 'Guruh'], ['teacher', "O'qituvchi"], ['room', 'Xona']].map(([v, t]) => `<button data-wkind="${v}" class="${st.wk.kind === v ? 'active' : ''}">${t}</button>`).join('')}</div><select data-wid aria-label="Tanlang">${wkList.map(([v, t]) => `<option value="${v}" ${String(v) === String(st.wk.id) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
       </div>
-      <div class="jx-r">
+      <div class="jx-r" ${P.view === 'own' ? 'hidden' : ''}>
         <label class="jx-search">${ic('search')}<input type="search" data-q placeholder="Guruh, fan, o'qituvchi" value="${esc(st.q)}" aria-label="Qidirish"></label>
         ${P.view === 'all' && !(['week', 'month', 'sem'].includes(st.view) && st.wk.kind === 'teacher') ? fsel('teacher', D.teachers.map(t => [t.id, t.full_name]), "O'qituvchi") : ''}
         ${['week', 'month', 'sem'].includes(st.view) && st.wk.kind === 'room' ? '' : fsel('room', roomsSorted.map(r => [r.id, r.name]), 'Xona')}
@@ -325,6 +330,62 @@ function draw() {
     <div class="jx-grid-wrap">${st.view === 'month' || st.view === 'sem' ? calHTML(items) : st.mode === 'para' ? (st.view === 'week' ? weekGridHTML(items) : paraGridHTML(items)) : gridHTML(items)}</div>
     ${st.view === 'month' || st.view === 'sem' ? calFootHTML(items) : st.mode === 'para' ? footHTML(items) : `<div class="jx-foot"><span><b>${s.lessons}</b> dars</span><span><b>${s.students}</b> o'quvchi</span><span><b>${s.busyRooms}</b>/${s.rooms} xona band</span><span>O'rtacha bandlik <b>${s.occupancy}%</b></span>${P.edit ? '<span class="muted">Tahrirlash — darsni 2 marta bosing · surish va chetidan tortish mumkin · bo\'sh joyni 2 marta bosib dars qo\'shing</span>' : ''}</div>`}`;
   bind(items);
+}
+
+// ---------------------------------------------------------------- o'qituvchi ko'rinishi
+// O'qituvchi faqat o'z darslarini ko'radi: kun va hafta — vaqt tartibidagi ro'yxat (telefonda ham qulay)
+function ownCard(it, date) {
+  const p = paraOf(it); const now = date === D.today ? tashNowMin() : null; const a = toMin(it.start), b = toMin(it.end);
+  const state = it.cancelled ? 'cancel' : date < D.today || (now != null && now > b) ? 'past' : now != null && now >= a ? 'now' : '';
+  const badge = { cancel: 'Bekor qilindi', past: "O'tdi", now: 'Hozir' }[state];
+  const base = M.les.get(it.id) || it; const o = it.override; const notes = [];
+  if (o && !it.cancelled) {
+    if (o.room_id && o.room_id !== base.roomId) notes.push(`Xona o'zgardi: ${esc(rName(base.roomId))} → ${esc(rName(o.room_id))}`);
+    if ((o.start_time && o.start_time !== base.start) || (o.end_time && o.end_time !== base.end)) notes.push(`Vaqt o'zgardi: ${base.start}–${base.end} → ${it.start}–${it.end}`);
+    if (o.teacher_id && o.teacher_id !== base.teacherId) notes.push(D.own?.includes(o.teacher_id) ? `O'rinbosar sifatida (asosiy: ${esc(tShort(base.teacherId) || '—')})` : `Darsni ${esc(tShort(o.teacher_id))} o'tadi`);
+  }
+  if (o?.note) notes.push(esc(o.note));
+  return `<article class="jx-oc ${state}" data-id="${it.id}" data-day="${it.day}" data-date="${date}">
+    <div class="jx-oct"><b>${it.start}</b><span>${it.end}</span>${p.number ? `<em>${p.number}-para</em>` : ''}</div>
+    <div class="jx-ocb"><div class="jx-ocs"><b>${esc(subj(it.subjectId))}${it.subgroup ? ' · ' + esc(it.subgroup) : ''}</b>${badge ? `<span class="jx-ocbad">${badge}</span>` : ''}</div>
+      <div class="jx-ocm"><span>${ic('users')} ${esc(gCode(it))}-guruh · ${Number(it.studentCount) || 0} o'quvchi</span><span>${ic('door')} ${esc(rName(it.roomId))}</span></div>
+      ${notes.length ? `<div class="jx-ocn">${notes.join('<br>')}</div>` : ''}</div></article>`;
+}
+const ownDay = date => effectiveOn(date).filter(l => !st.q || pass(l, { q: st.q })).map(l => ({ ...l, day: wd(date), date })).sort((a, b) => toMin(a.start) - toMin(b.start));
+const hm = min => `${Math.floor(min / 60)} soat${min % 60 ? ' ' + (min % 60) + ' daq' : ''}`;
+function ownDraw() {
+  const P = D.perms; const today = D.today; const wk = monday(st.date); const w = wd(st.date);
+  const showSun = D.lessons.some(l => l.days.includes(7));
+  const days = [1, 2, 3, 4, 5, 6, 7].filter(d => d < 7 || showSun);
+  const tabs = `<div class="jx-tabs">${[['day', 'Kunlik'], ['week', 'Haftalik'], ['month', 'Oylik'], ['sem', 'Semestr']].map(([v, t]) => `<button data-view="${v}" class="${st.view === v ? 'active' : ''}">${t}</button>`).join('')}</div>`;
+  const acts = `<div class="jx-acts">${P.export ? `<button class="btn" data-export>${ic('dl')} Eksport</button>` : ''}<button class="btn" data-print>Chop etish</button></div>`;
+  const live = l => l.filter(i => !i.cancelled);
+  let title, sub, nav, body;
+  if (st.view === 'day') {
+    const items = ownDay(st.date); const L = live(items);
+    title = st.date === today ? 'Bugungi darslarim' : `${DF[w]} darslarim`;
+    sub = `${DF[w]}, ${longDate(st.date)}: ${L.length ? `${L.length} ta dars, ${L[0].start}–${L[L.length - 1].end}` : "dars yo'q"}`;
+    if (st.date === today && L.length) { const n = tashNowMin(); const cur = L.find(i => toMin(i.start) <= n && n <= toMin(i.end)); const nx = L.find(i => toMin(i.start) > n);
+      sub += cur ? ` · hozir: ${esc(subj(cur.subjectId))}, ${esc(rName(cur.roomId))}` : nx ? ` · keyingisi ${nx.start} da, ${esc(rName(nx.roomId))}` : ' · bugungi darslar tugadi'; }
+    nav = `<div class="jx-dnav"><button class="jx-nav" data-wk="-7" aria-label="Oldingi hafta">${ic('l')}</button>${days.map(d => { const dt = addD(wk, d - 1); const n = live(ownDay(dt)).length; return `<button class="jx-dd ${dt === st.date ? 'active' : ''} ${dt === today ? 'today' : ''}" data-date="${dt}">${DS[d]} <b>${+dt.slice(8, 10)}</b>${n ? `<i class="jx-ddn">${n}</i>` : ''}</button>`; }).join('')}<button class="jx-nav" data-wk="7" aria-label="Keyingi hafta">${ic('r')}</button>${st.date !== today ? `<button class="btn sm" data-date="${today}">Bugun</button>` : ''}</div>`;
+    body = items.length ? `<div class="jx-olist">${items.map(it => ownCard(it, st.date)).join('')}</div>` : `<div class="card jx-oempty">${ic('clock')}<b>${st.date === today ? "Bugun darsingiz yo'q" : "Bu kuni darsingiz yo'q"}</b><small>Boshqa kunni tanlang yoki haftalik jadvalni oching</small></div>`;
+  } else {
+    const per = days.map(d => { const dt = addD(wk, d - 1); return { d, dt, items: ownDay(dt) }; });
+    const all = per.flatMap(x => live(x.items)); const mins = all.reduce((a, i) => a + toMin(i.end) - toMin(i.start), 0);
+    const ends = addD(wk, 5);
+    title = 'Haftalik darslarim';
+    sub = `${wk.slice(5, 7) === ends.slice(5, 7) ? +wk.slice(8, 10) : longDate(wk)}–${longDate(ends)}: ${all.length} ta dars${all.length ? ', ' + hm(mins) : ''}`;
+    nav = `<div class="jx-dnav"><button class="jx-nav" data-wk="-7" aria-label="Oldingi hafta">${ic('l')}</button><span class="jx-mlabel">${ddmm(wk)} – ${ddmm(ends)}</span><button class="jx-nav" data-wk="7" aria-label="Keyingi hafta">${ic('r')}</button>${monday(today) !== wk ? `<button class="btn sm" data-date="${today}">Bu hafta</button>` : ''}</div>`;
+    body = `<div class="jx-oweek">${per.map(x => `<section class="jx-oday ${x.dt === today ? 'cur' : ''} ${x.dt < today ? 'past' : ''}"><header><button data-goday="${x.dt}" title="Shu kunni ochish"><b>${DF[x.d]}</b><span>${longDate(x.dt)}</span></button><small>${live(x.items).length ? live(x.items).length + ' ta dars' : "dars yo'q"}</small></header>${x.items.map(it => ownCard(it, x.dt)).join('')}</section>`).join('')}</div>`;
+  }
+  rootEl.innerHTML = `<div class="jx-top"><div><h2>${title}</h2><div class="jx-subt">${sub}</div></div><span class="sp"></span>${acts}</div>
+    <div class="jx-fcard jx-ofcard"><div class="jx-r">${tabs}<span class="sp"></span>${nav}</div>
+      <div class="jx-r"><label class="jx-search">${ic('search')}<input type="search" data-q placeholder="Guruh yoki fan bo'yicha qidirish" value="${esc(st.q)}" aria-label="Qidirish"></label></div></div>
+    ${D.own && !D.own.length ? `<div class="jx-banner warn" role="status">${ic('warn')}<div><b>Jadvalda sizning ismingiz topilmadi</b><small>O'quv bo'limi yoki administrator jadvaldagi o'qituvchini sizning hisobingizga bog'lashi kerak.</small></div></div>` : ''}
+    ${body}`;
+  bind([]);
+  rootEl.querySelectorAll('[data-goday]').forEach(b => b.onclick = () => { st.date = b.dataset.goday; st.view = 'day'; draw(); });
+
 }
 
 // Xonalar × paralar (kunlik, toq/juft)
@@ -655,6 +716,7 @@ function onDown(e, layer) {
 
 // ---------------------------------------------------------------- karta oynasi (F-14, F-15, F-19)
 function lessonModal(l, pre = {}, inst = null) {
+  if (!D.perms.edit) return; // tahrirlash huquqi yo'q (masalan, o'qituvchi) — oyna ochilmaydi
   const P = D.perms; const ro = !P.edit;
   const base = l ? { ...l } : { subjectId: '', teacherId: '', roomId: '', subgroup: '', studentCount: '', start: '08:30', end: '09:50', days: [], groupIds: [], ...pre };
   const dur = toMin(base.end) - toMin(base.start);
