@@ -6,3 +6,4 @@ export { PaymentTypesPage } from './payment-types/PaymentTypesPage';
 export { ReasonsPage } from './reasons/ReasonsPage';
 export { TagsPage } from './tags/TagsPage';
 export { DiscountCategoriesPage } from './discount-categories/DiscountCategoriesPage';
+export { ContractTemplatePage } from './contract/ContractTemplatePage';

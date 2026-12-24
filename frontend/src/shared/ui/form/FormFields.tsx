@@ -1,5 +1,5 @@
 // Maydonlar ro'yxatidan forma chizadi (eski formHTML ko'rinishi va xatti-harakati bilan)
-import { useId } from 'react';
+import { Fragment, useEffect, useId, useRef, type ReactNode } from 'react';
 import { toast } from '@/shared/legacy';
 import { formatMoneyInput, formatPhone, phoneDigits } from '@/shared/lib/format';
 import type { FileRef } from '@/shared/types';
@@ -15,19 +15,31 @@ interface Props {
   fields: FieldDef[];
   values: FormValues;
   onChange: (values: FormValues) => void;
+  // maydon ortidan qo'shimcha blok (masalan, tanlangan talaba ma'lumoti): kalit — maydon nomi
+  after?: Partial<Record<string, ReactNode>>;
+  // eski oyna kabi: ochilganda birinchi maydonga fokus
+  autoFocus?: boolean;
 }
 
-export function FormFields({ fields, values, onChange }: Props) {
+export function FormFields({ fields, values, onChange, after, autoFocus }: Props) {
   const uid = useId();
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (autoFocus) form.current?.querySelector<HTMLElement>('input:not([type=hidden]),select,textarea')?.focus();
+  }, [autoFocus]);
   const set = (key: string, v: FormValue) => onChange(syncDependents(fields, { ...values, [key]: v }));
   const withSections = fields.some(f => f.type === 'section');
   return (
     <form
+      ref={form}
       onSubmit={e => e.preventDefault()}
       className={`grid gap-x-3.5 gap-y-3 max-form:grid-cols-1 ${withSections ? 'grid-cols-3' : 'grid-cols-2'}`}
     >
       {fields.map((f, i) => (
-        <FieldView key={f.key} f={f} first={i === 0} id={`${uid}-${f.key}`} values={values} set={set} />
+        <Fragment key={f.key}>
+          <FieldView f={f} first={i === 0} id={`${uid}-${f.key}`} values={values} set={set} />
+          {after?.[f.key]}
+        </Fragment>
       ))}
     </form>
   );
@@ -159,7 +171,7 @@ function FileControl({ f, id, v, set }: { f: FieldDef; id: string; v: FileRef | 
           </button>
         </div>
       )}
-      <label htmlFor={id} className="m-0 flex min-h-file cursor-pointer items-center gap-2.5 rounded-control border border-dashed border-file-line bg-soft px-3 py-2.5 text-subtle hover:border-primary hover:bg-primary-l">
+      <label htmlFor={id} className="m-0 flex min-h-file cursor-pointer items-center gap-2.5 font-medium rounded-control border border-dashed border-file-line bg-soft px-3 py-2.5 text-subtle hover:border-primary hover:bg-primary-l">
         <Icon name="upload" className="size-5 shrink-0 text-primary" />
         <span className="flex flex-col gap-0.5">
           <b className="text-body text-control">Fayl tanlash</b>
