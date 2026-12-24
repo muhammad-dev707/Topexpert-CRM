@@ -111,3 +111,39 @@
   --breakpoint-form: 760px;      /* forma bir ustunga tushadigan kenglik */
   --breakpoint-wide: 1000px;     /* chap ustunli sahifa bir ustunga tushadigan kenglik */
 }
+
+/* Sotuv bo'limi (Lidlar) va Dashboard */
+@theme {
+  --color-kanban: #e9eef9;       /* lidlar voronkasi ustuni foni */
+  --color-kanban-head: #3b4a6b;  /* ustun sarlavhasi */
+  --color-lid-name: #1f2a44;     /* lid kartochkasidagi ism */
+  --color-lid-stale: #fca5a5;    /* 25 kundan ortiq turib qolgan lid */
+  --color-trial: #0369a1;        /* «Sinov darsiga qo'shish» tugmasi */
+  --color-seg-line: #c9d3ea;     /* davr tanlash tugmasi chegarasi */
+  --color-seg-bg: #f6f8fd;
+  --color-chart-green: #10b981;  /* yashil ustun */
+
+  --radius-kanban: 10px;
+
+  --shadow-lid: 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-kpi-hover: 0 8px 20px rgb(15 23 42 / 0.08);
+
+  --text-dash: 14px;             /* panel sarlavhasi */
+  --text-kpi-sm: 16px;           /* uzun qiymatli ko'rsatkich (summa) */
+  --text-kpi-debt: 20px;         /* qarzdorlik summasi */
+
+  --spacing-kanban: 250px;       /* voronka ustuni kengligi */
+  --spacing-kanban-max: calc(100vh - 200px);
+  --spacing-lid-search: 230px;   /* lid qidiruv maydoni */
+  --spacing-spark: 34px;         /* kichik grafik balandligi */
+  --spacing-bar: 9px;            /* ustunli ro'yxat chizig'i */
+  --spacing-bar-index: 22px;
+  --spacing-bar-value: 40px;
+
+  --ease-css: ease;
+}
+/* Ko'rsatkich ikonkasi rangi kartaning o'zida (--kpi-c) beriladi */
+@theme inline {
+  --color-kpi-ico: var(--kpi-c);
+  --shadow-kpi-ico: 0 4px 10px -4px var(--kpi-c);
+}

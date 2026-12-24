@@ -4,4 +4,6 @@ export * from './finance';
 export * from './marketing';
 export * from './study';
 export * from './tech';
+export * from './sales';
+export { DashboardPage } from './dashboard';
 export { NotFoundPage } from './app/not-found/NotFoundPage';

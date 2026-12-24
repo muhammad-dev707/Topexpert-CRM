@@ -99,6 +99,22 @@ export interface Role extends BaseRecord {
   department?: string;
 }
 
+// Sotuv bo'limi: lid va uning bo'limi (voronka bosqichi)
+export interface Lid extends BaseRecord {
+  name: string;
+  phone?: string;
+  stageId?: number;
+  directionId?: number | null;
+  assigneeId?: number;
+  createdAt?: string;
+  stageChangedAt?: string;
+}
+
+export interface Stage extends BaseRecord {
+  name: string;
+  order: number;
+}
+
 // Mahalliy kesh (legacy/core.js dagi S.data)
 export interface DataCache {
   teachers: Teacher[];
@@ -115,5 +131,7 @@ export interface DataCache {
   courses: Named[];
   smsTemplates: SmsTemplate[];
   roles?: Role[];
+  lids: Lid[];
+  stages: Stage[];
   [col: string]: BaseRecord[] | undefined;
 }
