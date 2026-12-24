@@ -493,10 +493,13 @@ if (IMPORT_TOKEN && TT_STORE.setting('students_import_token') !== IMPORT_TOKEN) 
 }, 3000);
 
 // Filiallar: nomlari asosiy bazadagi sozlamalarda (center — asosiy, branches — qo'shilganlar)
-const brId = name => crypto.createHash('sha1').update(String(name).trim().toLowerCase()).digest('hex').slice(0, 12);
+// Filial id'si nomidan olinadi; nomi o'zgartirilganda eski id saqlanadi (branchIds: yangi nom -> id)
+const brHash = name => crypto.createHash('sha1').update(String(name).trim().toLowerCase()).digest('hex').slice(0, 12);
+const brId = (name, st = mainSettings() || {}) => (st.branchIds || {})[String(name).trim().toLowerCase()] || brHash(name);
 const mainSettings = () => inMain(() => { const r = q.list.all('settings', 0)[0]; return r ? row(r) : null; });
+const updMainSettings = fn => inMain(() => { const r = q.list.all('settings', 0)[0]; const d = r ? JSON.parse(r.data) : {}; fn(d); if (r) q.upd.run(JSON.stringify(d), 'settings', r.id); else create('settings', d); });
 const branchNames = () => { const st = mainSettings() || {}; const main = String(st.center || 'Tashkent Topexpert Technikum').trim(); return [...new Set((st.branches || []).map(x => String(x || '').trim()).filter(x => x && x.toLowerCase() !== main.toLowerCase()))]; };
-const branchInfo = id => { const st = mainSettings() || {}; const list = [{ id: '', name: String(st.center || 'Tashkent Topexpert Technikum').trim(), main: true }, ...branchNames().map(n => ({ id: brId(n), name: n }))]; const c = list.find(b => b.id === (id || '')) || list[0]; return { current: c, list }; };
+const branchInfo = id => { const st = mainSettings() || {}; const list = [{ id: '', name: String(st.center || 'Tashkent Topexpert Technikum').trim(), main: true }, ...branchNames().map(n => ({ id: brId(n, st), name: n }))]; const c = list.find(b => b.id === (id || '')) || list[0]; return { current: c, list }; };
 // Yangi filial bazasiga asosiy bazadan faqat sozlamalar ko'chiriladi (ma'lumotlar — bo'sh)
 const BRANCH_COPY = ['settings', 'roles', 'paymentTypes', 'expenseCategories', 'bonusTypes', 'stages', 'holidays', 'discountCategories', 'reasons', 'coinReasons', 'smsTemplates', 'salaryTariffs'];
 const BR = new Map();
@@ -574,7 +577,7 @@ async function handle(req, res) {
       }
       const user = userOf(req);
       if (!user) return send(res, 401, { error: 'Kirish talab qilinadi' });
-      if (parts[0] === 'me') { const b = user.b ? (i => ({ current: i.current, list: [i.current] }))(branchInfo(user.b)) : branchInfo(parseCookies(req).br); return send(res, 200, { ...user, avatar: getRec(user.isTeacher ? 'teachers' : 'workers', user.id)?.avatar || '', branch: b.current, branches: b.list }); }
+      if (parts[0] === 'me') { const b = user.b ? (i => ({ current: i.current, list: [i.current] }))(branchInfo(user.b)) : branchInfo(parseCookies(req).br); return send(res, 200, { ...user, ceo: !user.b && isCeo(user), avatar: getRec(user.isTeacher ? 'teachers' : 'workers', user.id)?.avatar || '', branch: b.current, branches: b.list }); }
       if (parts[0] === 'branch' && req.method === 'POST') {
         if (user.isTeacher || user.b) return send(res, 403, { error: "Filialni almashtirishga ruxsatingiz yo'q" });
         const { id } = await readBody(req); const b = branchInfo(id);
@@ -590,6 +593,36 @@ async function handle(req, res) {
         const r = q.list.all('settings', 0)[0];
         if (r) { const d = JSON.parse(r.data); d.branches = [...(d.branches || []), name]; q.upd.run(JSON.stringify(d), 'settings', r.id); } else create('settings', { branches: [name] });
         return send(res, 200, { branches: branchInfo().list });
+      }
+      // Filial nomini o'zgartirish va o'chirish — faqat asosiy filial CEO'si
+      if (parts[0] === 'branches' && parts[1] && (req.method === 'PUT' || req.method === 'DELETE')) {
+        if (!isCeo(user) || user.b) return send(res, 403, { error: "Filialni faqat asosiy filial CEO'si o'zgartiradi" });
+        const id = parts[1], body = await readBody(req);
+        const b = branchInfo().list.find(x => x.id === id && !x.main); if (!b) return send(res, 404, { error: 'Filial topilmadi' });
+        const lc = x => String(x).trim().toLowerCase();
+        if (req.method === 'PUT') {
+          const name = String(body.name || '').trim().replace(/\s+/g, ' ');
+          if (name.length < 2) return send(res, 400, { error: 'Filial nomini kiriting' });
+          if (branchInfo().list.some(x => x.id !== id && lc(x.name) === lc(name))) return send(res, 400, { error: 'Bunday filial allaqachon bor' });
+          const old = b.name;
+          updMainSettings(d => { d.branches = (d.branches || []).map(x => lc(x) === lc(old) ? name : x); const m = { ...(d.branchIds || {}) }; delete m[lc(old)]; m[lc(name)] = id; d.branchIds = m; });
+          // xodim/o'qituvchi/o'quvchilarning «Filial» maydoni ham yangilanadi
+          const reName = c => c.db.prepare("UPDATE records SET data = json_set(data, '$.branch', ?) WHERE json_extract(data, '$.branch') = ?").run(name, old);
+          reName(CTX.main);
+          const bc = BR_OPEN(id);
+          if (bc) { bc.name = name; reName(bc); ALS.run(bc, () => { const r = q.list.all('settings', 0)[0]; if (r) { const d = JSON.parse(r.data); d.center = name; q.upd.run(JSON.stringify(d), 'settings', r.id); } }); }
+          return send(res, 200, { branches: branchInfo().list });
+        }
+        // o'chirish: nomini to'liq yozib tasdiqlash shart; baza o'chirilmaydi — «deleted-branches» papkasiga ko'chiriladi
+        if (lc(body.confirm || '') !== lc(b.name)) return send(res, 400, { error: "Tasdiqlash uchun filial nomini to'liq yozing" });
+        updMainSettings(d => { d.branches = (d.branches || []).filter(x => lc(x) !== lc(b.name)); if (d.branchIds) { const m = { ...d.branchIds }; delete m[lc(b.name)]; d.branchIds = m; } });
+        const bc = BR.get(id); if (bc) { try { bc.db.close(); } catch {} BR.delete(id); }
+        const dir = path.join(DATA_DIR, 'deleted-branches'); fs.mkdirSync(dir, { recursive: true });
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        for (const ext of ['', '-wal', '-shm']) { const p = path.join(DATA_DIR, 'branch-' + id + '.db' + ext); if (fs.existsSync(p)) fs.renameSync(p, path.join(dir, 'branch-' + id + '-' + stamp + '.db' + ext)); }
+        console.log("Filial o'chirildi (baza deleted-branches papkasida):", b.name);
+        const brc = parseCookies(req).br === id;
+        return send(res, 200, { branches: branchInfo().list, left: brc }, brc ? { 'Set-Cookie': BR_COOKIE('', 0) } : {});
       }
       if (cur().TT.matches(parts)) return await cur().TT.handle(req, res, parts, url, user, { send, readBody });
       payOf(cur()).tick(); // har oy avtomatik hisob (soatiga ko'pi bilan bir marta tekshiriladi)

@@ -156,18 +156,30 @@ function shell() {
 function branchModal() {
   const curId = S.user.branch?.id || '';
   const bl = () => S.user.branches || branchList().map((name, i) => ({ id: i ? null : '', name, main: !i }));
-  const list = () => bl().map(b => { const on = b.id === curId; return `<button type="button" class="br-row br-go ${on ? 'on' : ''}" data-br="${esc(b.id ?? '')}" ${on || b.id == null ? 'disabled' : ''} title="${on ? 'Hozir shu filialdasiz' : 'Shu filialga o\'tish'}"><span class="br-ico">${ico('building')}</span><b>${esc(b.name)}</b>${b.main ? '<span class="badge pri">Asosiy</span>' : ''}${on ? '<span class="badge ok">Hozir ochiq</span>' : '<span class="br-arrow">O\'tish →</span>'}</button>`; }).join('');
+  const manage = !!S.user.ceo && !S.user.b; // nomini o'zgartirish va o'chirish — faqat asosiy filial CEO'si
+  const list = () => bl().map(b => { const on = b.id === curId; return `<div class="br-item"><button type="button" class="br-row br-go ${on ? 'on' : ''}" data-br="${esc(b.id ?? '')}" ${on || b.id == null ? 'disabled' : ''} title="${on ? 'Hozir shu filialdasiz' : 'Shu filialga o\'tish'}"><span class="br-ico">${ico('building')}</span><b>${esc(b.name)}</b>${b.main ? '<span class="badge pri">Asosiy</span>' : ''}${on ? '<span class="badge ok">Hozir ochiq</span>' : '<span class="br-arrow">O\'tish →</span>'}</button>${manage && !b.main && b.id ? `<div class="br-act"><button type="button" class="icon-btn" data-bre="${esc(b.id)}" title="Nomini o'zgartirish" aria-label="«${esc(b.name)}» nomini o'zgartirish">${ico('edit')}</button><button type="button" class="icon-btn br-del" data-brd="${esc(b.id)}" title="Filialni o'chirish" aria-label="«${esc(b.name)}» filialini o'chirish">${ico('trash')}</button></div>` : ''}</div>`; }).join('');
+  const nameOfBr = id => bl().find(b => b.id === id)?.name || '';
+  const after = (ov, r, reload) => { S.user.branches = r.branches; if (reload) { location.hash = '#/'; location.reload(); return; } ov.querySelector('.br-list').innerHTML = list(); ov._bind(); };
+  const rename = (ov, id) => { const old = nameOfBr(id);
+    modal({ title: "Filial nomini o'zgartirish", size: 'sm', okText: 'Saqlash', body: `<div class="fld"><label for="bren">Filial nomi *</label><input id="bren" value="${esc(old)}" autocomplete="off"></div>`,
+      onMount: m => { const i = m.querySelector('#bren'); i.select(); i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); m.querySelector('[data-ok]').click(); } }); },
+      onOk: async m => { const name = m.querySelector('#bren').value.trim().replace(/\s+/g, ' '); if (!name) throw new Error('Filial nomini kiriting'); if (name === old) return;
+        const r = await api('/api/branches/' + id, 'PUT', { name }); toast(`Filial nomi «${name}» ga o'zgartirildi`, 'ok'); after(ov, r, id === curId); } }); };
+  const remove = (ov, id) => { const nm = nameOfBr(id);
+    modal({ title: "Filialni o'chirish", size: 'sm', okText: "O'chirish", body: `<p style="margin:0 0 10px">«<b>${esc(nm)}</b>» filiali va uning barcha ma'lumotlari (o'quvchilar, guruhlar, to'lovlar, xodimlar) ro'yxatdan olib tashlanadi. Shu filial xodimlari tizimga kira olmaydi.</p><p class="muted" style="margin:0 0 10px;font-size:13px">Ma'lumotlar bazasi serverdagi zaxira papkasida saqlanib qoladi.</p><div class="fld"><label for="brdc">Tasdiqlash uchun filial nomini yozing: <b>${esc(nm)}</b></label><input id="brdc" autocomplete="off"></div>`,
+      onMount: m => { const ok = m.querySelector('[data-ok]'); ok.classList.add('danger'); ok.disabled = true; m.querySelector('#brdc').oninput = e => { ok.disabled = e.target.value.trim().toLowerCase() !== nm.toLowerCase(); }; },
+      onOk: async m => { const r = await api('/api/branches/' + id, 'DELETE', { confirm: m.querySelector('#brdc').value.trim() }); toast(`«${nm}» filiali o'chirildi`, 'ok'); after(ov, r, r.left || id === curId); } }); };
   const go = async id => { try { await api('/api/branch', 'POST', { id }); toast('Filialga o\'tilmoqda…', 'ok'); location.hash = '#/'; location.reload(); } catch (e) { toast(e.message, 'err'); } };
   if (S.user.b) return modal({ title: 'Filial', size: 'sm', okText: 'Yopish', body: `<div class="br-list">${list()}</div><p class="muted" style="margin:10px 0 0;font-size:13px">Siz shu filial xodimisiz — boshqa filialga o'tish mumkin emas.</p>`, onOk: () => {} });
   modal({ title: 'Filiallar', size: 'sm', okText: "Filial qo'shish",
     body: `<p class="muted" style="margin:0 0 10px;font-size:13px">Har bir filial — alohida ma'lumotlar bazasi. Filialni bosib, unga o'ting.</p><div class="br-list">${list()}</div><div class="fld" style="margin-top:14px"><label for="brn">Yangi filial nomi *</label><input id="brn" placeholder="Masalan: Chilonzor filiali" autocomplete="off"></div>`,
-    onMount: ov => { const bind = () => ov.querySelectorAll('[data-br]').forEach(b => b.onclick = () => go(b.dataset.br)); bind(); ov._bind = bind; const i = ov.querySelector('#brn'); i.focus(); i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ov.querySelector('[data-ok]').click(); } }); },
+    onMount: ov => { const bind = () => { ov.querySelectorAll('[data-br]').forEach(b => b.onclick = () => go(b.dataset.br)); ov.querySelectorAll('[data-bre]').forEach(b => b.onclick = () => rename(ov, b.dataset.bre)); ov.querySelectorAll('[data-brd]').forEach(b => b.onclick = () => remove(ov, b.dataset.brd)); }; bind(); ov._bind = bind; const i = ov.querySelector('#brn'); i.focus(); i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ov.querySelector('[data-ok]').click(); } }); },
     onOk: async ov => {
       const name = ov.querySelector('#brn').value.trim().replace(/\s+/g, ' ');
       if (!name) throw new Error('Filial nomini kiriting');
       if (branchList().some(b => b.toLowerCase() === name.toLowerCase())) throw new Error('Bunday filial allaqachon bor');
       const r = await api('/api/branches', 'POST', { name }); S.user.branches = r.branches;
-      toast(`«${name}» filiali qo'shildi`, 'ok');
+      toast(`«${name}» filiali qo'shildi`, 'ok'); ov.querySelector('.br-list').innerHTML = list(); ov._bind(); ov.querySelector('#brn').value = ''; return false;
     } });
 }
 
