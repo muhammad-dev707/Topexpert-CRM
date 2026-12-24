@@ -184,3 +184,48 @@
 
   --breakpoint-fin-narrow: 701px;   /* eski @media(max-width:700px) — 700px ham kiradi */
 }
+
+/* Boshqaruv hisobotlari, xodimlar davomati, arxiv, market, profil, moliya jadvali (Google) */
+@theme {
+  --color-chart-in: #10b981;     /* kirim / sifatli lid / yashil ustun */
+  --color-chart-out: #ef4444;    /* chiqim / past to'ldirilganlik */
+  --color-chart-mid: #f59e0b;    /* o'rtacha to'ldirilganlik */
+  --color-prof-from: #eef2ff;    /* profil kartasi foni */
+  --color-prof-to: #7c3aed;      /* profil rasmi foni (ikkinchi rang) */
+  --color-str-1: #ef4444;        /* parol kuchi: zaif */
+  --color-str-2: #f59e0b;
+  --color-str-3: #3b82f6;
+  --color-str-4: #16a34a;
+  --color-sheet-head: #eef2fb;   /* jadval sarlavha qatori */
+  --color-sheet-col: #f3f5f9;    /* jadval ustun chizig'i */
+  --color-sheet-warn: #fffbeb;   /* oxirgi yangilashda xato */
+  --color-sheet-warn-line: #f59e0b;
+  --color-sheet-warn-ico: #d97706;
+  --color-expelled: #b91c1c;     /* «Chetlashgan» holati matni */
+
+  --radius-dot: 3px;             /* grafik izohidagi rang kvadrati */
+  --radius-pill: 999px;
+
+  --shadow-avatar: 0 6px 18px rgba(79, 70, 229, .25);
+  --shadow-cam: 0 2px 6px rgba(0, 0, 0, .2);
+
+  --text-kpi-md: 20px;           /* moliya jadvali ko'rsatkichi */
+  --text-avatar: 26px;           /* profil rasmidagi bosh harflar */
+  --text-prof-name: 19px;
+  --text-prof-h: 15px;           /* profil kartasi sarlavhasi */
+
+  --spacing-bar-n: 22px;         /* gorizontal grafik: tartib raqami ustuni */
+  --spacing-bar-v: 40px;         /* gorizontal grafik: qiymat ustuni */
+  --spacing-chart: 180px;        /* ustunli grafik balandligi */
+  --spacing-progress: 70px;      /* jarayon chizig'ining eng kichik kengligi */
+  --spacing-market-ico: 38px;
+  --spacing-avatar: 72px;
+  --spacing-prof: 1040px;        /* profil sahifasi eng katta kengligi */
+  --spacing-sheet-n: 38px;       /* jadval qator raqami ustuni */
+  --spacing-sheet-cell: 420px;   /* jadval katagining eng katta kengligi */
+  --spacing-sheet-search: 320px;
+  --spacing-sheet-h: calc(100vh - 230px); /* jadval oynasi balandligi */
+  --spacing-sheet-h-sm: 70vh;
+  --breakpoint-prof: 861px;      /* profil kartalari bir ustunga tushadi: eski max-width:860px (860 ham kiradi) */
+  --breakpoint-sheet: 701px;     /* moliya jadvali: eski max-width:700px (700 ham kiradi) */
+}

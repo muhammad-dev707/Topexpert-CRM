@@ -59,14 +59,25 @@ export { smsModal } from '@/features/marketing/sms/send/SmsSendModal';
 export const viewFile = legacyViewFile as unknown as (file: FileRef | null | undefined, title: string, fallbackName?: string) => Promise<void>;
 
 // Moliya bo'limi ishlatadigan eski yordamchilar: server amallari, to'lov oynasi (legacy/actions.js — boshqa bo'lim bilan umumiy)
-import { op as legacyOp, esc as legacyEsc, som as legacySom, addDays as legacyAddDays, inRange as legacyInRange, MONTHS as legacyMonths } from '../legacy/core.js';
+import { op as legacyOp } from '../legacy/core.js';
 import { payModal as legacyPayModal, revertPayment as legacyRevertPayment } from '../legacy/actions.js';
 
 export const op = legacyOp as unknown as <T = { changed?: Record<string, BaseRecord[]>; count?: number }>(name: string, body: Record<string, unknown>) => Promise<T>;
-export const esc = legacyEsc as unknown as (s: unknown) => string;
-export const som = legacySom as unknown as (n: unknown) => string;
-export const addDays = legacyAddDays as unknown as (d: string, n: number) => string;
-export const inRange = legacyInRange as unknown as (d: unknown, from: string, to: string) => boolean;
-export const MONTHS = legacyMonths as unknown as string[];
 export const payModal = legacyPayModal as unknown as (opts?: { studentId?: number; groupId?: number; after?: () => unknown }) => void;
 export const revertPayment = legacyRevertPayment as unknown as (p: BaseRecord) => Promise<void>;
+
+// Hisobotlar, arxiv, profil va moliya jadvali uchun (legacy/core.js) — core.js ko'chirilganda almashtiriladi
+const R = core as unknown as {
+  esc(s: unknown): string;
+  som(n: unknown): string;
+  inRange(d: unknown, from?: string, to?: string): boolean;
+  addDays(d: string, n: number): string;
+  MONTHS: string[];
+  groupPrice(g: unknown): number;
+  load(): Promise<void>;
+  loadArchive(): Promise<void>;
+  setHeaderAvatar(): void;
+};
+export const { esc, som, inRange, addDays, MONTHS, groupPrice, load, loadArchive, setHeaderAvatar } = R;
+// Arxivlangan yozuvlar keshi (loadArchive() to'ldiradi)
+export const archived = () => (core as unknown as { S: { arch: DataCache | null } }).S.arch;

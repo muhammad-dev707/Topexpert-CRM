@@ -1,0 +1,51 @@
+// Vazifalar: bajarilmaganlari va muddati bo'yicha; belgilash, tahrirlash, arxivga o'tkazish
+import { archive, by, fdate, nameOf, save, store, todayISO } from '@/shared/legacy';
+import { useRefresh } from '@/shared/lib/useRefresh';
+import { Badge } from '@/shared/ui/Badge';
+import { Button } from '@/shared/ui/Button';
+import { Card } from '@/shared/ui/Card';
+import { editModal } from '@/shared/ui/form/EditModal';
+import type { FieldDef } from '@/shared/ui/form/fields';
+import { PageHead } from '@/shared/ui/PageHead';
+
+type Task = { id: number; title: string; note?: string; due?: string; assigneeId?: number; done?: boolean };
+
+const fields: FieldDef[] = [
+  { key: 'title', label: 'Nomi', required: true },
+  { key: 'note', label: 'Izoh', type: 'textarea' },
+  { key: 'due', label: 'Topshirish muddati', type: 'date' },
+  { key: 'assigneeId', label: "Mas'ul xodim", type: 'select', ref: 'workers', refLabel: 'fullname' },
+];
+
+export function TasksPage() {
+  const refresh = useRefresh();
+  const list = ((store.data.tasks || []) as unknown as Task[]).slice().sort((a, b) => Number(a.done) - Number(b.done) || String(a.due).localeCompare(String(b.due)));
+  const add = () => editModal({ col: 'tasks', title: 'Yangi vazifa', fields, rec: { assigneeId: store.user?.id, done: false }, after: refresh });
+  const edit = (id: number) => editModal({ col: 'tasks', fields, rec: by('tasks', id) as Record<string, unknown>, after: refresh });
+  const remove = async (id: number) => { await archive('tasks', id); refresh(); };
+  const toggle = async (t: Task, done: boolean) => { await save('tasks', { ...by('tasks', t.id), done }); refresh(); };
+  return (
+    <>
+      <PageHead title="Vazifalar">
+        <Button variant="primary" icon="plus" onClick={add}>Yangi vazifa</Button>
+      </PageHead>
+      <Card>
+        {list.length ? list.map(t => (
+          <div key={t.id} className="flex items-center gap-3 border-b border-line px-1 py-3">
+            <input type="checkbox" checked={!!t.done} onChange={e => toggle(t, e.target.checked)} />
+            <div className={`flex-1 ${t.done ? 'text-muted line-through' : ''}`}>
+              <b>{t.title}</b>
+              <br />
+              <small className="text-muted">
+                {`${nameOf('workers', t.assigneeId, 'fullname')} · muddat: ${fdate(t.due)} `}
+                {!t.done && (t.due as string) < todayISO() && <Badge tone="bad">Muddati o'tgan</Badge>}
+              </small>
+            </div>
+            <Button size="sm" icon="edit" onClick={() => edit(t.id)} />
+            <Button size="sm" icon="trash" onClick={() => remove(t.id)} />
+          </div>
+        )) : <div className="p-6.5 text-center text-bad">Vazifalar yo'q</div>}
+      </Card>
+    </>
+  );
+}

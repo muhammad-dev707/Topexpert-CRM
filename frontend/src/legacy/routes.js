@@ -7,9 +7,7 @@ import { schedule } from './schedule.js';
 import { certificates } from './certificates.js';
 import { contractTemplatePage } from './contracts.js';
 import * as P from '@/features/pages';
-import * as R from './reports.js';
-import * as M from './misc.js';
-import { gsheetFinance } from './gsheet.js';
+import { ARCH_ITEMS } from '@/features/tech/archive/archiveConfig';
 // React'ga ko'chirilgan sahifalar
 import { reactPage } from '@/shared/lib/reactPage';
 import { NotFoundPage } from '@/features/app/not-found/NotFoundPage';
@@ -48,7 +46,7 @@ export const NAV = [
     { title: "O'quv sozlamalari", items: [['Daraja testi', '/settings/level-test'], ['Ballar & Tangalar', '/settings/coins'], ['Imtihon shablonlar', '/settings/exam-templates'], ['Modullar', '/settings/modules'], ["Lug'atlar", '/settings/vocab'], ['Kutubxona', '/settings/library']] },
     { title: 'Formalar va chat', items: [['Oddiy forma', '/settings/forms-simple'], ["O'qituvchi formasi", '/settings/forms-teacher'], ['Xodim formalari', '/settings/forms-worker'], ['Chat sozlamalari', '/settings/chat']] },
     { title: 'Integratsiya va botlar', items: [['Billing', '/billing'], ['Integratsiya', '/settings/integration'], ['Student app', '/settings/student-app'], ['Bot: ota-ona', '/settings/bot'], ['Bot: hisobot xodimlar', '/settings/bot-report'], ["Bot: ko'rishlar", '/settings/bot-permission']] },
-    { title: 'Arxiv', items: M.ARCH_ITEMS.map(([l, k]) => [l, '/archive/' + k]) },
+    { title: 'Arxiv', items: ARCH_ITEMS.map(([l, k]) => [l, '/archive/' + k]) },
     { title: 'Market', items: [['Market', '/market']] },
   ] },
 ];
@@ -58,17 +56,17 @@ export const routes = {
   '/students': students, '/students/:id': studentDetail,
   '/directions': directions, '/schedule': timetable, '/timetable': timetable, '/schedule-old': schedule, '/certificates': certificates, '/certificates/:filter': certificates, '/settings/contract': contractTemplatePage, '/groups': groups, '/groups/:id': groupDetail,
   '/teachers': reactPage(TeachersPage), '/teachers/:id': reactPage(TeacherDetailPage),
-  '/finance/dashboard': reactPage(Fin.FinanceDashboard), '/finance/sheet': gsheetFinance, '/finance/contracts-dash': reactPage(Fin.ContractsDashboard), '/finance/online': reactPage(Fin.OnlinePayments), '/finance/kassa': reactPage(Fin.Kassa), '/finance/payments': reactPage(Fin.Payments), '/finance/incomes': reactPage(Fin.Incomes), '/finance/expenses': reactPage(Fin.Expenses), '/finance/salaries': reactPage(Fin.Salaries), '/finance/debtors': reactPage(Fin.Debtors), '/finance/kpi': reactPage(Fin.Kpi), '/finance/bonus': reactPage(Fin.BonusFine),
+  '/finance/dashboard': reactPage(Fin.FinanceDashboard), '/finance/sheet': reactPage(P.FinanceSheetPage), '/finance/contracts-dash': reactPage(Fin.ContractsDashboard), '/finance/online': reactPage(Fin.OnlinePayments), '/finance/kassa': reactPage(Fin.Kassa), '/finance/payments': reactPage(Fin.Payments), '/finance/incomes': reactPage(Fin.Incomes), '/finance/expenses': reactPage(Fin.Expenses), '/finance/salaries': reactPage(Fin.Salaries), '/finance/debtors': reactPage(Fin.Debtors), '/finance/kpi': reactPage(Fin.Kpi), '/finance/bonus': reactPage(Fin.BonusFine),
   '/settings/general': reactPage(P.GeneralSettingsPage), '/settings/roles': reactPage(P.RolesPage), '/settings/workers': reactPage(P.WorkersPage), '/settings/rooms': reactPage(P.RoomsPage), '/settings/holidays': reactPage(P.HolidaysPage), '/settings/print': reactPage(P.PrintSettingsPage), '/settings/payment-types': reactPage(P.PaymentTypesPage), '/settings/reasons': reactPage(P.ReasonsPage), '/settings/tags': reactPage(P.TagsPage), '/settings/discount-categories': reactPage(P.DiscountCategoriesPage),
   '/settings/courses': reactPage(P.CoursesPage), '/settings/level-test': reactPage(P.LevelTestPage), '/settings/coins': reactPage(P.CoinsPage), '/settings/exam-templates': reactPage(P.ExamTemplatesPage), '/settings/modules': reactPage(P.ModulesPage), '/settings/vocab': reactPage(P.VocabPage), '/settings/library': reactPage(P.LibraryPage),
   '/settings/buy-sms': reactPage(P.BuySmsPage), '/settings/sms-templates': reactPage(P.SmsTemplatesPage), '/settings/auto-sms': reactPage(P.AutoSmsPage), '/settings/chat': reactPage(P.ChatSettingsPage),
   '/settings/forms-simple': reactPage(P.SimpleFormsPage), '/settings/forms-lid': reactPage(P.LidFormsPage), '/settings/forms-teacher': reactPage(P.TeacherFormsPage), '/settings/forms-worker': reactPage(P.WorkerFormsPage), '/settings/referral': reactPage(P.ReferralPage),
   '/billing': reactPage(P.BillingPage), '/settings/integration': reactPage(P.IntegrationPage), '/settings/news': reactPage(P.NewsPage), '/settings/events': reactPage(P.EventsPage), '/settings/student-app': reactPage(P.StudentAppPage), '/settings/bot': reactPage(P.BotSettingsPage), '/settings/bot-report': reactPage(P.BotReportPage), '/settings/bot-permission': reactPage(P.BotPermissionPage),
-  '/reports/cashflow': R.cashflow, '/reports/salary-share': R.salaryShare, '/reports/expense-analysis': R.expenseAnalysis, '/reports/income-analysis': R.incomeAnalysis, '/reports/discounts': R.discountReport, '/reports/course-income': R.courseIncome,
-  '/reports/scores': R.scoreReport, '/reports/attendance': R.attendanceReport, '/reports/risky': R.riskyStudents, '/reports/leavers': R.leavers, '/reports/retention': R.retention, '/reports/exams': R.examReport, '/reports/coins': R.coinsReport,
-  '/reports/lids': R.lidReport, '/reports/lost-lids': R.lostLids, '/reports/seasonal': R.seasonal, '/reports/lid-forms': R.lidForms,
-  '/reports/teacher-rating': R.teacherRating, '/reports/teacher-efficiency': R.teacherEfficiency, '/reports/attendance-quality': R.attendanceQuality, '/reports/group-relevance': R.groupRelevance, '/reports/exam-quality': R.examQuality,
-  '/reports/sms': R.smsList, '/reports/calls': R.calls, '/reports/telegram': R.telegramActivity, '/reports/student-app': R.studentAppActivity, '/reports/suggestions': R.suggestions,
-  '/reports/worker-activity': R.workerActivity, '/reports/worker-time': R.workerTime, '/reports/tasks-completion': R.tasksCompletion,
-  '/worker-attendance': M.workerAttendance, '/archive/:kind': M.archivePage, '/market': M.market, '/tasks': M.tasks, '/notifications': M.notifications, '/feedback': M.feedbackPage, '/profile': M.profile, '/404': reactPage(NotFoundPage),
+  '/reports/cashflow': reactPage(P.CashflowReport), '/reports/salary-share': reactPage(P.SalaryShareReport), '/reports/expense-analysis': reactPage(P.ExpenseAnalysisReport), '/reports/income-analysis': reactPage(P.IncomeAnalysisReport), '/reports/discounts': reactPage(P.DiscountsReport), '/reports/course-income': reactPage(P.CourseIncomeReport),
+  '/reports/scores': reactPage(P.ScoresReport), '/reports/attendance': reactPage(P.AttendanceReport), '/reports/risky': reactPage(P.RiskyReport), '/reports/leavers': reactPage(P.LeaversReport), '/reports/retention': reactPage(P.RetentionReport), '/reports/exams': reactPage(P.ExamsReport), '/reports/coins': reactPage(P.CoinsReport),
+  '/reports/lids': reactPage(P.LidsReport), '/reports/lost-lids': reactPage(P.LostLidsReport), '/reports/seasonal': reactPage(P.SeasonalReport), '/reports/lid-forms': reactPage(P.LidFormsReport),
+  '/reports/teacher-rating': reactPage(P.TeacherRatingReport), '/reports/teacher-efficiency': reactPage(P.TeacherEfficiencyReport), '/reports/attendance-quality': reactPage(P.AttendanceQualityReport), '/reports/group-relevance': reactPage(P.GroupRelevanceReport), '/reports/exam-quality': reactPage(P.ExamQualityReport),
+  '/reports/sms': reactPage(P.SmsReport), '/reports/calls': reactPage(P.CallsReport), '/reports/telegram': reactPage(P.TelegramReport), '/reports/student-app': reactPage(P.StudentAppReport), '/reports/suggestions': reactPage(P.SuggestionsReport),
+  '/reports/worker-activity': reactPage(P.WorkerActivityReport), '/reports/worker-time': reactPage(P.WorkerTimeReport), '/reports/tasks-completion': reactPage(P.TasksCompletionReport),
+  '/worker-attendance': reactPage(P.WorkerAttendancePage), '/archive/:kind': reactPage(P.ArchivePage), '/market': reactPage(P.MarketPage), '/tasks': reactPage(P.TasksPage), '/notifications': reactPage(P.NotificationsPage), '/feedback': reactPage(P.FeedbackPage), '/profile': reactPage(P.ProfilePage), '/404': reactPage(NotFoundPage),
 };
