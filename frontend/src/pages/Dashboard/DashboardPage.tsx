@@ -23,6 +23,8 @@ export function DashboardPage() {
     <>
       <PeriodBar period={p} range={[from, to]} onChange={change} />
       <div className="grid grid-cols-[repeat(auto-fill,minmax(var(--spacing-kpi),1fr))] gap-3.5">
+        <KpiCard label="Jami o'quvchilar" value={s.studentTotal} icon="users" color="#2563eb" href="/students" extra={<Sparkline vals={dayVals(s.newS)} color="#2563eb" />} />
+        <KpiCard label="Yangi o'quvchilar" value={s.newS.length} icon="userPlus" color="#0891b2" href="/students" extra={<Sparkline vals={dayVals(s.newS)} color="#0891b2" />} />
         <KpiCard label="Faol o'quvchilar" value={s.stat["O'qimoqda"] || 0} icon="grad" color="#3b82f6" href="/students" extra={<Sparkline vals={dayVals(s.newS)} color="#ef4444" />} />
         <KpiCard label="Sinovdagi o'quvchilar" value={s.stat['Sinov darsida'] || 0} icon="userPlus" color="#6366f1" href="/students" extra={<Sparkline vals={dayVals(s.newS)} color="#10b981" />} />
         <KpiCard label="Akademik ta'tildagilar" value={s.stat["Akademik ta'til"] || 0} icon="calClock" color="#0ea5e9" href="/students" extra={<Sparkline vals={[0, 0, 1, 0]} />} />

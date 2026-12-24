@@ -74,7 +74,10 @@ export function dashboardStats(from: string, to: string) {
     paysSum: sum(pays, amount), incSum: sum(inc, amount), expSum: sum(exp, amount), salSum: sum(sal, amount),
     kirim: sum(pays, amount) + sum(inc, amount),
     chiqim: sum(exp, amount) + sum(sal, amount),
-    activated: activeEnr.filter(e => inRange(e.joinedAt, from, to)).length,
+    // guruhga qo'shilgan sana bo'lmasa — o'qish boshlangan sana yoki yozilish yaratilgan vaqt
+    activated: activeEnr.filter(e => inRange(e.joinedAt || e.startDate || e.createdAt, from, to)).length,
+    // barcha (arxivlanmagan) o'quvchilar — guruhga qo'shilmaganlari ham
+    studentTotal: list('students').length,
     activeEnr,
     groupCount: list('groups').length,
     courseG, courseS, teachTop,
