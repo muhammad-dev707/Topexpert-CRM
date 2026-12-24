@@ -1,0 +1,23 @@
+{
+  "name": "topex-backend",
+  "private": true,
+  "description": "Topex School CRM — backend (Node 22 + TypeScript + node:sqlite)",
+  "scripts": {
+    "build": "tsc -p .",
+    "typecheck": "tsc -p . --noEmit",
+    "start": "node dist/src/server.js",
+    "dev": "tsc -p . && node dist/src/server.js",
+    "test": "tsc -p . && node --test dist/test/",
+    "tt:import": "tsc -p . && node dist/scripts/tt-import.js",
+    "import:excel": "tsc -p . && node dist/src/import-excel.js",
+    "backup": "tsc -p . && node dist/scripts/backup-db.js",
+    "verify:import": "tsc -p . && node dist/scripts/verify-import.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}

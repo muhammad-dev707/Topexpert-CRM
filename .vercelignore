@@ -1,8 +1,0 @@
-# Vercel CLI deployiga kirmaydigan fayllar (snapshot/ va import/ ataylab kiradi)
-data/
-node_modules/
-.env
-.git
-.vercel
-docs/
-import/*.xlsx

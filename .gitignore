@@ -1,12 +1,16 @@
-data/
 node_modules/
 .env
 
-data/server.log
+# build natijalari (npm run build bilan qayta yaratiladi)
+backend/dist/
+frontend/dist/
+
+# lokal baza va log — gitga kirmaydi
+backend/data/
 
 # haqiqiy o'quvchi ma'lumotlari gitga kirmaydi (zipga alohida qo'shiladi)
-import/*.json
-.vercel
+backend/import/*.json
 
-# Vercel uchun lokal baza nusxasi — gitga kirmaydi
-snapshot/
+
+# eski Vercel baza nusxasi (ishlatilmaydi)
+backend/snapshot/

@@ -1,12 +1,19 @@
 {
   "name": "topex-school-crm",
   "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
   "scripts": {
-    "start": "node server.js",
-    "test": "node --test test/",
-    "tt:import": "node scripts/tt-import.js",
-    "setup": "node scripts/tt-import.js && node server.js",
-    "snapshot": "node -e \"const fs=require('fs');fs.mkdirSync('snapshot',{recursive:true});try{fs.unlinkSync('snapshot/app.db')}catch{};new (require('node:sqlite').DatabaseSync)('data/app.db').exec(\\\"VACUUM INTO 'snapshot/app.db'\\\")\""
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "start": "node backend/dist/src/server.js",
+    "dev:backend": "npm run dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
+    "test": "npm test -w backend",
+    "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend",
+    "tt:import": "npm run tt:import -w backend",
+    "setup": "npm run build && npm run tt:import && npm start"
   },
   "engines": {
     "node": "22.x"

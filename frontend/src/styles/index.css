@@ -1,0 +1,113 @@
+/* Uslublar kirish nuqtasi.
+   Qatlamlar tartibi: Tailwind mavzusi → eski sahifalar uslubi (style.css) → Tailwind utilitylari.
+   Shu tartib bilan yangi React + Tailwind sahifalar ustun turadi, eski sahifalar esa o'zgarmaydi.
+   Tailwind preflight ataylab ulanmagan: u eski sahifalarning ko'rinishini buzadi.
+   Hamma sahifa Tailwind'ga o'tgach style.css va bu qatlamlar olib tashlanadi. */
+@layer theme, legacy, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "./style.css" layer(legacy);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+/* Tailwind faqat yangi kodni ko'rib chiqadi (eski JS satrlaridagi klasslar utility bo'lib qolmasin) */
+@source "../features";
+@source "../shared";
+
+/* Loyiha ranglari — style.css dagi :root o'zgaruvchilaridan (yagona manba) */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-head: var(--head);
+  --color-primary: var(--primary);
+  --color-primary-d: var(--primary-d);
+  --color-primary-l: var(--primary-l);
+  --color-ok: var(--ok);
+  --color-ok-l: var(--ok-l);
+  --color-bad: var(--bad);
+  --color-bad-l: var(--bad-l);
+  --color-warn: var(--warn);
+  --color-warn-l: var(--warn-l);
+  --color-info: var(--info);
+  --color-info-l: var(--info-l);
+  --color-line: var(--line);
+  --radius-card: var(--r);
+  --shadow-card: var(--shadow);
+}
+
+/* Umumiy klasslarda (btn, tbl, badge, modal, forma) ishlatilgan qiymatlar — nom bilan */
+@theme {
+  --color-control: #334155;      /* tugma va maydon matni */
+  --color-subtle: #475569;       /* maydon yorlig'i, havola, belgi matni */
+  --color-ink: #252525;          /* jadval sarlavhasi, qiymat */
+  --color-tab-ink: #5b6475;      /* faol bo'lmagan tab */
+  --color-input-line: #d6dce6;   /* maydon chegarasi */
+  --color-row-line: #eff2f6;     /* jadval qatori chizig'i */
+  --color-row-hover: #fafbfe;
+  --color-chip: #eef1f6;         /* oddiy belgi foni */
+  --color-tag: #0f766e;
+  --color-tag-bg: #e8f7f0;
+  --color-tag-line: #bfe8d8;
+  --color-soft: #f8fafc;         /* +998, fayl tanlash foni */
+  --color-soft-2: #f1f5f9;       /* hujjat ko'rinishi foni */
+  --color-deep: #0f172a;         /* forma bo'limi sarlavhasi, bildirishnoma */
+  --color-overlay: rgb(15 23 42 / 0.45);
+  --color-file-line: #b8c4d8;
+  --color-file-current: #dbe3ef;
+  --color-file-remove: #fef2f2;
+  --color-hint: #64748b;
+  --color-faint: #94a3b8;        /* oynani yopish «×» belgisi */
+  --color-avatar-from: #fbbf24;
+  --color-avatar-to: #f87171;
+
+  --radius-control: 8px;
+  --radius-stat: 10px;
+  --radius-badge: 6px;
+  --radius-tag: 5px;
+  --radius-modal: 14px;
+  --radius-icon: 9px;            /* ikonka qutisi */
+
+  --shadow-modal: 0 20px 50px rgb(0 0 0 / 0.25);
+  --shadow-icon: 0 4px 10px -4px var(--primary); /* rangli ikonka qutisi */
+  --shadow-focus: 0 0 0 3px rgb(82 114 190 / 0.12);
+
+  --text-caption: 10.5px;        /* statistika yorlig'i */
+  --text-label: 11.5px;          /* jadval sarlavhasi, belgi, teg */
+  --text-small: 12px;            /* kichik tugma, izoh */
+  --text-field: 12.5px;          /* maydon yorlig'i */
+  --text-body: 13px;             /* tugma, ro'yxat matni */
+  --text-tab: 13.5px;
+  --text-section: 14.5px;        /* forma bo'limi */
+  --text-heading: 16px;          /* karta / oyna sarlavhasi */
+  --text-title: 18px;            /* sahifa sarlavhasi */
+  --text-stat: 19px;             /* statistika raqami */
+  --text-tiny: 11px;             /* fayl tanlash izohi */
+  --text-close: 22px;            /* oynani yopish «×» */
+  --text-kpi: 22px;              /* ko'rsatkich qiymati */
+  --text-price: 26px;            /* tarif narxi */
+  --text-hero: 30px;             /* katta raqam (SMS balansi) */
+  --text-h3: 1.17em;             /* brauzerning h3 o'lchami (eski sahifalardagi karta sarlavhalari) */
+  --text-display: 1.5em;         /* 404 kabi katta sarlavha (brauzerning h2 o'lchami) */
+
+  --container-modal-sm: 420px;
+  --container-modal: 560px;
+  --container-modal-lg: 860px;
+
+  --tracking-th: 0.02em;         /* jadval sarlavhasi */
+  --tracking-caption: 0.04em;    /* statistika yorlig'i */
+
+  --spacing-kv: 140px;           /* «yorliq — qiymat» ro'yxatidagi yorliq ustuni */
+  --spacing-stat: 150px;         /* statistika kartasining eng kichik kengligi */
+  --spacing-doc: 120px;          /* hujjat ko'rinishi balandligi */
+  --spacing-filter: 130px;       /* qidiruv/filtr maydonining eng kichik kengligi */
+  --spacing-btn-icon: 15px;      /* tugma ichidagi ikonka */
+  --spacing-swatch: 60px;        /* rang tanlash maydoni kengligi */
+  --spacing-file: 62px;          /* fayl tanlash maydoni balandligi */
+  --spacing-split: 340px;        /* ikki ustunli sahifaning chap ustuni */
+  --spacing-panel: 340px;        /* panel kartasining eng kichik kengligi */
+  --spacing-tile: 240px;         /* market / integratsiya kartasi */
+  --spacing-kpi: 200px;          /* ko'rsatkich kartasi */
+  --breakpoint-split: 700px;     /* ikki ustunli blok bir ustunga tushadigan kenglik */
+  --breakpoint-form: 760px;      /* forma bir ustunga tushadigan kenglik */
+  --breakpoint-wide: 1000px;     /* chap ustunli sahifa bir ustunga tushadigan kenglik */
+}
