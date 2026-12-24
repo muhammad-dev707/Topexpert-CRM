@@ -743,6 +743,8 @@ async function handle(req, res) {
       }
       if (parts[0] === 'password' && req.method === 'POST') {
         const body = await readBody(req); const { password } = body;
+        // o'qituvchi parolini o'zi o'zgartira olmaydi — faqat CEO (o'qituvchi kartasidagi «Kabinet» bo'limida)
+        if (user.isTeacher) return send(res, 403, { error: "Parolni faqat administrator o'zgartiradi" });
         if (body.self) return inHome(user, async () => { const col = user.isTeacher ? 'teachers' : 'workers'; return setPassword(col, user.id, password, true); });
         const { col, id } = body;
         if (!SECRET_COLS.has(col)) return send(res, 400, { error: 'Parol faqat xodim yoki o\'qituvchiga qo\'yiladi' });

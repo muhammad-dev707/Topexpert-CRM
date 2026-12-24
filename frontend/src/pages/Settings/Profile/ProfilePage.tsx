@@ -160,6 +160,12 @@ export function ProfilePage() {
             </Foot>
           </Card>
           <div className="flex flex-col gap-3">
+            {user().isTeacher ? (
+              <Card>
+                <CardHead icon="lock">Xavfsizlik</CardHead>
+                <p className="m-0 text-body text-muted">Parolni faqat administrator o'zgartiradi. Parolni unutsangiz yoki almashtirmoqchi bo'lsangiz, O'quv bo'limiga murojaat qiling.</p>
+              </Card>
+            ) : (
             <Card>
               <CardHead icon="lock">Xavfsizlik — parolni o'zgartirish</CardHead>
               <div>
@@ -177,6 +183,7 @@ export function ProfilePage() {
                 <Button variant="primary" icon="lock" onClick={savePassword}>Parolni yangilash</Button>
               </Foot>
             </Card>
+            )}
             {isCeo && (
               <Card>
                 <CardHead icon="download">Zaxira nusxa</CardHead>
