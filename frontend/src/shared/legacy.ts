@@ -56,3 +56,19 @@ export const editModal = legacyEditModal as unknown as (opts: {
 }) => void;
 export const smsModal = legacySmsModal as unknown as (targets: { fullname: string; phone?: string }[]) => void;
 export const viewFile = legacyViewFile as unknown as (file: FileRef | null | undefined, title: string, fallbackName?: string) => Promise<void>;
+
+// Hisobotlar, arxiv, profil va moliya jadvali uchun (legacy/core.js) — core.js ko'chirilganda almashtiriladi
+const R = core as unknown as {
+  esc(s: unknown): string;
+  som(n: unknown): string;
+  inRange(d: unknown, from?: string, to?: string): boolean;
+  addDays(d: string, n: number): string;
+  MONTHS: string[];
+  groupPrice(g: unknown): number;
+  load(): Promise<void>;
+  loadArchive(): Promise<void>;
+  setHeaderAvatar(): void;
+};
+export const { esc, som, inRange, addDays, MONTHS, groupPrice, load, loadArchive, setHeaderAvatar } = R;
+// Arxivlangan yozuvlar keshi (loadArchive() to'ldiradi)
+export const archived = () => (core as unknown as { S: { arch: DataCache | null } }).S.arch;

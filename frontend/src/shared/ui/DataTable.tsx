@@ -107,7 +107,7 @@ function Pager({ total, page, pages, onPage }: { total: number; page: number; pa
   let last = 0;
   return (
     <div className="mt-3 flex items-center justify-end gap-1.5 text-body text-muted">
-      <span>Jami: {total}</span>
+      <span>{`Jami: ${total}`}</span>
       {pages > 1 &&
         shown.map(p => {
           const gap = p - last > 1;
