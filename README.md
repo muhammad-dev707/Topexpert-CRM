@@ -5,12 +5,28 @@ O'quv markaz (maktab/sinf rejimi) boshqaruv tizimi. Node 22+ (`node:sqlite`), ba
 ## Papkalar
 ```
 backend/    server (TypeScript): src/server.ts, src/lib/, scripts/, test/, data/ (baza, git'da yo'q), import/
-frontend/   sayt (React + TypeScript + Tailwind CSS, Vite): src/main.tsx, src/features/<bo'lim>/ (React bo'limlar), src/shared/ (umumiy UI va yordamchilar), src/legacy/ (hali o'tkazilmagan sahifalar), src/styles/
+frontend/   sayt (React + TypeScript + Tailwind CSS, Vite) — tuzilmasi pastda
 docs/       hujjatlar
 ```
-Sahifalar bosqichma-bosqich React + Tailwind'ga o'tkazilmoqda: har bir bo'lim o'z papkasida (`frontend/src/features/<bo'lim>/` — `pages/`, `components/`, hisob-kitob fayli, `index.ts`) va `src/legacy/routes.js` da `reactPage(...)` bilan ulanadi.
-Uslublar faqat Tailwind klasslari bilan yoziladi; ranglar va o'lchamlar `frontend/src/styles/index.css` dagi `@theme` da. Umumiy komponentlar (tugma, jadval, oyna, forma, tablar): `frontend/src/shared/ui/`.
-React'ga o'tgan bo'limlar: O'qituvchilar (`features/teachers`), Ish haqi to'lash oynasi (`features/salaries`), 404 (`features/not-found`).
+
+### Frontend (`frontend/src/`)
+```
+assets/icons/        ikonkalar (Lucide)
+components/common/   umumiy UI: tugma, jadval, oyna, forma, tablar, bildirishnoma (toast)
+components/navigation/  Sidebar, Header (yuqori panel, qidiruv), Branches (filiallar)
+components/layout/   MainLayout (ilova qobig'i), Footer
+pages/<Bo'lim>/      har bir menyu bo'limi o'z papkasida, kichik bo'limlari ichida:
+                     Auth/Login, Dashboard, Education (Students, Groups, Directions, Subjects, Rooms, Schedule,
+                     Certificates, Coins), Leads, Finance, HR, Reports, Marketing, Settings (Profile, ...), Archive,
+                     Market, Notifications, Tasks, Feedback, NotFound
+routes/              AppRoutes.tsx (menyu va marshrutlar), router
+hooks/               umumiy React hooklar
+services/            api.ts (server bilan aloqa), store.ts (kesh, saqlash, arxiv, server amallari)
+utils/               constants, formatters, helpers/ (moliya, o'quv, davomat), types
+styles/              global.css (kirish nuqtasi), variables.css (mavzu tokenlari), responsive.css (ekran kengliklari)
+App.tsx, main.tsx
+```
+Uslublar faqat Tailwind klasslari bilan yoziladi (alohida .css fayl yo'q); ranglar va o'lchamlar `styles/variables.css` dagi `@theme` da.
 
 ## Ishga tushirish
 ```
@@ -100,7 +116,7 @@ kesishgan juftlar o'qituvchi 23 / xona 5 / guruh 14, sig'imdan oshgan 34. Mos ke
 - `backend/src/lib/tt/importer.ts` — CSV import (`backend/import/schedule/rooms.csv`, `lessons.csv`).
 - `backend/src/lib/tt/api.ts` — API: `GET /api/schedule?date=|mode=odd|even`, `GET /api/schedule/week?group=&teacher=&room=`, `POST /api/lessons`, `PATCH /api/lessons/{id}`, `DELETE /api/lessons/{id}`, `POST /api/lessons/{id}/overrides`, `POST /api/lessons/check`, `GET /api/conflicts`, `GET /api/rooms/free`, `GET /api/rooms/efficiency`, `GET /api/schedule/export?format=xlsx`, `GET /api/schedule/history`. Ziddiyatda — 409.
 - `backend/src/lib/tt/xlsx.ts` — Excel (.xlsx) yozuvchi, tashqi kutubxonasiz.
-- `frontend/src/legacy/timetable.js` — sahifa.
+- `frontend/src/pages/Education/Schedule/Timetable/` — sahifa.
 
 ### Qoidalar
 - Ikki dars bir kunda bo'lib, biri ikkinchisi tugashidan oldin boshlansa — kesishadi; tugagan daqiqada boshlansa — ziddiyat yo'q.
