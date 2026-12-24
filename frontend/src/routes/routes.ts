@@ -1,15 +1,17 @@
+// Menyu (NAV) va marshrutlar jadvali: manzil → sahifa
 import { TeachersPage, TeacherDetailPage } from '@/features/hr/teachers';
 import * as P from '@/features/pages';
 import { ARCH_ITEMS } from '@/features/tech/archive/archiveConfig';
 // React'ga ko'chirilgan sahifalar
-import { reactPage } from '@/shared/lib/reactPage';
+import { reactPage, type LegacyRoute } from '@/shared/lib/reactPage';
+import type { NavGroup, NavSection } from '@/features/app/router/routeTable';
 import { NotFoundPage } from '@/features/app/not-found/NotFoundPage';
 import * as Fin from '@/pages/Finance';
 import * as Study from '@/pages/Study';
 
 // Asosiy menyu (foydalanuvchi tasdiqlagan, 2026-12-14): 7 ta bo'lim
-const FIN = { title: 'Moliya', items: [['Moliya dashboard', '/finance/dashboard'], ['Moliya jadvali (Google)', '/finance/sheet'], ['Kontrakt dashboard', '/finance/contracts-dash'], ["To'lovlar", '/finance/payments'], ['Xarajatlar', '/finance/expenses'], ['Qarzdorlik', '/finance/debtors'], ['Ish haqi', '/finance/salaries'], ['Ustama va KPI', '/finance/kpi'], ['Bonus va jarima', '/finance/bonus'], ["Payme/Click to'lovlar", '/finance/online']] };
-export const NAV = [
+const FIN: NavGroup = { title: 'Moliya', items: [['Moliya dashboard', '/finance/dashboard'], ['Moliya jadvali (Google)', '/finance/sheet'], ['Kontrakt dashboard', '/finance/contracts-dash'], ["To'lovlar", '/finance/payments'], ['Xarajatlar', '/finance/expenses'], ['Qarzdorlik', '/finance/debtors'], ['Ish haqi', '/finance/salaries'], ['Ustama va KPI', '/finance/kpi'], ['Bonus va jarima', '/finance/bonus'], ["Payme/Click to'lovlar", '/finance/online']] };
+export const NAV: NavSection[] = [
   { key: 'dash', label: 'Dashboard', icon: 'dashboard', href: '/' },
   // 2. BOSHQARUV: barcha hisobotlar
   { key: 'boss', label: 'Boshqaruv', icon: 'pie', groups: [
@@ -45,7 +47,7 @@ export const NAV = [
   ] },
 ];
 
-export const routes = {
+export const routes: Record<string, LegacyRoute> = {
   '/': reactPage(P.DashboardPage), '/lids': reactPage(P.LidsPage),
   '/students': reactPage(Study.Students), '/students/:id': reactPage(Study.StudentDetail),
   '/directions': reactPage(Study.Directions), '/schedule': reactPage(P.TimetablePage), '/timetable': reactPage(P.TimetablePage), '/schedule-old': reactPage(P.LegacySchedulePage), '/certificates': reactPage(P.CertificatesPage), '/certificates/:filter': reactPage(P.CertificatesPage), '/settings/contract': reactPage(P.ContractTemplatePage), '/groups': reactPage(Study.Groups), '/groups/:id': reactPage(Study.GroupDetail),

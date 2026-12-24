@@ -71,6 +71,9 @@
   --shadow-modal: 0 20px 50px rgb(0 0 0 / 0.25);
   --shadow-icon: 0 4px 10px -4px var(--primary); /* rangli ikonka qutisi */
   --shadow-focus: 0 0 0 3px rgb(82 114 190 / 0.12);
+  /* bildirishnoma (toast) paydo bo'lishi */
+  --animate-fade-down: fade-down .2s;
+  @keyframes fade-down { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; } }
 
   --text-caption: 10.5px;        /* statistika yorlig'i */
   --text-label: 11.5px;          /* jadval sarlavhasi, belgi, teg */

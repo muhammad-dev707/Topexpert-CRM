@@ -1,5 +1,5 @@
-// Marshrutlar jadvali va menyu (legacy/routes.js) — turlari bilan. routes.js o'zi jadval bo'lib qoladi.
-import { routes as rawRoutes, NAV as rawNav } from '@/legacy/routes.js';
+// Marshrutlar jadvali va menyu (routes/routes.ts): turlari va manzilni sahifaga moslash
+import { routes as rawRoutes, NAV as rawNav } from '@/routes/routes';
 import type { LegacyRoute, RouteParams } from '@/shared/lib/reactPage';
 
 // Menyu: [sahifa nomi, manzil]
@@ -19,7 +19,7 @@ export interface NavSection {
 // Sahifa funksiyasi: eski (root, params) yoki reactPage(...) bilan o'ralgan React sahifa
 type PageFn = (view: HTMLElement, params: RouteParams) => unknown;
 
-export const NAV = rawNav as unknown as NavSection[];
+export const NAV = rawNav;
 const routes = rawRoutes as unknown as Record<string, PageFn | LegacyRoute>;
 
 // Manzilni jadvaldagi andozaga moslash (/groups/:id kabi); topilmasa — null

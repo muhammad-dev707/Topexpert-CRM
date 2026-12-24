@@ -64,7 +64,7 @@ function PayModal({ opts, onClose }: { opts: PayModalOptions; onClose: () => voi
 
   const changeStudent = (studentId: string) => setV(s => {
     const sid = Number(studentId);
-    const groups = sid ? studentGroups(sid).map(e => e.group) : (D.groups as Group[]);
+    const groups = sid ? (studentGroups(sid).map(e => e.group) as Group[]) : (D.groups as Group[]);
     const want = s.groupId || String(opts.groupId);
     const groupId = groups.some(g => String(g.id) === want) ? want : '';
     return refill({ ...s, studentId, groups, groupId });

@@ -43,7 +43,7 @@ function LidCardModal({ lid, draw, onClose }: { lid: Lid; draw?: Redraw; onClose
     if (!s) return;
     onClose();
     location.hash = '#/students/' + s.id;
-    const { addToGroupModal } = (await import('@/legacy/actions.js')) as { addToGroupModal: (o: { studentId: number; status: string }) => void };
+    const { addToGroupModal } = await import('@/features/study/groups/enrollment');
     addToGroupModal({ studentId: s.id, status: 'Sinov' });
   };
 
