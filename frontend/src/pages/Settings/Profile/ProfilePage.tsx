@@ -77,7 +77,7 @@ export function ProfilePage() {
 
   const u = me();
   const ini = String(u.fullname || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w: string) => w[0]).join('').toUpperCase();
-  const role = u.position || nameOf('roles', u.roleId) || (user().isTeacher ? "O'qituvchi" : 'Xodim');
+  const role = user().isTeacher ? (u.position || "O'qituvchi") : (u.position || nameOf('roles', u.roleId) || 'Xodim');
   const sc = strength(np);
   // eski sahifa saqlangach butunlay qayta chizilardi: forma yangi qiymatlar bilan, parol maydonlari bo'sh
   const redraw = () => { setValues(initialValues(F, me())); setNp(''); setNp2(''); refresh(); };

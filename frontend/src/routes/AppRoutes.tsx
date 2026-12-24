@@ -48,7 +48,11 @@ export const NAV: NavSection[] = [
 ];
 
 export const routes: Record<string, LegacyRoute> = {
-  '/': reactPage(P.DashboardPage), '/teacher': reactPage(P.TeacherHome), '/lids': reactPage(P.LidsPage),
+  '/': reactPage(P.DashboardPage), '/teacher': reactPage(P.TeacherHome),
+  '/teacher/schedule': reactPage(P.TeacherSchedule), '/teacher/attendance': reactPage(P.TeacherAttendance), '/teacher/attendance/:gid': reactPage(P.TeacherAttendance),
+  '/teacher/journal': reactPage(P.TeacherJournal), '/teacher/journal/:gid': reactPage(P.TeacherJournal), '/teacher/groups': reactPage(P.TeacherGroups),
+  '/teacher/student/:id': reactPage(P.TeacherStudent), '/teacher/reports': reactPage(P.TeacherReports), '/teacher/notifications': reactPage(P.TeacherNotifications),
+  '/teacher/profile': reactPage(P.ProfilePage), '/lids': reactPage(P.LidsPage),
   '/students': reactPage(Study.Students), '/students/:id': reactPage(Study.StudentDetail),
   '/directions': reactPage(Study.Directions), '/schedule': reactPage(P.TimetablePage), '/timetable': reactPage(P.TimetablePage), '/schedule-old': reactPage(P.LegacySchedulePage), '/certificates': reactPage(P.CertificatesPage), '/certificates/:filter': reactPage(P.CertificatesPage), '/settings/contract': reactPage(P.ContractTemplatePage), '/groups': reactPage(Study.Groups), '/groups/:id': reactPage(Study.GroupDetail),
   '/teachers': reactPage(TeachersPage), '/teachers/:id': reactPage(TeacherDetailPage),

@@ -10,12 +10,12 @@ type Row = Record<string, any> & { id: number };
 export const studentGroups = (sid: number): (Row & { group: Row })[] =>
   (store.data.enrollments as Row[]).filter(e => e.studentId === sid).map(e => ({ ...e, group: by('groups', e.groupId) })).filter(e => e.group) as (Row & { group: Row })[];
 export const groupStudents = (gid: number): (Row & { student: Row })[] =>
-  (store.data.enrollments as Row[]).filter(e => e.groupId === gid).map(e => ({ ...e, student: by('students', e.studentId) })).filter(e => e.student) as (Row & { student: Row })[];
+  ((store.data.enrollments || []) as Row[]).filter(e => e.groupId === gid).map(e => ({ ...e, student: by('students', e.studentId) })).filter(e => e.student) as (Row & { student: Row })[];
 export const groupSubjects = (gid: number): Row[] => (store.data.classSubjects || []).filter(x => x.groupId === gid);
 
 // O'qituvchi dars beradigan guruhlar: sinf rahbari yoki fan o'qituvchisi
 export const teacherGroupIds = (tid: number): Set<number> => {
-  const s = new Set(store.data.groups.filter(g => g.teacherId === tid).map(g => g.id));
+  const s = new Set((store.data.groups || []).filter(g => g.teacherId === tid).map(g => g.id));
   (store.data.classSubjects || []).forEach((x: Rec) => {
     if (x.teacherId === tid || (x.split && x.teacherIdB === tid)) s.add(x.groupId);
   });

@@ -14,7 +14,7 @@ import { RouteError } from './RouteError';
 export type Mode = 'none' | 'login' | 'shell';
 
 // o'qituvchi ochishi mumkin bo'lgan sahifalar
-const TEACHER_PATHS = /^\/(teacher|groups\/\d+|404)$/;
+const TEACHER_PATHS = /^\/(teacher(\/[a-z]+(\/\d+)?)?|404)$/;
 
 export function useRouter() {
   const [mode, setMode] = useState<Mode>('none');

@@ -17,6 +17,7 @@ import * as ttDemo from './lib/tt/demo';
 import * as sheetImport from './lib/sheetImport';
 import * as gsheetFinance from './lib/gsheetFinance';
 import * as gsheetLedger from './lib/gsheetLedger';
+import * as TS from './lib/teacherScope';
 loadEnv(); // .env (bo'lsa) — parol va kalitlar kodga yozilmaydi
 
 const PORT = process.env.PORT || 8080;
@@ -74,7 +75,7 @@ const row = r => ({ ...JSON.parse(r.data), id: r.id, _archived: !!r.archived, _a
 const SECRET_COLS = new Set<any>(['workers', 'teachers']);
 const pub = (col, r) => { if (!r) return r; if (!SECRET_COLS.has(col)) return r; const { password, ...x } = r; return { ...x, hasPassword: !!password }; };
 const pubRow = (col, r) => r ? pub(col, row(r)) : null;
-const COLS = new Set<any>(['courses','rooms','teachers','workers','roles','groups','students','enrollments','attendance','payments','paymentTypes','expenses','expenseCategories','incomes','products','salaries','bonuses','bonusTypes','transfers','lids','stages','holidays','tags','discountCategories','discounts','reasons','coinReasons','coinLogs','examTemplates','modules','vocab','books','smsTemplates','autoSms','smsLog','forms','referrals','news','events','tasks','notifications','workerAttendance','feedback','calls','settings','levelTests','kpi','grades','exams','certificates','removals','charges','directions','classSubjects','vocabCats','timetable','contracts','studentNotes','smsLog','salaryTariffs','payrolls','auditLog','attUnlocks']);
+const COLS = new Set<any>(['courses','rooms','teachers','workers','roles','groups','students','enrollments','attendance','payments','paymentTypes','expenses','expenseCategories','incomes','products','salaries','bonuses','bonusTypes','transfers','lids','stages','holidays','tags','discountCategories','discounts','reasons','coinReasons','coinLogs','examTemplates','modules','vocab','books','smsTemplates','autoSms','smsLog','forms','referrals','news','events','tasks','notifications','workerAttendance','feedback','calls','settings','levelTests','kpi','grades','exams','certificates','removals','charges','directions','classSubjects','vocabCats','timetable','contracts','studentNotes','smsLog','salaryTariffs','payrolls','auditLog','attUnlocks','teacherNotes']);
 
 function create(col, obj) {
   const r = q.ins.run(col, JSON.stringify(obj));
@@ -379,6 +380,8 @@ function gradeGuard(g) {
   const ok = q.list.all('attendance', 0).map(row).some(a => Number(a.groupId) === Number(g.groupId) && Number(a.studentId) === Number(g.studentId) && a.date === g.date && String(a.subjectId ?? '') === String(g.subjectId ?? '') && a.status === 'Keldi');
   if (!ok) throw new Bad("Baho faqat davomatda «Keldi» deb belgilangan o'quvchiga qo'yiladi. Avval davomat qiling", 400);
 }
+// O'qituvchi tekshiruvlari uchun: guruhlar, fan biriktirishlari, a'zoliklar (+ so'ralgan bo'lim)
+const teacherData = (col = '') => { const d = {}; for (const c of ['groups', 'classSubjects', 'enrollments', col]) if (c && !d[c]) d[c] = q.list.all(c, 0).map(row); return d as Record<string, Rec[]>; };
 const canWrite = (u, col) => {
   if (col === 'attUnlocks') return canUnlockAtt(u);
   if (col === 'holidays') return !u.isTeacher; // dam olishni o'qituvchi kirita olmaydi
@@ -735,6 +738,7 @@ async function handle(req, res) {
         if (!canPay) for (const c of PAY.PRIVATE) out[c] = []; // ish haqi hisob-kitobi — faqat vakolatli administratorlarga
         // parollarni jo'natmaymiz
         for (const c of SECRET_COLS) out[c] = out[c].map(r => pub(c, r));
+        if (user.isTeacher) return send(res, 200, arch ? TS.scopeForTeacher(user.id, Object.fromEntries([...COLS].map(c => [c, []]))) : TS.scopeForTeacher(user.id, out));
         return send(res, 200, out);
       }
       if (parts[0] === 'password' && req.method === 'POST') {
@@ -793,6 +797,7 @@ async function handle(req, res) {
       if (parts[0] === 'ops' && req.method === 'POST') {
         const fn = OPS[parts[1]]; if (!fn) return send(res, 404, { error: "Noma'lum amal" });
         if (user.isTeacher && FINANCE_OPS.has(parts[1])) return send(res, 403, { error: "Moliyaviy amallarga ruxsatingiz yo'q" });
+        if (user.isTeacher && !TS.TEACHER_OPS.has(parts[1])) return send(res, 403, { error: "Bu amalga ruxsatingiz yo'q" });
         const body = await readBody(req);
         const out = tx(() => fn(body, user));
         for (const c of Object.keys(out.changed || {})) out.changed[c] = out.changed[c].map(r => pub(c, r));
@@ -806,12 +811,30 @@ async function handle(req, res) {
       }
       const id = parts[1] ? Number(parts[1]) : null;
       if (req.method !== 'GET' && !canWrite(user, col)) return send(res, 403, { error: ADMIN_COLS.has(col) ? "Xodimlar, lavozimlar va sozlamalarni faqat CEO o'zgartiradi" : "Bu bo'limni o'zgartirishga ruxsatingiz yo'q" });
+      if (user.isTeacher) { // o'qituvchi: faqat o'z guruhlari ma'lumoti
+        const data = teacherData(col);
+        if (req.method === 'GET') {
+          const rows = TS.scopeForTeacher(user.id, { [col]: data[col] || [], groups: data.groups, classSubjects: data.classSubjects, enrollments: data.enrollments })[col] || [];
+          if (url.searchParams.get('archived') === '1') return send(res, 200, []);
+          if (id) { const r = rows.find(x => x.id === id); return r ? send(res, 200, pub(col, r)) : send(res, 404, { error: 'Topilmadi' }); }
+          return send(res, 200, rows.map(r => pub(col, r)));
+        }
+        const cur = id ? (q.get.get(col, id) ? JSON.parse(q.get.get(col, id).data) : null) : null;
+        if (id && !cur) return send(res, 404, { error: 'Topilmadi' });
+        if (cur) { const e = TS.teacherMayWrite(user.id, col, cur, data); if (e) return send(res, 403, { error: e }); }
+        if (req.method !== 'DELETE') {
+          const body = await readBody(req); req._body = body;
+          if (col === 'teacherNotes' && req.method === 'POST') body.teacherId = user.id;
+          const e = TS.teacherMayWrite(user.id, col, { ...(cur || {}), ...body }, data); if (e) return send(res, 403, { error: e });
+        }
+        if (url.searchParams.get('hard') === '1') return send(res, 403, { error: "Butunlay o'chirishga faqat CEO ruxsat etilgan" });
+      }
       if (req.method === 'GET') {
         if (id) { const r = q.get.get(col, id); return r ? send(res, 200, pubRow(col, r)) : send(res, 404, { error: 'Topilmadi' }); }
         return send(res, 200, q.list.all(col, url.searchParams.get('archived') === '1' ? 1 : 0).map(r => pubRow(col, r)));
       }
       if (req.method === 'POST' && !id) {
-        const body = await readBody(req);
+        const body = req._body || await readBody(req);
         delete body.id; delete body.hasPassword; for (const k of Object.keys(body)) if (k.startsWith('_')) delete body[k];
         if (body.password && SECRET_COLS.has(col) && isCeo(user)) body.password = hash(body.password); else delete body.password;
         if (col === 'attendance') attGuard(user, body.date, body.groupId);
@@ -823,7 +846,7 @@ async function handle(req, res) {
       if (req.method === 'POST' && id && parts[2] === 'restore') { if (!isCeo(user) && !permsOf(user).includes('archive')) return send(res, 403, { error: "Arxivdan tiklashga ruxsatingiz yo'q" }); q.rest.run(col, id); return send(res, 200, { ok: true }); }
       if (req.method === 'PUT' && id) {
         const r = q.get.get(col, id); if (!r) return send(res, 404, { error: 'Topilmadi' });
-        const body = await readBody(req); const cur = JSON.parse(r.data);
+        const body = req._body || await readBody(req); const cur = JSON.parse(r.data);
         if (col === 'attendance') { attGuard(user, cur.date, cur.groupId); if (body.date && body.date !== cur.date) attGuard(user, body.date, body.groupId ?? cur.groupId); }
         if (col === 'grades' && 'grade' in body) gradeGuard({ ...cur, ...body });
         delete body.id; for (const k of Object.keys(body)) if (k.startsWith('_')) delete body[k];
