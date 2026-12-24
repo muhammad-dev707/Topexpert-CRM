@@ -18,7 +18,7 @@ export function TeacherHeader({ teacher: t, students, onEdit, onPay }: Props) {
   return (
     <Card className="mb-3.5 flex flex-wrap items-center gap-3.5">
       <ButtonLink size="round" href="#/teachers" aria-label="Orqaga"><Icon name="back" /></ButtonLink>
-      <div className="grid size-10.5 shrink-0 place-items-center rounded-full bg-linear-135 from-avatar-from to-avatar-to text-body font-semibold text-white">
+      <div className="grid size-10.5 shrink-0 place-items-center rounded-full bg-linear-135/srgb from-avatar-from to-avatar-to text-body font-semibold text-white">
         {initials(t.fullname)}
       </div>
       <div>

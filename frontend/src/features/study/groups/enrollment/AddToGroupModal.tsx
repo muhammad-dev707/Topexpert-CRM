@@ -16,11 +16,12 @@ export interface AddToGroupOptions {
   after?: () => unknown;
 }
 
+// Sanalar oyna ochilganda beriladi (initialValues), modul yuklanganda emas
 const FIELDS: FieldDef[] = [
   { key: 'groupId', label: 'Guruh', type: 'select', ref: 'groups', required: true },
   { key: 'status', label: 'Holati', type: 'select', options: [{ value: 'Aktiv', label: "O'qimoqda" }, { value: 'Sinov', label: 'Sinov darsida' }], default: 'Aktiv' },
-  { key: 'joinedAt', label: "Guruhga qo'shilgan sana", type: 'date', default: todayISO() },
-  { key: 'startDate', label: 'Boshlanish sanasi', type: 'date', default: todayISO() },
+  { key: 'joinedAt', label: "Guruhga qo'shilgan sana", type: 'date' },
+  { key: 'startDate', label: 'Boshlanish sanasi', type: 'date' },
 ];
 
 // guruhda allaqachon bor talabalar
