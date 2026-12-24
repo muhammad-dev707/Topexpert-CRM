@@ -10,9 +10,10 @@ import { Icon } from '@/components/common/Icon';
 import { KpiGrid, KpiTile } from '@/components/common/KpiTile';
 import { PageHead } from '@/components/common/PageHead';
 import { NUM, summary, when, type Rows } from './sheetSummary';
+import { LedgerCard, type LedgerInfo } from './LedgerCard';
 
 interface SheetInfo { gid: number; title: string; rowCount: number }
-interface Status { configured: boolean; syncedAt: string; error: string; errorAt: string; everyMin: number; sheets: SheetInfo[] }
+interface Status { configured: boolean; syncedAt: string; error: string; errorAt: string; everyMin: number; sheets: SheetInfo[]; ledger?: LedgerInfo | null; ledgerError?: string }
 interface Sheet { rows: Rows }
 const PAGE = 300;
 
@@ -142,6 +143,7 @@ export function FinanceSheetPage() {
           {` Oxirgi yangilashda xato (${when(st.errorAt)}): ${st.error}. Ko'rsatilayotgan ma'lumot — ${when(st.syncedAt)} holatiga.`}
         </Card>
       )}
+      <LedgerCard info={st.ledger || null} error={st.ledgerError} />
       {sm.cards.length > 0 && (
         <KpiGrid className="mb-3.5">
           {sm.cards.map(c => (

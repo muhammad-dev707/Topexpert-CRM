@@ -16,6 +16,7 @@ import * as ttImporter from './lib/tt/importer';
 import * as ttDemo from './lib/tt/demo';
 import * as sheetImport from './lib/sheetImport';
 import * as gsheetFinance from './lib/gsheetFinance';
+import * as gsheetLedger from './lib/gsheetLedger';
 loadEnv(); // .env (bo'lsa) — parol va kalitlar kodga yozilmaydi
 
 const PORT = process.env.PORT || 8080;
@@ -559,7 +560,59 @@ const BR_COOKIE = (v, maxAge) => `br=${v}; Path=/; HttpOnly; SameSite=Lax; Max-A
 // Kirish, profil, parol va filial tanlovi — har doim asosiy bazada; qolgan hamma narsa tanlangan filial bazasida
 const MAIN_ONLY = new Set<any>(['login', 'logout', 'me', 'profile', 'branch', 'branches', 'gsheet']);
 // Moliya jadvali (Google Sheets, faqat o'qish) — asosiy bazada keshlanadi
-const GS = gsheetFinance.createSync({ db: mainDb });
+// ---- Moliya jadvali -> moliya bo'limlari. Bank listi (standart «Bank26») har yangilanishda qayta o'qiladi:
+// o'quvchi to'lovlari (F.I.O bo'yicha) -> To'lovlar (balans oshadi), boshqa kirim -> Daromadlar, chiqim -> Xarajatlar,
+// «Ish haqqi» -> Ish haqi. Har yozuvda src='gsheet' va barqaror srcKey bor: jadvalda o'zgargan/o'chgan qator saytdan ham
+// o'chadi (to'lov bo'lsa balans qaytariladi), yangisi qo'shiladi. Qo'lda bekor qilingan to'lov qayta qo'shilmaydi.
+// Saytda topilmagan o'quvchilarning to'lovlari «biriktirilmagan» ro'yxatda turadi — o'quvchi qo'shilgach o'zi tushadi.
+// O'chirish: GSHEET_LEDGER=0; boshqa list: GSHEET_LEDGER_SHEET=<nomi>.
+const LEDGER_SHEET = String(process.env.GSHEET_LEDGER_SHEET || 'Bank26').trim();
+const LEDGER_SRC = 'gsheet';
+const LEDGER_COLS = ['payments', 'incomes', 'expenses', 'salaries'];
+function applyLedger(sheetOf: (t: string) => string[][] | null) {
+  if (process.env.GSHEET_LEDGER === '0') return;
+  const rows = sheetOf(LEDGER_SHEET); if (!rows) throw new Error(`«${LEDGER_SHEET}» listi jadvalda topilmadi`);
+  const L = gsheetLedger.parseLedger(rows);
+  const res = inMain(() => tx(() => {
+    const note = `Google jadval: ${LEDGER_SHEET}`;
+    const idOf = (col, name, extra = {}) => { const r = q.list.all(col, 0).map(row).find(x => String(x.name || '').trim().toLowerCase() === name.toLowerCase()); return r ? r.id : create(col, { name, ...extra, createdAt: new Date().toISOString() }); };
+    const methodId = idOf('paymentTypes', 'Bank hisobi', { type: 'Naqdsiz', active: true });
+    // F.I.O bo'yicha o'quvchi (bir xil ismli ikki o'quvchi bo'lsa — biriktirilmaydi)
+    const studs = new Map<string, Rec | null>();
+    for (const st of q.list.all('students', 0).map(row)) { const k = gsheetLedger.nameKey(st.fullname); studs.set(k, studs.has(k) ? null : st); }
+    const want = new Map<string, { col: string; rec: Rec }>(); const unmatched = [];
+    const put = (col, key, rec) => want.set(col + ':' + key, { col, rec: { ...rec, src: LEDGER_SRC, srcKey: key } });
+    for (const p of L.payments) {
+      const k = gsheetLedger.nameKey(p.fio), st = studs.get(k);
+      if (!st) { unmatched.push({ date: p.date, fio: p.fio, group: p.group, amount: p.amount, twin: studs.has(k) }); continue; }
+      put('payments', p.key, { studentId: st.id, groupId: null, amount: p.amount, date: p.date, methodId, status: "To'langan", tags: [], comment: note + (p.group ? ` (guruh ${p.group})` : '') });
+    }
+    for (const m of L.incomes) put('incomes', m.key, { product: m.category, amount: m.amount, date: m.date, methodId, buyer: m.fio, note: `${note}. ${m.text}`.slice(0, 400) });
+    for (const m of L.expenses) put('expenses', m.key, { reason: m.fio ? `${m.category}: ${m.fio}` : m.category, categoryId: idOf('expenseCategories', m.category), amount: m.amount, date: m.date, methodId, source: 'hisob', note: `${note}. ${m.text}`.slice(0, 400) });
+    for (const m of L.salaries) put('salaries', m.key, { ownerType: 'worker', ownerId: null, amount: m.amount, date: m.date, methodId, note: `${note}: ish haqi. ${m.text}`.slice(0, 400) });
+    let added = 0, removed = 0;
+    for (const col of LEDGER_COLS) for (const arch of [0, 1]) for (const r of q.list.all(col, arch)) {
+      const d = JSON.parse(r.data); if (d.src !== LEDGER_SRC) continue;
+      const k = col + ':' + d.srcKey, w = want.get(k);
+      // jadvalda bor (yoki qo'lda bekor qilingan) — tegilmaydi
+      if (w && (col !== 'payments' || Number(d.studentId) === Number(w.rec.studentId))) { want.delete(k); continue; }
+      // jadvalda yo'q (o'zgargan yoki o'chirilgan) — saytdan ham o'chadi
+      if (col === 'payments' && !arch) { const st = getRec('students', d.studentId); if (st) addBalance(st, -num(d.amount)); }
+      q.del.run(col, r.id); removed++;
+    }
+    for (const { col, rec } of want.values()) {
+      addRec(col, rec); added++;
+      if (col === 'payments') { const st = getRec('students', rec.studentId); if (st) addBalance(st, num(rec.amount)); }
+    }
+    const cnt = Object.fromEntries(LEDGER_COLS.map(c => [c, q.list.all(c, 0).filter(r => JSON.parse(r.data).src === LEDGER_SRC).length]));
+    return { added, removed, cnt, unmatched };
+  }));
+  GS.setMeta('ledger', JSON.stringify({ at: new Date().toISOString(), sheet: LEDGER_SHEET, ...res.cnt, added: res.added, removed: res.removed,
+    unmatchedSum: res.unmatched.reduce((x, u) => x + u.amount, 0), unmatchedCount: res.unmatched.length, unmatched: res.unmatched.slice(0, 1000) }));
+  GS.setMeta('ledgerError', '');
+  if (res.added || res.removed) console.log(`Moliya jadvali tarqatildi: +${res.added} / -${res.removed}, biriktirilmagan to'lov: ${res.unmatched.length}`);
+}
+const GS = gsheetFinance.createSync({ db: mainDb, onSynced: applyLedger });
 async function handler(req, res) {
   const seg = new URL(req.url, 'http://x').pathname.split('/')[2] || '';
   let c = CTX.main;

@@ -16,7 +16,7 @@ function readKey(raw) {
   try { const k = JSON.parse(txt); return k.client_email && k.private_key ? k : null; } catch { return null; }
 }
 
-function createSync({ db, env = process.env, fetchFn = fetch, log = console }) {
+function createSync({ db, env = process.env, fetchFn = fetch, log = console, onSynced = null as null | ((sheetByTitle: (t: string) => string[][] | null) => void) }) {
   db.exec(`CREATE TABLE IF NOT EXISTS gsheet_cache (gid INTEGER PRIMARY KEY, idx INTEGER, title TEXT, rows TEXT, updated TEXT);
            CREATE TABLE IF NOT EXISTS gsheet_meta (k TEXT PRIMARY KEY, v TEXT);`);
   const key = readKey(env.GOOGLE_SA_JSON);
@@ -66,6 +66,8 @@ function createSync({ db, env = process.env, fetchFn = fetch, log = console }) {
           setMeta('title', info.properties?.title || ''); setMeta('syncedAt', now); setMeta('error', '');
           db.exec('COMMIT');
         } catch (e) { db.exec('ROLLBACK'); throw e; }
+        // jadval saqlangach — moliya bo'limlariga tarqatish (xatosi jadval yangilanishini to'xtatmaydi)
+        if (onSynced) try { onSynced(t => { const r = db.prepare('SELECT rows FROM gsheet_cache WHERE title = ?').get(t); return r ? JSON.parse(r.rows) : null; }); } catch (e) { log.error('Moliya jadvalini tarqatish:', e.message); setMeta('ledgerError', e.message); }
         return { ok: true, syncedAt: now, sheets: sheets.length };
       } catch (e) { setMeta('error', e.message); setMeta('errorAt', new Date().toISOString()); throw e; }
       finally { running = null; }
@@ -85,10 +87,11 @@ function createSync({ db, env = process.env, fetchFn = fetch, log = console }) {
     setTimeout(tick, 5000); setInterval(tick, everyMin * 60e3).unref?.();
   }
   const status = () => ({ configured: !!(key && sheetId), account: key?.client_email || '', title: meta('title'), syncedAt: meta('syncedAt'), error: meta('error'), errorAt: meta('errorAt'), everyMin,
+    ledger: (() => { try { return JSON.parse(meta('ledger') || 'null'); } catch { return null; } })(), ledgerError: meta('ledgerError'),
     sheets: db.prepare('SELECT gid, title, rows FROM gsheet_cache ORDER BY idx').all().map(s => { const r = JSON.parse(s.rows); return { gid: s.gid, title: s.title, rowCount: r.length }; }) });
   const sheet = gid => { const s = db.prepare('SELECT gid, title, rows, updated FROM gsheet_cache WHERE gid = ?').get(Number(gid)); return s ? { gid: s.gid, title: s.title, updated: s.updated, rows: JSON.parse(s.rows) } : null; };
   const canManual = () => Date.now() - lastRun > 20e3;
-  return { start, syncNow, status, sheet, canManual };
+  return { start, syncNow, status, sheet, canManual, setMeta };
 }
 
 export { createSync, readKey };
