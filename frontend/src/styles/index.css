@@ -229,3 +229,67 @@
   --breakpoint-prof: 861px;      /* profil kartalari bir ustunga tushadi: eski max-width:860px (860 ham kiradi) */
   --breakpoint-sheet: 701px;     /* moliya jadvali: eski max-width:700px (700 ham kiradi) */
 }
+
+/* O'quv bo'limi (pages/Study: talabalar, guruhlar, yo'nalishlar) */
+@theme {
+  --color-ok-ink: #166534;       /* yashil ogohlantirish matni */
+  --color-ok-line: #bbf7d0;
+  --color-ok-soft: #f0fdf4;
+  --color-ok-strong: #15803d;    /* to'lov jadvalidagi ortiqcha summa */
+  --color-bad-ink: #991b1b;
+  --color-bad-line: #fecaca;
+  --color-bad-soft: #fef2f2;
+  --color-warn-ink: #92400e;
+  --color-warn-line: #fde68a;
+  --color-warn-soft: #fffbeb;
+  --color-ps-box: #fbfcfe;       /* to'lov jadvali qutisi */
+  --color-acad: #7e22ce;         /* akademik qarz */
+  --color-acad-bg: #faf5ff;
+  --color-leave: #c2410c;        /* akademik ta'til, «Dam olish» tugmasi */
+  --color-leave-bg: #fff7ed;
+  --color-leave-line: #fed7aa;
+  --color-trial-line: #bae6fd;
+  --color-chip-line: #cbd5e1;    /* guruh kartasi sarlavhasi, A darajasi, tozalash tugmasi */
+  --color-lvl: #3730a3;          /* sertifikat darajasi (B2+ / boshqa) */
+  --color-lvl-bg: #eef2ff;       /* + davomat sanasi ustiga kelganda */
+  --color-lvl-line: #c7d2fe;
+  --color-lvl-b1: #0e7490;
+  --color-lvl-b1-bg: #ecfeff;
+  --color-lvl-b1-line: #a5f3fc;
+  --color-lvl-b2: #1d4ed8;
+  --color-lvl-b2-bg: #eff6ff;
+  --color-lvl-b2-line: #bfdbfe;
+  --color-lvl-c2: #a16207;
+  --color-lvl-c2-bg: #fefce8;
+  --color-on-dark: rgb(255 255 255 / 0.25); /* to'q tugma ichidagi son foni */
+  --color-att-y: #3b82c4;        /* davomat: keldi */
+  --color-att-s: #f59e0b;        /* sababli */
+  --color-att-n: #ef4444;        /* kelmadi */
+  --color-att-cell: #4a90c2;     /* davomat katagi chegarasi */
+  --color-att-hol: #e2e8f0;      /* dam olish katagi chegarasi */
+  --color-dot-debt: #ef4444;     /* guruh ro'yxatidagi holat nuqtalari */
+  --color-dot-trial: #06b6d4;
+  --color-dot-ok: #22c55e;
+  --color-dot-frozen: #facc15;
+
+  --radius-count: 10px;          /* tugma ichidagi son */
+  --radius-pill-sm: 20px;        /* holat filtri tugmalari */
+  --radius-att: 14px;            /* davomat katagi */
+  --radius-att-pop: 13px;        /* davomat tanlov tugmasi */
+
+  --shadow-ps-cur: 0 0 0 2px var(--primary); /* to'lov jadvalidagi joriy oy */
+  --shadow-att-pop: 0 6px 20px rgb(15 23 42 / 0.15);
+
+  --tracking-mask: 1px;          /* yashirilgan telefon / pasport */
+  --tracking-lvl: 0.3px;
+
+  --text-gcard: 14px;            /* talaba guruhi kartasi sarlavhasi */
+  --text-timer: 15px;            /* davomat taymeri */
+  --text-hol: 9.5px;             /* davomat sarlavhasidagi «Dam olish» */
+
+  --leading-info: 1.7;           /* guruh kartasi ma'lumotlari */
+
+  --spacing-scores: 55vh;        /* daraja ballari ro'yxati balandligi */
+
+  --breakpoint-le700: 701px;     /* eski @media(max-width:700px) — 700px ham kiradi */
+}

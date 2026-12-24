@@ -1,7 +1,4 @@
-import { students, studentDetail } from './students.js';
-import { groups, groupDetail } from './groups.js';
 import { TeachersPage, TeacherDetailPage } from '@/features/hr/teachers';
-import { directions } from './directions.js';
 import { timetable } from './timetable.js';
 import { schedule } from './schedule.js';
 import { certificates } from './certificates.js';
@@ -12,6 +9,7 @@ import { ARCH_ITEMS } from '@/features/tech/archive/archiveConfig';
 import { reactPage } from '@/shared/lib/reactPage';
 import { NotFoundPage } from '@/features/app/not-found/NotFoundPage';
 import * as Fin from '@/pages/Finance';
+import * as Study from '@/pages/Study';
 
 // Asosiy menyu (foydalanuvchi tasdiqlagan, 2026-12-14): 7 ta bo'lim
 const FIN = { title: 'Moliya', items: [['Moliya dashboard', '/finance/dashboard'], ['Moliya jadvali (Google)', '/finance/sheet'], ['Kontrakt dashboard', '/finance/contracts-dash'], ["To'lovlar", '/finance/payments'], ['Xarajatlar', '/finance/expenses'], ['Qarzdorlik', '/finance/debtors'], ['Ish haqi', '/finance/salaries'], ['Ustama va KPI', '/finance/kpi'], ['Bonus va jarima', '/finance/bonus'], ["Payme/Click to'lovlar", '/finance/online']] };
@@ -53,8 +51,8 @@ export const NAV = [
 
 export const routes = {
   '/': reactPage(P.DashboardPage), '/lids': reactPage(P.LidsPage),
-  '/students': students, '/students/:id': studentDetail,
-  '/directions': directions, '/schedule': timetable, '/timetable': timetable, '/schedule-old': schedule, '/certificates': certificates, '/certificates/:filter': certificates, '/settings/contract': contractTemplatePage, '/groups': groups, '/groups/:id': groupDetail,
+  '/students': reactPage(Study.Students), '/students/:id': reactPage(Study.StudentDetail),
+  '/directions': reactPage(Study.Directions), '/schedule': timetable, '/timetable': timetable, '/schedule-old': schedule, '/certificates': certificates, '/certificates/:filter': certificates, '/settings/contract': contractTemplatePage, '/groups': reactPage(Study.Groups), '/groups/:id': reactPage(Study.GroupDetail),
   '/teachers': reactPage(TeachersPage), '/teachers/:id': reactPage(TeacherDetailPage),
   '/finance/dashboard': reactPage(Fin.FinanceDashboard), '/finance/sheet': reactPage(P.FinanceSheetPage), '/finance/contracts-dash': reactPage(Fin.ContractsDashboard), '/finance/online': reactPage(Fin.OnlinePayments), '/finance/kassa': reactPage(Fin.Kassa), '/finance/payments': reactPage(Fin.Payments), '/finance/incomes': reactPage(Fin.Incomes), '/finance/expenses': reactPage(Fin.Expenses), '/finance/salaries': reactPage(Fin.Salaries), '/finance/debtors': reactPage(Fin.Debtors), '/finance/kpi': reactPage(Fin.Kpi), '/finance/bonus': reactPage(Fin.BonusFine),
   '/settings/general': reactPage(P.GeneralSettingsPage), '/settings/roles': reactPage(P.RolesPage), '/settings/workers': reactPage(P.WorkersPage), '/settings/rooms': reactPage(P.RoomsPage), '/settings/holidays': reactPage(P.HolidaysPage), '/settings/print': reactPage(P.PrintSettingsPage), '/settings/payment-types': reactPage(P.PaymentTypesPage), '/settings/reasons': reactPage(P.ReasonsPage), '/settings/tags': reactPage(P.TagsPage), '/settings/discount-categories': reactPage(P.DiscountCategoriesPage),
