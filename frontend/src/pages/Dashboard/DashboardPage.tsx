@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { money } from '@/utils/formatters';
 import { Card } from '@/components/common/Card';
-import { dashboardStats, dayVals, period, rangeOf, som, type Period } from './dashboard.logic';
+import { dashboardStats, dayVals, enrDate, period, rangeOf, som, type Period } from './dashboard.logic';
 import { KpiCard } from './components/Kpi/KpiCard';
 import { Sparkline } from './components/Kpi/Sparkline';
 import { BarChart } from './components/Panels/BarChart';
@@ -25,15 +25,15 @@ export function DashboardPage() {
       <div className="grid grid-cols-[repeat(auto-fill,minmax(var(--spacing-kpi),1fr))] gap-3.5">
         <KpiCard label="Jami o'quvchilar" value={s.studentTotal} icon="users" color="#2563eb" href="/students" extra={<Sparkline vals={dayVals(s.newS)} color="#2563eb" />} />
         <KpiCard label="Yangi o'quvchilar" value={s.newS.length} icon="userPlus" color="#0891b2" href="/students" extra={<Sparkline vals={dayVals(s.newS)} color="#0891b2" />} />
-        <KpiCard label="Faol o'quvchilar" value={s.stat["O'qimoqda"] || 0} icon="grad" color="#3b82f6" href="/students" extra={<Sparkline vals={dayVals(s.newS)} color="#ef4444" />} />
-        <KpiCard label="Sinovdagi o'quvchilar" value={s.stat['Sinov darsida'] || 0} icon="userPlus" color="#6366f1" href="/students" extra={<Sparkline vals={dayVals(s.newS)} color="#10b981" />} />
-        <KpiCard label="Akademik ta'tildagilar" value={s.stat["Akademik ta'til"] || 0} icon="calClock" color="#0ea5e9" href="/students" extra={<Sparkline vals={[0, 0, 1, 0]} />} />
-        <KpiCard label="Faollashtirilgan o'quvchilar" value={s.activated} icon="clipboard" color="#14b8a6" href="/students" extra={<Sparkline vals={dayVals(s.activeEnr, () => 1)} />} />
-        <KpiCard label="Birinchi to'lovni qilganlar" value={new Set(s.pays.map(x => x.studentId)).size} icon="card" color="#7c3aed" href="/finance/payments" extra={<Sparkline vals={dayVals(s.pays)} />} />
+        <KpiCard label="Faol o'quvchilar" value={s.stat["O'qimoqda"] || 0} icon="grad" color="#3b82f6" href="/students" extra={<Sparkline vals={dayVals(s.activeEnr, undefined, enrDate)} color="#3b82f6" />} />
+        <KpiCard label="Sinovdagi o'quvchilar" value={s.stat['Sinov darsida'] || 0} icon="userPlus" color="#6366f1" href="/students" extra={<Sparkline vals={dayVals(s.trialEnr, undefined, enrDate)} color="#6366f1" />} />
+        <KpiCard label="Akademik ta'tildagilar" value={s.stat["Akademik ta'til"] || 0} icon="calClock" color="#0ea5e9" href="/students" extra={<Sparkline vals={dayVals(s.frozenEnr, undefined, enrDate)} color="#0ea5e9" />} />
+        <KpiCard label="Faollashtirilgan o'quvchilar" value={s.activated} icon="clipboard" color="#14b8a6" href="/students" extra={<Sparkline vals={dayVals(s.activeEnr, undefined, enrDate)} />} />
+        <KpiCard label="Birinchi to'lovni qilganlar" value={s.firstPays.length} icon="card" color="#7c3aed" href="/finance/payments" extra={<Sparkline vals={dayVals(s.firstPays)} />} />
         <KpiCard label="Umumiy sotuv konversiyasi" value={s.conv + '%'} icon="percent" color="#c026d3" href="/lids" />
         <KpiCard label="Eng katta yo'qotish bosqichi" value={s.worst && s.worst.n ? s.worst.s.name : '—'} icon="filter" color="#ea580c" href="/reports/lost-lids" size="sm" />
         <KpiCard label="Ro'yxatdan o'tgan lidlar" value={s.lids.length} icon="users" color="#db2777" href="/lids" extra={<Sparkline vals={dayVals(s.lids)} />} />
-        <KpiCard label="Birinchi to'lov qilgan lidlar" value={s.converted.length} icon="shield" color="#a16207" href="/lids" extra={<Sparkline vals={[0, 1, 0]} />} />
+        <KpiCard label="Birinchi to'lov qilgan lidlar" value={s.convertedNew.length} icon="shield" color="#a16207" href="/lids" extra={<Sparkline vals={dayVals(s.convertedNew, undefined, l => l.stageChangedAt || l.createdAt)} />} />
         <KpiCard label="Sertifikat olganlar" value={s.certStudents} icon="award" color="#0f766e" href="/certificates/olganlar" extra={<Sparkline vals={dayVals(s.certificates)} color="#0f766e" />} />
         <KpiCard label="Guruhlar soni" value={s.groupCount} icon="layers" color="#2563eb" href="/groups" />
         <KpiCard label="To'lovlar" value={som(s.paysSum)} icon="wallet" color="#16a34a" href="/finance/payments" size="sm" extra={<Sparkline vals={dayVals(s.pays, amount)} />} />
