@@ -6,7 +6,7 @@ type Rec = Record<string, any>;
 type Data = Record<string, Rec[]>;
 
 // O'qituvchiga umuman yuborilmaydigan (yoki o'zi bilan cheklangan) bo'limlardan tashqari — umumiy ma'lumotnomalar
-const REFERENCE = new Set(['courses', 'directions', 'rooms', 'holidays', 'settings']);
+const REFERENCE = new Set(['courses', 'directions', 'rooms', 'holidays', 'settings', 'paymentTypes']);
 // Guruh bo'yicha cheklanadigan yozuvlar
 const BY_GROUP = new Set(['attendance', 'grades', 'exams', 'classSubjects', 'timetable', 'teacherNotes']);
 // O'qituvchi yoza oladigan bo'limlar (faqat o'z guruhlarida)
@@ -16,7 +16,6 @@ export const TEACHER_OPS = new Set(['coins']);
 // O'quvchi kartasidan o'qituvchiga faqat shu maydonlar yuboriladi (moliya, pasport, manzil — yo'q)
 const STUDENT_KEEP = ['id', 'fullname', 'phone', 'birth', 'gender', 'father', 'mother', 'parentPhone', 'motherPhone', 'telegram', 'email', 'school', 'course', 'coins', 'crystals', 'avatar', 'photo', 'createdAt', '_archived', '_archivedAt', '_createdAt'];
 const ENR_HIDE = ['monthlyPrice', 'yearly', 'chargedMonth', 'discount', 'contractId'];
-const SELF_HIDE = ['rate', 'salary', 'workForm'];
 
 const same = (a: any, b: any) => a != null && b != null && Number(a) === Number(b);
 
@@ -42,7 +41,8 @@ export function scopeForTeacher(tid: number, data: Data): Data {
     else if (col === 'groups') out[col] = rows.filter(g => G.has(Number(g.id))).map(g => omit(g, ['price', 'monthlyPrice']));
     else if (col === 'enrollments') out[col] = enr.map(e => omit(e, ENR_HIDE));
     else if (col === 'students') out[col] = rows.filter(s => S.has(Number(s.id))).map(s => pick(s, STUDENT_KEEP));
-    else if (col === 'teachers') out[col] = rows.filter(t => same(t.id, tid)).map(t => omit(t, SELF_HIDE));
+    else if (col === 'teachers') out[col] = rows.filter(t => same(t.id, tid)); // o'z kartasi to'liq (CEO kiritgan ma'lumotlar)
+    else if (col === 'salaries') out[col] = rows.filter(s => s.ownerType === 'teacher' && same(s.ownerId, tid)); // faqat o'ziga to'langan ish haqi
     else if (BY_GROUP.has(col)) out[col] = rows.filter(r => G.has(Number(r.groupId)) && (col !== 'teacherNotes' || same(r.teacherId, tid)));
     else if (col === 'attUnlocks') out[col] = rows.filter(x => (!x.teacherId || same(x.teacherId, tid)) && (!x.groupId || G.has(Number(x.groupId))));
     else out[col] = [];

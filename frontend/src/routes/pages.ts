@@ -25,3 +25,4 @@ export { TeacherGroups } from '../pages/TeacherPortal/TeacherGroups';
 export { TeacherStudent } from '../pages/TeacherPortal/TeacherStudent';
 export { TeacherReports } from '../pages/TeacherPortal/TeacherReports';
 export { TeacherNotifications } from '../pages/TeacherPortal/TeacherNotifications';
+export { TeacherProfile } from '../pages/TeacherPortal/TeacherProfile';
