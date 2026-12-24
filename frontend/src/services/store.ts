@@ -1,5 +1,5 @@
 // Mahalliy kesh: butun baza bir yo'la olinadi (/api/all) va o'zgarishlar joyida yangilanadi
-import type { BaseRecord, DataCache } from '@/shared/types';
+import type { BaseRecord, DataCache } from '@/utils/types';
 import { api } from './api';
 
 export interface Branch {

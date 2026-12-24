@@ -1,5 +1,5 @@
 // Moliya bo'limi yozuvlari (server /api/all kolleksiyalari): faqat sahifalar ishlatadigan maydonlar
-import type { BaseRecord } from '@/shared/types';
+import type { BaseRecord } from '@/utils/types';
 
 export interface Pay extends BaseRecord {
   studentId: number;

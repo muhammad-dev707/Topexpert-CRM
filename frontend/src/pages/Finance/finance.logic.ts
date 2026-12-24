@@ -1,6 +1,7 @@
 // Moliya bo'limining umumiy hisob-kitoblari (eski finance.js dagi bilan aynan bir xil)
-import { store, todayISO } from '@/shared/legacy';
-import type { BaseRecord } from '@/shared/types';
+import { store } from '@/services/store';
+import { todayISO } from '@/utils/formatters';
+import type { BaseRecord } from '@/utils/types';
 import type { Money, PayMethod, Transfer } from './finance.types';
 
 // Kassaga qo'yilgan pulmi (aks holda — olingan)

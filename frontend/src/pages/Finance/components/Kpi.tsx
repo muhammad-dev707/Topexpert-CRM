@@ -1,6 +1,6 @@
 // Moliya ko'rsatkich kartalari (eski .kpi-grid / .card.kpi)
 import type { ReactNode } from 'react';
-import { Icon } from '@/shared/ui/Icon';
+import { Icon } from '@/components/common/Icon';
 
 // Kartalar to'ri; mb — pastki bo'shliq klassi
 export function KpiGrid({ className = '', children }: { className?: string; children: ReactNode }) {
