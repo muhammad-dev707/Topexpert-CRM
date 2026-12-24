@@ -43,7 +43,7 @@ export function TeacherDetailPage({ params }: { params: { id?: string } }) {
       <TeacherStatRow stats={stats} balance={share.rest} />
       <Card>
         <Tabs items={TABS} value={tab} onChange={setTab} />
-        {tab === 'main' && <TeacherMainTab teacher={t} />}
+        {tab === 'main' && <TeacherMainTab teacher={t} onChange={refresh} />}
         {tab === 'groups' && <TeacherGroupsTab teacher={t} groups={groups} />}
         {tab === 'fin' && <TeacherFinanceTab teacher={t} share={share} />}
       </Card>

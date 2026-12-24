@@ -5,8 +5,9 @@ import { Card, CardTitle } from '@/components/common/Card';
 import { KeyValue } from '@/components/common/KeyValue';
 import { salaryText, teacherBranch } from '../teachers.logic';
 import { TeacherDocs } from './TeacherDocs';
+import { TeacherAccess } from './TeacherAccess';
 
-export function TeacherMainTab({ teacher: t }: { teacher: Teacher }) {
+export function TeacherMainTab({ teacher: t, onChange }: { teacher: Teacher; onChange: () => void }) {
   return (
     <div className="grid grid-cols-2 gap-3.5 max-split:grid-cols-1">
       <Card flat>
@@ -26,6 +27,7 @@ export function TeacherMainTab({ teacher: t }: { teacher: Teacher }) {
         <CardTitle>Diplom va sertifikat</CardTitle>
         <TeacherDocs teacher={t} />
       </Card>
+      <TeacherAccess teacher={t} onChange={onChange} />
     </div>
   );
 }

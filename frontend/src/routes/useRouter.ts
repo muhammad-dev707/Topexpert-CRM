@@ -13,6 +13,9 @@ import { RouteError } from './RouteError';
 
 export type Mode = 'none' | 'login' | 'shell';
 
+// o'qituvchi ochishi mumkin bo'lgan sahifalar
+const TEACHER_PATHS = /^\/(teacher|groups\/\d+|404)$/;
+
 export function useRouter() {
   const [mode, setMode] = useState<Mode>('none');
   // qobiq qayta qurilishi (menyu qulflanganda) — kalit sifatida ishlatiladi
@@ -37,6 +40,8 @@ export function useRouter() {
         catch { location.hash = '#/login'; return; }
       }
     }
+    // o'qituvchi — faqat o'z kabineti va guruh sahifalari
+    if (store.user.isTeacher && !TEACHER_PATHS.test(h)) { location.replace('#/teacher'); return; }
     await loadIfStale(); // birinchi kirishda va har daqiqada bir marta yangilanadi; saqlashlar keshni o'zi yangilaydi
     if (!view.current?.isConnected) shell();
     const el = view.current;

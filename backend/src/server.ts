@@ -742,6 +742,14 @@ async function handle(req, res) {
         if (body.self) return inHome(user, async () => { const col = user.isTeacher ? 'teachers' : 'workers'; return setPassword(col, user.id, password, true); });
         const { col, id } = body;
         if (!SECRET_COLS.has(col)) return send(res, 400, { error: 'Parol faqat xodim yoki o\'qituvchiga qo\'yiladi' });
+        // tizimga kirishni o'chirish (parol olib tashlanadi; faol sessiyalari ham bekor bo'ladi) — faqat CEO
+        if (body.revoke) {
+          if (!isCeo(user)) return send(res, 403, { error: "Kirishni faqat CEO o'chiradi" });
+          if (col === 'workers' && Number(id) === user.id) return send(res, 400, { error: "O'z kirishingizni o'chira olmaysiz" });
+          const r = q.get.get(col, Number(id)); if (!r) return send(res, 404, { error: 'Topilmadi' });
+          const d = JSON.parse(r.data); delete d.password; q.upd.run(JSON.stringify(d), col, Number(id));
+          return send(res, 200, { ok: true });
+        }
         const self = cur() === homeCtx(user) && Number(id) === user.id && (col === 'teachers') === user.isTeacher;
         return setPassword(col, id, password, self);
       }
@@ -805,7 +813,7 @@ async function handle(req, res) {
       if (req.method === 'POST' && !id) {
         const body = await readBody(req);
         delete body.id; delete body.hasPassword; for (const k of Object.keys(body)) if (k.startsWith('_')) delete body[k];
-        if (body.password) body.password = hash(body.password); else delete body.password;
+        if (body.password && SECRET_COLS.has(col) && isCeo(user)) body.password = hash(body.password); else delete body.password;
         if (col === 'attendance') attGuard(user, body.date, body.groupId);
         if (col === 'grades') gradeGuard(body);
         body.createdAt = body.createdAt || new Date().toISOString();
@@ -819,7 +827,8 @@ async function handle(req, res) {
         if (col === 'attendance') { attGuard(user, cur.date, cur.groupId); if (body.date && body.date !== cur.date) attGuard(user, body.date, body.groupId ?? cur.groupId); }
         if (col === 'grades' && 'grade' in body) gradeGuard({ ...cur, ...body });
         delete body.id; for (const k of Object.keys(body)) if (k.startsWith('_')) delete body[k];
-        if ('password' in body) { if (body.password) body.password = hash(body.password); else delete body.password; }
+        // parol faqat CEO tomonidan (yoki /api/password orqali) qo'yiladi
+        if ('password' in body) { if (body.password && SECRET_COLS.has(col) && isCeo(user)) body.password = hash(body.password); else delete body.password; }
         delete body.hasPassword;
         const next = { ...cur, ...body }; q.upd.run(JSON.stringify(next), col, id);
         return send(res, 200, pubRow(col, q.get.get(col, id)));

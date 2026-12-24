@@ -17,3 +17,4 @@ export { TasksPage } from '../pages/Tasks/TasksPage';
 export { NotificationsPage } from '../pages/Notifications/NotificationsPage';
 export { FeedbackPage } from '../pages/Feedback/FeedbackPage';
 export { ProfilePage } from '../pages/Settings/Profile/ProfilePage';
+export { TeacherHome } from '../pages/TeacherPortal/TeacherHome';

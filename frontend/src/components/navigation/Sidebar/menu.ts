@@ -27,7 +27,11 @@ function byOrder<T>(arr: T[], order: string[] | undefined, keyOf: (x: T) => stri
   return arr.map((x, i) => [x, i] as const).sort((a, b) => pos(keyOf(a[0])) - pos(keyOf(b[0])) || a[1] - b[1]).map(a => a[0]);
 }
 
+// O'qituvchi kirganda — faqat o'z kabineti (admin bo'limlari ko'rinmaydi)
+export const TEACHER_NAV: NavSection[] = [{ key: 'teacher', label: 'Kabinet', icon: 'user', href: '/teacher' }];
+
 export function orderedNav(): NavSection[] {
+  if (store.user?.isTeacher) return TEACHER_NAV;
   const o = menuSet().menuOrder || {};
   return byOrder(NAV, o.sections, n => n.key).map(n => n.groups
     ? { ...n, groups: byOrder(n.groups, (o.groups || {})[n.key], g => g.title || '').map(g => ({ ...g, items: byOrder(g.items, (o.items || {})[`${n.key}:${g.title || ''}`], it => it[1]) })) }
