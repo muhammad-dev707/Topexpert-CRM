@@ -37,7 +37,7 @@ export function Shell({ viewRef, activePath, rebuild }: Props) {
     <div id="app" className="flex min-h-screen">
       <Sidebar center={snap.center} activePath={activePath} mobileOpen={mobileOpen} closeMobile={() => now(() => setMobileOpen(false))} rebuild={rebuild} />
       <div id="sbb" onClick={() => now(() => setMobileOpen(false))} className={mobileOpen ? 'fixed inset-0 z-29 block bg-sb-back form:hidden' : 'hidden'} />
-      <div className="ml-65 flex min-w-0 flex-1 flex-col max-form:ml-0 print:m-0">
+      <div className="ml-25 flex min-w-0 flex-1 flex-col max-form:ml-0 print:m-0">
         <Topbar center={snap.center} unread={snap.unread} onMenu={() => now(() => setMobileOpen(o => !o))} onAvatar={e => { e.stopPropagation(); now(() => setMenuOpen(o => !o)); }} />
         <div className="flex-1 p-5" id="view" ref={viewRef} />
         <Footer />

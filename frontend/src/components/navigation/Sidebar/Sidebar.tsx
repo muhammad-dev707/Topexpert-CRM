@@ -1,13 +1,14 @@
-// Yon panel: logotip va markaz nomi, bo'limlar ro'yxati; bo'lim bosilganda shu joyda pastga ochiladi (akkordeon).
-// Bir vaqtda faqat bitta bo'lim ochiq turadi; faol sahifa bo'limi avtomatik ochiladi. Menyu tartibi sichqoncha bilan sudrab o'zgartiriladi,
+// Yon panel: ingichka ikonali panel; bo'lim ustiga borilganda (yoki bosilganda) yonida menyu ochiladi.
+// Bir vaqtda faqat bitta bo'lim menyusi ochiq turadi. Menyu tartibi sichqoncha bilan sudrab o'zgartiriladi,
 // sozlamalarda (serverda) saqlanadi, «Qulflash» bilan muzlatiladi. Telefonda (760px dan tor) chapdan chiqib keladi.
-import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { save } from '@/services/store';
 import { toast } from '@/components/common/toast';
 import { Icon } from '@/components/common/Icon';
 import type { NavSection } from '../../../routes/routeTable';
 import { activeItem, collectOrder, itemBox, menuSet, orderedNav } from './menu';
-import { DashLink, SidebarSection, type DragApi, type DragList } from './SidebarSection';
+import { DashLink, placeFly, SidebarSection, type DragApi, type DragList } from './SidebarSection';
 
 interface Props {
   center: string;
@@ -41,16 +42,35 @@ export function Sidebar({ center, activePath, mobileOpen, closeMobile, rebuild }
   const [nav, setNav] = useState(orderedNav);
   const navRef = useRef(nav);
   const [locked] = useState(() => !!menuSet().menuLocked);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const openRef = useRef(openKey);
+  openRef.current = openKey;
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const sbRef = useRef<HTMLElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
   const drag = useRef<{ el: HTMLElement; list: DragList; key: string } | null>(null);
-  const active = useMemo(() => activeItem(nav, activePath), [nav, activePath]);
-  const activeSec = active?.box.split(':')[0] ?? null;
-  // ochiq bo'lim: foydalanuvchi tanlagani, aks holda faol sahifa bo'limi
-  const [openKey, setOpenKey] = useState<string | null>(activeSec);
-  useEffect(() => { if (activeSec) setOpenKey(activeSec); }, [activeSec]);
 
-  // Havola bosilganda: telefonda panel yopiladi
-  const onLink = () => { setTimeout(closeMobile, 50); };
+  const placeOpen = () => sbRef.current?.querySelectorAll<HTMLElement>('[data-sec]').forEach(s => { if (s.dataset.sec === openRef.current) placeFly(s); });
+  const openSec = (key: string) => {
+    clearTimeout(closeTimer.current);
+    // darhol chiziladi (eski kod kabi — menyu shu hodisaning o'zida ochiladi)
+    if (openRef.current === key) placeOpen(); else flushSync(() => setOpenKey(key));
+  };
+  const closeSec = (key: string) => setOpenKey(k => (k === key ? null : k));
+  const closeAll = () => setOpenKey(null);
+
+  useEffect(() => {
+    const onResize = () => placeOpen();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeAll(); };
+    const onClick = (e: globalThis.MouseEvent) => { if (!(e.target as Element)?.closest?.('[data-sec]')) closeAll(); };
+    window.addEventListener('resize', onResize);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('click', onClick);
+    return () => { window.removeEventListener('resize', onResize); document.removeEventListener('keydown', onKey); document.removeEventListener('click', onClick); };
+  }, []);
+
+  // Havola bosilganda: menyu yopiladi, telefonda panel ham yopiladi
+  const onLink = () => { closeAll(); setTimeout(closeMobile, 50); };
 
   // Sudrab tashlash: faqat bir xil ota konteyner ichida (bo'limlar, guruhlar, sahifalar)
   const dragApi: DragApi = {
@@ -103,18 +123,21 @@ export function Sidebar({ center, activePath, mobileOpen, closeMobile, rebuild }
     rebuild();
   };
 
+  const active = useMemo(() => activeItem(nav, activePath), [nav, activePath]);
+
   return (
     <aside
       id="sb"
+      ref={sbRef}
+      onScroll={placeOpen}
       onDragOver={onDragOver}
       onDrop={e => e.preventDefault()}
-      className={`fixed inset-y-0 left-0 z-30 flex w-65 flex-col overflow-x-hidden overflow-y-auto border-r border-side-line bg-white px-3 pt-4 pb-3 [scrollbar-width:thin] max-form:shadow-card max-form:transition-transform max-form:duration-200 max-form:ease-side print:hidden ${mobileOpen ? '' : 'max-form:-translate-x-full'}`}
+      className={`fixed inset-y-0 left-0 z-30 flex w-25 flex-col items-center overflow-x-hidden overflow-y-auto border-r border-side-line bg-white px-2.5 pt-4 pb-3 [scrollbar-width:none] max-form:shadow-card max-form:transition-transform max-form:duration-200 max-form:ease-side print:hidden [&::-webkit-scrollbar]:hidden ${mobileOpen ? '' : 'max-form:-translate-x-full'}`}
     >
-      <a className="mb-5 flex shrink-0 items-center gap-3 px-2 no-underline" href="#/" title={center} onClick={onLink}>
-        <img src="/img/tt-logo.jpg" alt="" draggable="false" className="block size-10 shrink-0 rounded-xl object-cover" />
-        <b className="text-body leading-tight text-head">{center}</b>
+      <a className="mb-5.5 block shrink-0" href="#/" title={center} onClick={onLink}>
+        <img src="/img/tt-logo.jpg" alt={center} draggable="false" className="block size-13.5 rounded-logo object-cover shadow-logo" />
       </a>
-      <nav className="flex w-full flex-col gap-1">
+      <nav className="flex w-full flex-col gap-2">
         {nav.map(n => n.href
           ? <DashLink key={n.key} n={n} active={activePath === '/' && n.key === 'dash'} drag={dragApi} onLink={onLink} />
           : (
@@ -125,7 +148,9 @@ export function Sidebar({ center, activePath, mobileOpen, closeMobile, rebuild }
               active={active}
               drag={dragApi}
               onLink={onLink}
-              onToggle={() => setOpenKey(k => (k === n.key ? null : n.key))}
+              onToggle={(e: MouseEvent) => { e.stopPropagation(); if (openRef.current === n.key) closeSec(n.key); else openSec(n.key); }}
+              onEnter={() => { if (window.matchMedia('(hover:hover)').matches) openSec(n.key); }}
+              onLeave={() => { clearTimeout(closeTimer.current); closeTimer.current = window.setTimeout(() => closeSec(n.key), 160); }}
             />
           ))}
       </nav>
@@ -134,10 +159,10 @@ export function Sidebar({ center, activePath, mobileOpen, closeMobile, rebuild }
           type="button"
           onClick={() => relock(!locked)}
           title={locked ? "Menyu tartibi qulflangan. Bosing — tartibni o'zgartirishni yoqish" : "Bo'lim va sahifalarni sichqoncha bilan sudrab joyini o'zgartiring. Bosing — tartibni qulflash"}
-          className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-dashed border-lock-line bg-white px-3 py-2 text-small text-hint hover:border-lock-hover-line hover:bg-soft hover:text-primary"
+          className="flex w-full cursor-pointer flex-col items-center gap-0.75 rounded-xl border border-dashed border-lock-line bg-white px-1 py-2 text-lock text-hint hover:border-lock-hover-line hover:bg-side-active-bg hover:text-side-active"
         >
-          <Icon name={locked ? 'lock' : 'move'} className="size-4 shrink-0" />
-          {locked ? 'Menyu tartibini ochish' : 'Menyu tartibini qulflash'}
+          <Icon name={locked ? 'lock' : 'move'} className="size-4.5 shrink-0 align-[-0.2em]" />
+          <span className="text-caption">{locked ? 'Ochish' : 'Qulflash'}</span>
         </button>
       </div>
     </aside>
