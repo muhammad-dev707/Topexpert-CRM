@@ -27,18 +27,18 @@ interface LegacyCore {
   teacherWeight(teacherId: number, groupId: number | undefined): number;
   groupSubjects(groupId: number): ClassSubject[];
   groupStudents(groupId: number): (Enrollment & { student?: BaseRecord })[];
+  studentStatus(studentId: number, rec?: BaseRecord): string;
 }
 
 const C = core as unknown as LegacyCore;
 
 export const store = C.S;
-export const { DAYS, by, nameOf, save, archive, api, money, fdate, todayISO, branchList, teacherGroupIds, teacherWeight, groupSubjects, groupStudents } = C;
+export const { DAYS, by, nameOf, save, archive, api, money, fdate, todayISO, branchList, teacherGroupIds, teacherWeight, groupSubjects, groupStudents, studentStatus } = C;
 
 export const ICONS = RAW_ICONS as Record<string, string>;
 
 // Hali eski ko'rinishdagi umumiy oynalar (Xodimlar, Lidlar, Sertifikatlar bilan umumiy) — o'sha bo'limlar ko'chirilganda almashtiriladi
 import { toast as legacyToast, editModal as legacyEditModal } from '../legacy/core.js';
-import { smsModal as legacySmsModal } from '../legacy/lids.js';
 import { viewFile as legacyViewFile } from '../legacy/certificates.js';
 import type { FileRef } from './types';
 
@@ -54,5 +54,6 @@ export const editModal = legacyEditModal as unknown as (opts: {
   transform?: (d: Record<string, unknown>, rec: Record<string, unknown>) => Record<string, unknown> | void;
   after?: (saved: BaseRecord) => unknown;
 }) => void;
-export const smsModal = legacySmsModal as unknown as (targets: { fullname: string; phone?: string }[]) => void;
+// SMS jo'natish oynasi endi React'da (Marketing → SMS → jo'natish)
+export { smsModal } from '@/features/marketing/sms/send/SmsSendModal';
 export const viewFile = legacyViewFile as unknown as (file: FileRef | null | undefined, title: string, fallbackName?: string) => Promise<void>;

@@ -1,5 +1,3 @@
-import { dashboard } from './dashboard.js';
-import { lids } from './lids.js';
 import { students, studentDetail } from './students.js';
 import { groups, groupDetail } from './groups.js';
 import { TeachersPage, TeacherDetailPage } from '@/features/hr/teachers';
@@ -56,7 +54,7 @@ export const NAV = [
 ];
 
 export const routes = {
-  '/': dashboard, '/lids': lids,
+  '/': reactPage(P.DashboardPage), '/lids': reactPage(P.LidsPage),
   '/students': students, '/students/:id': studentDetail,
   '/directions': directions, '/schedule': timetable, '/timetable': timetable, '/schedule-old': schedule, '/certificates': certificates, '/certificates/:filter': certificates, '/settings/contract': contractTemplatePage, '/groups': groups, '/groups/:id': groupDetail,
   '/teachers': reactPage(TeachersPage), '/teachers/:id': reactPage(TeacherDetailPage),
