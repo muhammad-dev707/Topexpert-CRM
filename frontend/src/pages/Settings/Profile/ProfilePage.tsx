@@ -141,8 +141,8 @@ export function ProfilePage() {
             <div className="mb-2 flex flex-wrap gap-1.5">
               <Badge tone="pri">{role}</Badge>
               {isCeo && <Badge tone="ok">To'liq huquq</Badge>}
-              {/* eski sahifadagidek: u.branch obyekt bo'lsa «[object Object]» chiqadi */}
-              {u.branch && <Badge>{String(u.branch)}</Badge>}
+              {/* filial nomi (u.branch — { id, name } obyekt) */}
+              {u.branch?.name && <Badge>{u.branch.name}</Badge>}
             </div>
             <div className="flex flex-wrap gap-4 text-body text-muted">
               <span className="inline-flex items-center gap-1.5"><Icon name="phone" className="size-btn-icon shrink-0" />{` ${u.phone || '—'}`}</span>

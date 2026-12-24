@@ -82,7 +82,8 @@ function create(col, obj) {
 // Bo'sh baza: admin ADMIN_PHONE / ADMIN_PASSWORD dan yaratiladi; demo ma'lumotlar faqat SEED_DEMO=true bo'lsa
 function initIfEmpty() {
   if (q.count.get().c > 0) return;
-  const adminPhone = String(process.env.ADMIN_PHONE || '').trim();
+  // ADMIN_PHONE da bir nechta raqam bo'lishi mumkin — bu yerda birinchisi, qolganlarini ensureAdmins() yaratadi
+  const adminPhone = String(process.env.ADMIN_PHONE || '').split(',')[0].trim();
   const adminPass = String(process.env.ADMIN_PASSWORD || '');
   if (IS_PROD && (!adminPhone || !adminPass)) {
     console.error("Xato: baza bo'sh va production rejimida ADMIN_PHONE va ADMIN_PASSWORD berilishi shart. Server to'xtatildi.");
@@ -127,7 +128,10 @@ function ensureAdmins() {
     || create('roles', { name: 'CEO', department: 'Boshqaruv', permissions: ['students', 'groups', 'teachers', 'finance', 'lids', 'reports', 'settings', 'archive', 'salary', 'ceo'], createdAt: new Date().toISOString() });
   for (const ph of phones) {
     const norm = phoneKey(ph); if (!norm) continue;
-    const w = q.list.all('workers', 0).map(row).find(x => phoneKey(x.phone) === norm);
+    const ws = q.list.all('workers', 0).map(row);
+    const w = ws.find(x => phoneKey(x.phone) === norm);
+    // bu raqam boshqa xodimning qo'shimcha raqami bo'lsa — alohida hisob yaratilmaydi
+    if (!w && ws.some(x => x.phone2 && phoneKey(x.phone2) === norm)) continue;
     if (!w) { const roleId = ceoRole(); create('workers', { fullname: 'CEO', position: 'CEO', department: 'Boshqaruv', phone: '+998 ' + norm.slice(3).replace(/^(\d{2})(\d{3})(\d{2})(\d{2})$/, '$1 $2-$3-$4'), password: hash(pass), salary: 0, salaryType: 'Oylik', roleId, roleIds: [roleId], createdAt: new Date().toISOString() }); console.log('CEO hisobi yaratildi: ' + norm); }
     else if (!w.password) { const roleId = ceoRole(); const d = { ...w, password: hash(pass), roleId, roleIds: [...new Set<any>([roleId, ...(w.roleIds || [])])] }; for (const k of Object.keys(d)) if (k === 'id' || k.startsWith('_')) delete d[k]; q.upd.run(JSON.stringify(d), 'workers', w.id); console.log('CEO paroli qo\'yildi: ' + norm); }
   }
@@ -583,7 +587,9 @@ async function handle(req, res) {
         if (failCount(kPhone) >= 10 || failCount(kIp) >= 30) return send(res, 429, { error: "Juda ko'p urinish. 15 daqiqadan keyin qayta urinib ko'ring" });
         const all = [...q.list.all('workers', 0).map(r => ({ ...row(r), _t: 0 })), ...q.list.all('teachers', 0).map(r => ({ ...row(r), _t: 1 }))];
         const OPEN = IS_PROD ? process.env.REQUIRE_PASSWORD === '0' : process.env.REQUIRE_PASSWORD !== '1'; // production'da parol majburiy; lokalda parolsiz kirish (parol yoqish: REQUIRE_PASSWORD=1)
-        let u = all.find(w => norm && phoneKey(w.phone) === norm && w.password && (OPEN || verify(password, w.password)));
+        // asosiy raqam, bo'lmasa qo'shimcha raqam (phone2) bo'yicha — bitta odam ikki raqam bilan bitta hisobga kiradi
+        const okPass = w => w.password && (OPEN || verify(password, w.password));
+        let u = all.find(w => norm && phoneKey(w.phone) === norm && okPass(w)) || all.find(w => norm && w.phone2 && phoneKey(w.phone2) === norm && okPass(w));
         if (!u && OPEN && !password) u = all.find(w => w._t === 0 && w.roleId) || all[0];
         let home = '';
         if (!u && norm) for (const n of branchNames()) { const bc = BR_OPEN(brId(n)); if (!bc) continue;
@@ -708,6 +714,9 @@ async function handle(req, res) {
         if (phone2 === null) return send(res, 400, { error: "Qo'shimcha telefon raqam to'liq bo'lishi kerak" });
         const taken = ['workers', 'teachers'].some(c => q.list.all(c, 0).some(x => !(c === col && x.id === user.id) && phoneKey(JSON.parse(x.data).phone) === phoneKey(phone)));
         if (taken) return send(res, 400, { error: "Bu telefon raqam boshqa xodimda band" });
+        // qo'shimcha raqam ham kirish uchun ishlatiladi — u boshqa xodimning raqami bo'lmasligi kerak
+        const taken2 = phone2 && ['workers', 'teachers'].some(c => q.list.all(c, 0).some(x => { if (c === col && x.id === user.id) return false; const o = JSON.parse(x.data); return [o.phone, o.phone2].some(p => p && phoneKey(p) === phoneKey(phone2)); }));
+        if (taken2) return send(res, 400, { error: "Qo'shimcha raqam boshqa xodimda band" });
         const email = String(b.email ?? d.email ?? '').trim();
         if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 400, { error: "Email noto'g'ri" });
         let avatar = d.avatar || '';
