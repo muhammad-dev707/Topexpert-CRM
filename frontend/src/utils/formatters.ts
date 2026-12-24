@@ -1,8 +1,8 @@
 // Formatlash yordamchilari: matn, summa, sana, vaqt
 export const esc = (s: unknown): string =>
   String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-// 7 500 000 (bo'shliq — ingichka bo'shliq belgisi)
-export const money = (n: unknown): string => Math.round(Number(n) || 0).toLocaleString('ru-RU').replace(/ /g, ' ');
+// 7 500 000 (ru-RU ajratgichi — bo'linmas bo'shliq — oddiy bo'shliqqa almashtiriladi)
+export const money = (n: unknown): string => Math.round(Number(n) || 0).toLocaleString('ru-RU').replace(/\u00a0/g, ' ');
 export const som = (n: unknown): string => money(n) + " so'm";
 export const todayISO = (): string => new Date().toISOString().slice(0, 10);
 export const addDays = (d: string, n: number): string => {

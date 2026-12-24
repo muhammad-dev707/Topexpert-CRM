@@ -1,0 +1,15 @@
+/* Ekran kengligi chegaralari (Tailwind breakpointlari): max-<nom>: — shu kenglikdan tor ekranda */
+@theme {
+  --breakpoint-split: 700px;     /* ikki ustunli blok bir ustunga tushadigan kenglik */
+  --breakpoint-form: 760px;      /* forma bir ustunga tushadigan kenglik */
+  --breakpoint-wide: 1000px;     /* chap ustunli sahifa bir ustunga tushadigan kenglik */
+  --breakpoint-fin-narrow: 701px;   /* eski @media(max-width:700px) — 700px ham kiradi */
+  --breakpoint-prof: 861px;      /* profil kartalari bir ustunga tushadi: eski max-width:860px (860 ham kiradi) */
+  --breakpoint-sheet: 701px;     /* moliya jadvali: eski max-width:700px (700 ham kiradi) */
+  --breakpoint-le700: 701px;     /* eski @media(max-width:700px) — 700px ham kiradi */
+  --breakpoint-fly1: 600px;          /* ko'p ustunli menyu bitta ustunga tushadi */
+  --breakpoint-fly3: 900px;          /* uch ustunli menyu ikki ustunga tushadi */
+  --breakpoint-login: 420px;
+  --breakpoint-jx: 701px;        /* max-jx: — 700px va undan tor ekran */
+  --breakpoint-tt-xl: 1600px;    /* guruh haftaligi katta ekranda */
+}
