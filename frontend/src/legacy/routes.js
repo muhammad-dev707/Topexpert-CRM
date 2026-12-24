@@ -1,8 +1,6 @@
 import { TeachersPage, TeacherDetailPage } from '@/features/hr/teachers';
 import { timetable } from './timetable.js';
 import { schedule } from './schedule.js';
-import { certificates } from './certificates.js';
-import { contractTemplatePage } from './contracts.js';
 import * as P from '@/features/pages';
 import { ARCH_ITEMS } from '@/features/tech/archive/archiveConfig';
 // React'ga ko'chirilgan sahifalar
@@ -52,7 +50,7 @@ export const NAV = [
 export const routes = {
   '/': reactPage(P.DashboardPage), '/lids': reactPage(P.LidsPage),
   '/students': reactPage(Study.Students), '/students/:id': reactPage(Study.StudentDetail),
-  '/directions': reactPage(Study.Directions), '/schedule': timetable, '/timetable': timetable, '/schedule-old': schedule, '/certificates': certificates, '/certificates/:filter': certificates, '/settings/contract': contractTemplatePage, '/groups': reactPage(Study.Groups), '/groups/:id': reactPage(Study.GroupDetail),
+  '/directions': reactPage(Study.Directions), '/schedule': timetable, '/timetable': timetable, '/schedule-old': schedule, '/certificates': reactPage(P.CertificatesPage), '/certificates/:filter': reactPage(P.CertificatesPage), '/settings/contract': reactPage(P.ContractTemplatePage), '/groups': reactPage(Study.Groups), '/groups/:id': reactPage(Study.GroupDetail),
   '/teachers': reactPage(TeachersPage), '/teachers/:id': reactPage(TeacherDetailPage),
   '/finance/dashboard': reactPage(Fin.FinanceDashboard), '/finance/sheet': reactPage(P.FinanceSheetPage), '/finance/contracts-dash': reactPage(Fin.ContractsDashboard), '/finance/online': reactPage(Fin.OnlinePayments), '/finance/kassa': reactPage(Fin.Kassa), '/finance/payments': reactPage(Fin.Payments), '/finance/incomes': reactPage(Fin.Incomes), '/finance/expenses': reactPage(Fin.Expenses), '/finance/salaries': reactPage(Fin.Salaries), '/finance/debtors': reactPage(Fin.Debtors), '/finance/kpi': reactPage(Fin.Kpi), '/finance/bonus': reactPage(Fin.BonusFine),
   '/settings/general': reactPage(P.GeneralSettingsPage), '/settings/roles': reactPage(P.RolesPage), '/settings/workers': reactPage(P.WorkersPage), '/settings/rooms': reactPage(P.RoomsPage), '/settings/holidays': reactPage(P.HolidaysPage), '/settings/print': reactPage(P.PrintSettingsPage), '/settings/payment-types': reactPage(P.PaymentTypesPage), '/settings/reasons': reactPage(P.ReasonsPage), '/settings/tags': reactPage(P.TagsPage), '/settings/discount-categories': reactPage(P.DiscountCategoriesPage),

@@ -293,3 +293,35 @@
 
   --breakpoint-le700: 701px;     /* eski @media(max-width:700px) — 700px ham kiradi */
 }
+
+/* To'lov, chegirma, guruhga qo'shish oynalari, sertifikatlar va shartnomalar (modals) */
+@theme {
+  --color-level: #3730a3;        /* daraja belgisi (A1 … C2) */
+  --color-level-bg: #eef2ff;
+  --color-level-line: #c7d2fe;
+  --color-level-a-line: #cbd5e1; /* A1, A2: matn — control, fon — soft-2 */
+  --color-level-b1: #0e7490;
+  --color-level-b1-bg: #ecfeff;
+  --color-level-b1-line: #a5f3fc;
+  --color-level-b2: #1d4ed8;
+  --color-level-b2-bg: #eff6ff;
+  --color-level-b2-line: #bfdbfe;
+  --color-level-c1: #15803d;     /* fon — ok-soft */
+  --color-level-c1-line: #bbf7d0;
+  --color-level-c2: #a16207;
+  --color-level-c2-bg: #fefce8;
+  --color-level-c2-line: #fde68a;
+
+  --text-micro: 10px;            /* sertifikat oynasidagi «Guruh» yorlig'i */
+  --text-pick: 13.5px;           /* talabalar ro'yxati qatori */
+  --tracking-level: 0.3px;
+  --font-code: monospace;        /* shartnoma shabloni matni */
+
+  --spacing-level-min: 38px;     /* daraja belgisining eng kichik kengligi */
+  --spacing-pick-search: 180px;  /* talabalar qidiruvi */
+  --spacing-pick-list: 240px;    /* talabalar ro'yxati balandligi */
+  --spacing-cert-group: 160px;   /* sertifikat oynasida guruh ustuni */
+  --spacing-viewer: 72vh;        /* fayl ko'rish oynasi balandligi */
+  --spacing-contract-col: 320px; /* shartnoma shabloni ustuni */
+  --spacing-contract-file: 420px;/* shartnoma namunasi (PDF) balandligi */
+}

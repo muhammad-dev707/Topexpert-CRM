@@ -2,7 +2,7 @@
 // React sahifalar ular bilan faqat shu fayl orqali, turlari bilan ishlaydi. core.js React'ga o'tgach shu fayl almashtiriladi.
 import * as core from '../legacy/core.js';
 import { ICONS as RAW_ICONS } from '../legacy/icons.js';
-import type { BaseRecord, ClassSubject, DataCache, Enrollment } from './types';
+import type { BaseRecord, ClassSubject, DataCache, Enrollment, Group } from './types';
 
 export interface CurrentUser {
   id: number;
@@ -28,19 +28,29 @@ interface LegacyCore {
   groupSubjects(groupId: number): ClassSubject[];
   groupStudents(groupId: number): (Enrollment & { student?: BaseRecord })[];
   studentStatus(studentId: number, rec?: BaseRecord): string;
+  // to'lov, chegirma, guruhga qo'shish, tanga — server amallari (kesh o'zi yangilanadi)
+  op<T = Record<string, unknown>>(name: string, body: Record<string, unknown>): Promise<T>;
+  MONTHS: string[];
+  studyMonths(g: Group | undefined): string[];
+  semesters(): { from: string; to: string }[];
+  currentSem(): number;
+  discMonth(studentId: number, groupId: number, month: string): number;
+  groupPrice(g: Group | undefined): number;
+  groupYearly(g: Group | undefined): number;
+  balanceSubgroups(groupId: number): Promise<unknown>;
+  studentGroups(studentId: number): (Enrollment & { group: Group })[];
 }
 
 const C = core as unknown as LegacyCore;
 
 export const store = C.S;
 export const { DAYS, by, nameOf, save, archive, api, money, fdate, todayISO, branchList, teacherGroupIds, teacherWeight, groupSubjects, groupStudents, studentStatus } = C;
+export const { studyMonths, semesters, currentSem, discMonth, groupYearly, balanceSubgroups, studentGroups } = C;
 
 export const ICONS = RAW_ICONS as Record<string, string>;
 
 // Hali eski ko'rinishdagi umumiy oynalar (Xodimlar, Lidlar, Sertifikatlar bilan umumiy) — o'sha bo'limlar ko'chirilganda almashtiriladi
 import { toast as legacyToast, editModal as legacyEditModal } from '../legacy/core.js';
-import { viewFile as legacyViewFile } from '../legacy/certificates.js';
-import type { FileRef } from './types';
 
 type FieldDef = Record<string, unknown>;
 
@@ -56,7 +66,8 @@ export const editModal = legacyEditModal as unknown as (opts: {
 }) => void;
 // SMS jo'natish oynasi endi React'da (Marketing → SMS → jo'natish)
 export { smsModal } from '@/features/marketing/sms/send/SmsSendModal';
-export const viewFile = legacyViewFile as unknown as (file: FileRef | null | undefined, title: string, fallbackName?: string) => Promise<void>;
+// Faylni (rasm yoki PDF) oynada ko'rsatish — React'ga ko'chirildi
+export { viewFile } from './ui/FileViewer';
 
 // Moliya bo'limi ishlatadigan eski yordamchilar: server amallari, to'lov oynasi (legacy/actions.js — boshqa bo'lim bilan umumiy)
 import { op as legacyOp } from '../legacy/core.js';
