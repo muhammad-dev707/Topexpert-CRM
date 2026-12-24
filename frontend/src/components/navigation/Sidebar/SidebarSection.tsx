@@ -106,7 +106,9 @@ export function SidebarSection({ n, open, active, drag, onToggle, onEnter, onLea
               className={`group/item flex items-start gap-3 font-medium no-underline break-inside-avoid ${ease} hover:bg-side-active-bg hover:text-side-active ${compact ? 'px-2.5 py-2 text-field' : 'px-3 py-2.25 text-body'} ${on ? 'bg-side-active-bg font-semibold text-side-active' : 'text-subtle'} ${drag.draggingId === id ? draggingLook : 'rounded-fly-item'} ${drag.editable ? 'cursor-grab' : ''}`}
               {...drag.props(id, href, { kind: 'item', box })}
             >
-              <span className={`mt-[0.55em] size-1.5 shrink-0 rounded-full ${ease} ${on ? 'bg-side-active' : 'bg-faint group-hover/item:bg-side-active'}`} />
+              <span className="mt-[0.62em] flex w-4 shrink-0">
+                <span className={`h-px ${ease} ${on ? 'w-4 bg-side-active' : 'w-3 bg-faint group-hover/item:w-4 group-hover/item:bg-side-active'}`} />
+              </span>
               <span className="min-w-0 flex-1 leading-snug">{label}</span>
             </a>
           );
