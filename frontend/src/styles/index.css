@@ -11,6 +11,7 @@
 /* Tailwind faqat yangi kodni ko'rib chiqadi (eski JS satrlaridagi klasslar utility bo'lib qolmasin) */
 @source "../features";
 @source "../shared";
+@source "../pages";
 
 /* Loyiha ranglari — style.css dagi :root o'zgaruvchilaridan (yagona manba) */
 @theme inline {
@@ -110,4 +111,40 @@
   --breakpoint-split: 700px;     /* ikki ustunli blok bir ustunga tushadigan kenglik */
   --breakpoint-form: 760px;      /* forma bir ustunga tushadigan kenglik */
   --breakpoint-wide: 1000px;     /* chap ustunli sahifa bir ustunga tushadigan kenglik */
+}
+
+/* Moliya bo'limi (pages/Finance): ko'rsatkich kartalari, grafiklar, kontrakt jadvali, qarzdorlik qidiruvi */
+@theme {
+  --color-fin-in: #10b981;          /* kirim, to'lovlar */
+  --color-fin-out: #ef4444;         /* chiqim, xarajatlar */
+  --color-fin-salary: #f59e0b;      /* ish haqi; to'lov % o'rtacha */
+  --color-fin-online: #0ea5e9;      /* Payme/Click, yillik qoldiq */
+  --color-fin-bonus: #8b5cf6;
+  --color-fin-payme: #00baff;
+  --color-fin-click: #0057ff;
+  --color-fin-blue: #3b82f6;
+  --color-fin-violet: #7c3aed;
+  --color-fin-rose: #e11d48;
+  --color-fin-fuchsia: #c026d3;
+  --color-fin-note: #fffbeb;        /* eslatma kartasi foni */
+  --color-fin-track: #e2e8f0;       /* to'lov % chizig'i foni */
+  --color-fin-group-hover: #eef2ff; /* kontrakt jadvali: guruh qatori */
+
+  --text-fin-kpi: 20px;             /* moliya ko'rsatkichi qiymati */
+  --text-fin-title: 15px;           /* kassa kartasi sarlavhasi */
+
+  --spacing-fin-chart: 170px;       /* 6 oylik grafik balandligi */
+  --spacing-fin-bars: 140px;        /* grafik ustunlari balandligi */
+  --spacing-fin-rank: 22px;         /* gorizontal grafik: tartib raqami ustuni */
+  --spacing-fin-value: 40px;        /* gorizontal grafik: qiymat ustuni */
+  --spacing-fin-search: 430px;      /* qarzdorlik qidiruvi */
+  --spacing-fin-bar: 70px;          /* to'lov % chizig'i */
+  --spacing-fin-filter: 240px;      /* kontrakt filtrlari eng katta kengligi */
+
+  --radius-fin-bar: 4px;
+  --radius-fin-chip: 7px;           /* qarzdorlik yig'indisi belgisi */
+
+  --shadow-fin-icon: 0 4px 10px -4px var(--fin-c); /* rangli ikonka qutisi (rang --fin-c da) */
+
+  --breakpoint-fin-narrow: 701px;   /* eski @media(max-width:700px) — 700px ham kiradi */
 }

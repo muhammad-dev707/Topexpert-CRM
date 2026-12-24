@@ -31,9 +31,11 @@ interface Props<T> {
   empty?: string;
   rowKey: (row: T) => string | number;
   onRowClick?: (row: T) => void;
+  // jadval oxiridagi jami qatori (<tfoot> ichiga)
+  foot?: ReactNode;
 }
 
-export function DataTable<T>({ id, cols, rows, perPage = 20, empty = "Ma'lumot topilmadi", rowKey, onRowClick }: Props<T>) {
+export function DataTable<T>({ id, cols, rows, perPage = 20, empty = "Ma'lumot topilmadi", rowKey, onRowClick, foot }: Props<T>) {
   const [, rerender] = useState(0);
   const st = memory.get(id) ?? { page: 1, sort: null, dir: 1 };
   memory.set(id, st);
@@ -68,8 +70,7 @@ export function DataTable<T>({ id, cols, rows, perPage = 20, empty = "Ma'lumot t
                     c.num ? 'text-right' : 'text-left'
                   } ${c.sort ? 'cursor-pointer hover:text-primary' : 'cursor-default'}`}
                 >
-                  {c.label}
-                  {st.sort === i ? (st.dir > 0 ? ' ▲' : ' ▼') : ''}
+                  {c.label + (st.sort === i ? (st.dir > 0 ? ' ▲' : ' ▼') : '')}
                 </th>
               ))}
             </tr>
@@ -94,6 +95,7 @@ export function DataTable<T>({ id, cols, rows, perPage = 20, empty = "Ma'lumot t
               </tr>
             )}
           </tbody>
+          {foot && <tfoot>{foot}</tfoot>}
         </table>
       </div>
       <Pager total={list.length} page={st.page} pages={pages} onPage={p => update(s => { s.page = p; })} />
@@ -107,7 +109,7 @@ function Pager({ total, page, pages, onPage }: { total: number; page: number; pa
   let last = 0;
   return (
     <div className="mt-3 flex items-center justify-end gap-1.5 text-body text-muted">
-      <span>Jami: {total}</span>
+      <span>{`Jami: ${total}`}</span>
       {pages > 1 &&
         shown.map(p => {
           const gap = p - last > 1;

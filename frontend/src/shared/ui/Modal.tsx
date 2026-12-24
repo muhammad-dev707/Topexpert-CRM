@@ -19,9 +19,11 @@ export interface ModalProps {
   cancelText?: string;
   footer?: boolean;
   extra?: ReactNode;
+  // berilsa — ikkinchi tugma oynani yopmaydi, shu amalni bajaradi (masalan, «Excel»)
+  onCancel?: () => void;
 }
 
-export function Modal({ title, size = 'md', children, onClose, onOk, okText = 'Saqlash', cancelText = 'Bekor qilish', footer = true, extra }: ModalProps) {
+export function Modal({ title, size = 'md', children, onClose, onOk, okText = 'Saqlash', cancelText = 'Bekor qilish', footer = true, extra, onCancel }: ModalProps) {
   const [busy, setBusy] = useState(false);
   const ok = async () => {
     setBusy(true);
@@ -49,7 +51,7 @@ export function Modal({ title, size = 'md', children, onClose, onOk, okText = 'S
         {footer && (
           <footer className="flex justify-end gap-2 border-t border-line px-5 py-3.5">
             {extra}
-            <Button onClick={onClose}>{cancelText}</Button>
+            <Button onClick={onCancel || onClose}>{cancelText}</Button>
             <Button variant="primary" disabled={busy} onClick={ok}>{okText}</Button>
           </footer>
         )}

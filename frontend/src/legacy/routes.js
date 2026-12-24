@@ -8,7 +8,6 @@ import { timetable } from './timetable.js';
 import { schedule } from './schedule.js';
 import { certificates } from './certificates.js';
 import { contractTemplatePage } from './contracts.js';
-import * as F from './finance.js';
 import * as P from '@/features/pages';
 import * as R from './reports.js';
 import * as M from './misc.js';
@@ -16,6 +15,7 @@ import { gsheetFinance } from './gsheet.js';
 // React'ga ko'chirilgan sahifalar
 import { reactPage } from '@/shared/lib/reactPage';
 import { NotFoundPage } from '@/features/app/not-found/NotFoundPage';
+import * as Fin from '@/pages/Finance';
 
 // Asosiy menyu (foydalanuvchi tasdiqlagan, 2026-12-14): 7 ta bo'lim
 const FIN = { title: 'Moliya', items: [['Moliya dashboard', '/finance/dashboard'], ['Moliya jadvali (Google)', '/finance/sheet'], ['Kontrakt dashboard', '/finance/contracts-dash'], ["To'lovlar", '/finance/payments'], ['Xarajatlar', '/finance/expenses'], ['Qarzdorlik', '/finance/debtors'], ['Ish haqi', '/finance/salaries'], ['Ustama va KPI', '/finance/kpi'], ['Bonus va jarima', '/finance/bonus'], ["Payme/Click to'lovlar", '/finance/online']] };
@@ -60,7 +60,7 @@ export const routes = {
   '/students': students, '/students/:id': studentDetail,
   '/directions': directions, '/schedule': timetable, '/timetable': timetable, '/schedule-old': schedule, '/certificates': certificates, '/certificates/:filter': certificates, '/settings/contract': contractTemplatePage, '/groups': groups, '/groups/:id': groupDetail,
   '/teachers': reactPage(TeachersPage), '/teachers/:id': reactPage(TeacherDetailPage),
-  '/finance/dashboard': F.financeDash, '/finance/sheet': gsheetFinance, '/finance/contracts-dash': F.contractDash, '/finance/online': F.onlinePayments, '/finance/kassa': F.kassa, '/finance/payments': F.payments, '/finance/incomes': F.incomes, '/finance/expenses': F.expenses, '/finance/salaries': F.salaries, '/finance/debtors': F.debtors, '/finance/kpi': F.kpi, '/finance/bonus': F.bonusFine,
+  '/finance/dashboard': reactPage(Fin.FinanceDashboard), '/finance/sheet': gsheetFinance, '/finance/contracts-dash': reactPage(Fin.ContractsDashboard), '/finance/online': reactPage(Fin.OnlinePayments), '/finance/kassa': reactPage(Fin.Kassa), '/finance/payments': reactPage(Fin.Payments), '/finance/incomes': reactPage(Fin.Incomes), '/finance/expenses': reactPage(Fin.Expenses), '/finance/salaries': reactPage(Fin.Salaries), '/finance/debtors': reactPage(Fin.Debtors), '/finance/kpi': reactPage(Fin.Kpi), '/finance/bonus': reactPage(Fin.BonusFine),
   '/settings/general': reactPage(P.GeneralSettingsPage), '/settings/roles': reactPage(P.RolesPage), '/settings/workers': reactPage(P.WorkersPage), '/settings/rooms': reactPage(P.RoomsPage), '/settings/holidays': reactPage(P.HolidaysPage), '/settings/print': reactPage(P.PrintSettingsPage), '/settings/payment-types': reactPage(P.PaymentTypesPage), '/settings/reasons': reactPage(P.ReasonsPage), '/settings/tags': reactPage(P.TagsPage), '/settings/discount-categories': reactPage(P.DiscountCategoriesPage),
   '/settings/courses': reactPage(P.CoursesPage), '/settings/level-test': reactPage(P.LevelTestPage), '/settings/coins': reactPage(P.CoinsPage), '/settings/exam-templates': reactPage(P.ExamTemplatesPage), '/settings/modules': reactPage(P.ModulesPage), '/settings/vocab': reactPage(P.VocabPage), '/settings/library': reactPage(P.LibraryPage),
   '/settings/buy-sms': reactPage(P.BuySmsPage), '/settings/sms-templates': reactPage(P.SmsTemplatesPage), '/settings/auto-sms': reactPage(P.AutoSmsPage), '/settings/chat': reactPage(P.ChatSettingsPage),
