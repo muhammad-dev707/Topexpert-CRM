@@ -73,10 +73,14 @@ function Control({ f, id, v, values, set }: { f: FieldDef; id: string; v: FormVa
       const ph = f.optionsBy && !parent
         ? 'Avval ' + String(f.optionsBy.label || 'asosiy maydonni').toLowerCase() + ' tanlang'
         : f.type === 'district' ? 'Tumanni tanlang' : f.placeholder || 'Tanlang...';
+      // bo'sh qiymatli variant bo'lsa (masalan «Malakaga bog'liq emas») — eski forma kabi u tanlangan ko'rinadi, «Tanlang...» emas
+      const opts = visibleOptions(f, values);
+      const hasEmpty = opts.some(o => String(o.value) === '');
+      const EMPTY = '\u0000';
       return (
-        <select id={id} className={input} value={str} onChange={e => set(f.key, e.target.value)}>
+        <select id={id} className={input} value={hasEmpty && str === '' ? EMPTY : str} onChange={e => set(f.key, e.target.value === EMPTY ? '' : e.target.value)}>
           <option value="">{ph}</option>
-          {visibleOptions(f, values).map(o => <option key={String(o.value)} value={String(o.value)}>{o.label}</option>)}
+          {opts.map(o => { const v = String(o.value) === '' ? EMPTY : String(o.value); return <option key={v} value={v}>{o.label}</option>; })}
         </select>
       );
     }

@@ -4,7 +4,7 @@ import { formatMoneyInput, formatPhone, phoneDigits, parseMoney } from '@/shared
 import type { FileRef } from '@/shared/types';
 
 export type FieldType =
-  | 'text' | 'number' | 'date' | 'time' | 'color' | 'email' | 'password' | 'url'
+  | 'text' | 'number' | 'date' | 'month' | 'time' | 'color' | 'email' | 'password' | 'url'
   | 'select' | 'district' | 'multi' | 'days' | 'checkbox' | 'textarea' | 'money' | 'tel' | 'file' | 'section';
 
 export type OptionInput = string | number | { value: string | number; label: string };

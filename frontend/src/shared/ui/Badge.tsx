@@ -11,8 +11,8 @@ const tones: Record<Tone, string> = {
   pri: 'bg-primary-l text-primary',
 };
 
-export function Badge({ tone = 'default', children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={`inline-block rounded-badge px-2 py-0.5 text-label font-medium ${tones[tone]}`}>{children}</span>;
+export function Badge({ tone = 'default', className = '', children }: { tone?: Tone; className?: string; children: ReactNode }) {
+  return <span className={`inline-block rounded-badge px-2 py-0.5 text-label font-medium ${tones[tone]} ${className}`}>{children}</span>;
 }
 
 export function Tag({ children }: { children: ReactNode }) {
