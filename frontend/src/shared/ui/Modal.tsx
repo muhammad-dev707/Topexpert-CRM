@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { toast } from '../legacy';
-import { Button } from './Button';
+import { Button, type ButtonVariant } from './Button';
 
 type Size = 'sm' | 'md' | 'lg';
 const widths: Record<Size, string> = { sm: 'max-w-modal-sm', md: 'max-w-modal', lg: 'max-w-modal-lg' };
@@ -19,11 +19,15 @@ export interface ModalProps {
   cancelText?: string;
   footer?: boolean;
   extra?: ReactNode;
+  // tasdiq tugmasi ko'rinishi; okDisabled — bosilsa hech narsa bo'lmaydi (ko'rinishi o'zgarmaydi, eski modal kabi)
+  okVariant?: ButtonVariant;
+  okDisabled?: boolean;
 }
 
-export function Modal({ title, size = 'md', children, onClose, onOk, okText = 'Saqlash', cancelText = 'Bekor qilish', footer = true, extra }: ModalProps) {
+export function Modal({ title, size = 'md', children, onClose, onOk, okText = 'Saqlash', cancelText = 'Bekor qilish', footer = true, extra, okVariant = 'primary', okDisabled = false }: ModalProps) {
   const [busy, setBusy] = useState(false);
   const ok = async () => {
+    if (okDisabled) return;
     setBusy(true);
     try {
       const r = await onOk?.();
@@ -50,7 +54,7 @@ export function Modal({ title, size = 'md', children, onClose, onOk, okText = 'S
           <footer className="flex justify-end gap-2 border-t border-line px-5 py-3.5">
             {extra}
             <Button onClick={onClose}>{cancelText}</Button>
-            <Button variant="primary" disabled={busy} onClick={ok}>{okText}</Button>
+            <Button variant={okVariant} disabled={busy} aria-disabled={okDisabled || undefined} data-ok onClick={ok}>{okText}</Button>
           </footer>
         )}
       </div>
