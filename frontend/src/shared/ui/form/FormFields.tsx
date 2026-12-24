@@ -92,7 +92,8 @@ function Control({ f, id, v, values, set }: { f: FieldDef; id: string; v: FormVa
                 <input
                   type="checkbox"
                   checked={cur.includes(val)}
-                  onChange={e => set(f.key, e.target.checked ? [...cur, val] : cur.filter(x => x !== val))}
+                  // eski readForm kabi: tanlanganlar variantlar tartibida
+                  onChange={e => set(f.key, e.target.checked ? visibleOptions(f, values).map(x => String(x.value)).filter(x => x === val || cur.includes(x)) : cur.filter(x => x !== val))}
                 />
                 {o.label}
               </label>
