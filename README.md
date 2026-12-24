@@ -16,7 +16,7 @@ React'ga o'tgan bo'limlar: O'qituvchilar (`features/teachers`), Ish haqi to'lash
 ```
 npm install           # bir marta
 npm run build         # backend (tsc) va frontend (vite) build
-npm start             # http://localhost:8080 (start.bat — 3000-portda ochadi)
+npm start             # http://localhost:8080
 
 # dasturlash rejimi (ikki terminal):
 npm run dev:backend   # API, 8080-port
@@ -39,11 +39,6 @@ Parolsiz kirish yoqilgan: sahifa ochilganda tizimga avtomatik kirasiz. Parolni q
 O'qituvchi ulushi: guruh to'lovlarining shu o'qituvchi fanlari soatlariga nisbati bo'yicha hisoblanadi.
 
 Ma'lumotlar `backend/data/app.db` (SQLite) da saqlanadi va git'ga tushmaydi.
-
-## Oson ishga tushirish (Windows)
-`start.bat` ni ikki marta bosing — server ishga tushadi va brauzer `http://localhost:3000` ni ochadi.
-Sahifani `index.html` ni to'g'ridan-to'g'ri ochib emas, aynan shu manzildan oching (frontend va backend bitta serverda ishlaydi).
-Serverni doimiy ishlatish (to'xtasa o'zi qayta yonadi): `start-server.bat`, log — `backend\data\server.log`.
 
 ## Front va backend qanday bo'lingan
 - **Backend (`backend/src/server.ts`)** — ma'lumotlarni saqlaydi va **pul bilan bog'liq hamma hisobni o'zi bajaradi**, har biri bitta tranzaksiyada:
