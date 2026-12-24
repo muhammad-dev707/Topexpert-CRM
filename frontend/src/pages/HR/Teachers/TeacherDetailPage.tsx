@@ -10,15 +10,17 @@ import { TeacherFinanceTab } from './components/TeacherFinanceTab';
 import { TeacherGroupsTab } from './components/TeacherGroupsTab';
 import { TeacherHeader } from './components/TeacherHeader';
 import { TeacherMainTab } from './components/TeacherMainTab';
+import { TeacherAccess } from './components/TeacherAccess';
 import { TeacherStatRow } from './components/TeacherStatRow';
 import { teacherGroups, teacherShare, teacherStats } from './teachers.logic';
 import { openTeacherForm } from './teacherForm';
 
-type TabKey = 'main' | 'groups' | 'fin';
+type TabKey = 'main' | 'groups' | 'fin' | 'cabinet';
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'main', label: 'Asosiy' },
   { key: 'groups', label: 'Guruhlar' },
   { key: 'fin', label: 'Moliya' },
+  { key: 'cabinet', label: 'Kabinet' },
 ];
 
 export function TeacherDetailPage({ params }: { params: { id?: string } }) {
@@ -43,9 +45,10 @@ export function TeacherDetailPage({ params }: { params: { id?: string } }) {
       <TeacherStatRow stats={stats} balance={share.rest} />
       <Card>
         <Tabs items={TABS} value={tab} onChange={setTab} />
-        {tab === 'main' && <TeacherMainTab teacher={t} onChange={refresh} />}
+        {tab === 'main' && <TeacherMainTab teacher={t} />}
         {tab === 'groups' && <TeacherGroupsTab teacher={t} groups={groups} />}
         {tab === 'fin' && <TeacherFinanceTab teacher={t} share={share} />}
+        {tab === 'cabinet' && <TeacherAccess teacher={t} onChange={refresh} />}
       </Card>
     </>
   );
