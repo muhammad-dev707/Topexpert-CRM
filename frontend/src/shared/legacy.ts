@@ -4,11 +4,23 @@ import * as core from '../legacy/core.js';
 import { ICONS as RAW_ICONS } from '../legacy/icons.js';
 import type { BaseRecord, ClassSubject, DataCache, Enrollment, Group } from './types';
 
+export interface Branch {
+  id: string | null;
+  name: string;
+  main?: boolean;
+}
+
 export interface CurrentUser {
   id: number;
   fullname: string;
+  phone?: string;
   isTeacher?: boolean;
-  branches?: { id: string; name: string }[];
+  avatar?: string;
+  // b — xodim biriktirilgan filial (bo'sh — asosiy), ceo — asosiy filial CEO'si
+  b?: string;
+  ceo?: boolean;
+  branch?: Branch;
+  branches?: Branch[];
 }
 
 interface LegacyCore {
@@ -19,6 +31,9 @@ interface LegacyCore {
   save<T extends BaseRecord = BaseRecord>(col: string, obj: Record<string, unknown>): Promise<T>;
   archive(col: string, id: number | string): Promise<void>;
   api<T = unknown>(url: string, method?: string, body?: unknown): Promise<T>;
+  load(): Promise<void>;
+  loadIfStale(ms?: number): Promise<void>;
+  setHeaderAvatar(): void;
   money(n: unknown): string;
   fdate(d: unknown): string;
   todayISO(): string;
@@ -46,6 +61,7 @@ const C = core as unknown as LegacyCore;
 export const store = C.S;
 export const { DAYS, by, nameOf, save, archive, api, money, fdate, todayISO, branchList, teacherGroupIds, teacherWeight, groupSubjects, groupStudents, studentStatus } = C;
 export const { studyMonths, semesters, currentSem, discMonth, groupYearly, balanceSubgroups, studentGroups } = C;
+export const { loadIfStale } = C;
 
 export const ICONS = RAW_ICONS as Record<string, string>;
 

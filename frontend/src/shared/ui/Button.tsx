@@ -2,15 +2,18 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react';
 import { Icon } from './Icon';
 
-type Variant = 'default' | 'primary' | 'danger' | 'ok';
+type Variant = 'default' | 'primary' | 'danger' | 'ok' | 'primaryDanger';
 type Size = 'md' | 'sm' | 'round';
 
 const base = 'inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap border font-[inherit] disabled:cursor-default disabled:opacity-60';
+export type ButtonVariant = Variant;
 const variants: Record<Variant, string> = {
   default: 'border-line bg-white text-control hover:border-primary hover:text-primary',
   primary: 'border-primary bg-primary text-white hover:bg-primary-d hover:text-white',
   danger: 'border-bad bg-bad text-white',
   ok: 'border-ok bg-ok text-white',
+  // eski «.btn.primary.danger» (oyna tasdiq tugmasi qizil): ustiga borilganda — asosiy rangning to'q foni
+  primaryDanger: 'border-bad bg-bad text-white hover:bg-primary-d hover:text-white',
 };
 const sizes: Record<Size, string> = {
   md: 'rounded-control px-3.5 py-2 text-body',
