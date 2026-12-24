@@ -973,3 +973,29 @@ div.ps-debt{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:12.5px}
 .br-goto{flex:none;border:1px solid #c7d2fe;background:var(--primary-l);color:var(--primary);font:inherit;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
 .br-goto:hover{background:var(--primary);color:#fff;border-color:var(--primary)}
 .chip.br-on{background:#fef3c7;border-color:#f59e0b;color:#92400e}
+
+/* Moliya jadvali (Google Sheets) */
+.gs-sync{display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-right:10px}
+.gs-sync svg{width:14px;height:14px}
+.gs-err{display:flex;gap:8px;align-items:center;margin-bottom:14px;border-left:4px solid #f59e0b;background:#fffbeb;font-size:13.5px}
+.gs-err svg{width:18px;height:18px;color:#d97706;flex:none}
+.gs-steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px}
+.gs-steps code,.gs-setup code{background:#f1f5f9;border-radius:5px;padding:1px 5px;font-size:12.5px}
+.gs-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.gs-tab{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;color:inherit;font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.gs-tab small{font-size:11px;color:var(--muted);background:#f1f5f9;border-radius:999px;padding:0 6px}
+.gs-tab:hover{border-color:var(--primary);color:var(--primary)}
+.gs-tab.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.gs-tab.on small{background:rgba(255,255,255,.2);color:#fff}
+.gs-tab:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.gs-tools{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-size:13px}
+.gs-tools input{max-width:320px}
+.gs-wrap{overflow:auto;max-height:calc(100vh - 230px);border:1px solid var(--line);border-radius:10px}
+.gs-tbl{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
+.gs-tbl td,.gs-tbl th{padding:6px 10px;border-bottom:1px solid #eff2f6;border-right:1px solid #f3f5f9;white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+.gs-tbl .gs-n{position:sticky;left:0;background:#f8fafc;color:var(--muted);font-weight:500;font-size:11px;text-align:right;min-width:38px;z-index:1}
+.gs-tbl tr.gs-h td{position:sticky;top:0;background:#eef2fb;font-weight:600;color:var(--head);z-index:2}
+.gs-tbl tr.gs-h .gs-n{z-index:3}
+.gs-tbl tbody tr:hover td{background:#fafbfe}
+.gs-tbl td.num{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.gs-sync{display:none}.gs-wrap{max-height:70vh}}

@@ -12,9 +12,10 @@ import * as F from './finance.js';
 import * as T from './settings.js';
 import * as R from './reports.js';
 import * as M from './misc.js';
+import { gsheetFinance } from './gsheet.js';
 
 // Asosiy menyu (foydalanuvchi tasdiqlagan, 2026-12-14): 7 ta bo'lim
-const FIN = { title: 'Moliya', items: [['Moliya dashboard', '/finance/dashboard'], ['Kontrakt dashboard', '/finance/contracts-dash'], ["To'lovlar", '/finance/payments'], ['Xarajatlar', '/finance/expenses'], ['Qarzdorlik', '/finance/debtors'], ['Ish haqi', '/finance/salaries'], ['Ustama va KPI', '/finance/kpi'], ['Bonus va jarima', '/finance/bonus'], ["Payme/Click to'lovlar", '/finance/online']] };
+const FIN = { title: 'Moliya', items: [['Moliya dashboard', '/finance/dashboard'], ['Moliya jadvali (Google)', '/finance/sheet'], ['Kontrakt dashboard', '/finance/contracts-dash'], ["To'lovlar", '/finance/payments'], ['Xarajatlar', '/finance/expenses'], ['Qarzdorlik', '/finance/debtors'], ['Ish haqi', '/finance/salaries'], ['Ustama va KPI', '/finance/kpi'], ['Bonus va jarima', '/finance/bonus'], ["Payme/Click to'lovlar", '/finance/online']] };
 export const NAV = [
   { key: 'dash', label: 'Dashboard', icon: 'dashboard', href: '/' },
   // 2. BOSHQARUV: barcha hisobotlar
@@ -56,7 +57,7 @@ export const routes = {
   '/students': students, '/students/:id': studentDetail,
   '/directions': directions, '/schedule': timetable, '/timetable': timetable, '/schedule-old': schedule, '/certificates': certificates, '/certificates/:filter': certificates, '/settings/contract': contractTemplatePage, '/groups': groups, '/groups/:id': groupDetail,
   '/teachers': teachers, '/teachers/:id': teacherDetail,
-  '/finance/dashboard': F.financeDash, '/finance/contracts-dash': F.contractDash, '/finance/online': F.onlinePayments, '/finance/kassa': F.kassa, '/finance/payments': F.payments, '/finance/incomes': F.incomes, '/finance/expenses': F.expenses, '/finance/salaries': F.salaries, '/finance/debtors': F.debtors, '/finance/kpi': F.kpi, '/finance/bonus': F.bonusFine,
+  '/finance/dashboard': F.financeDash, '/finance/sheet': gsheetFinance, '/finance/contracts-dash': F.contractDash, '/finance/online': F.onlinePayments, '/finance/kassa': F.kassa, '/finance/payments': F.payments, '/finance/incomes': F.incomes, '/finance/expenses': F.expenses, '/finance/salaries': F.salaries, '/finance/debtors': F.debtors, '/finance/kpi': F.kpi, '/finance/bonus': F.bonusFine,
   '/settings/general': T.general, '/settings/roles': T.roles, '/settings/workers': T.workers, '/settings/rooms': T.rooms, '/settings/holidays': T.holidays, '/settings/print': T.printSettings, '/settings/payment-types': T.paymentTypes, '/settings/reasons': T.reasons, '/settings/tags': T.tags, '/settings/discount-categories': T.discountCats,
   '/settings/courses': T.courses, '/settings/level-test': T.levelTest, '/settings/coins': T.coins, '/settings/exam-templates': T.examTemplates, '/settings/modules': T.modulesPage, '/settings/vocab': T.vocab, '/settings/library': T.library,
   '/settings/buy-sms': T.buySms, '/settings/sms-templates': T.smsTemplates, '/settings/auto-sms': T.autoSms, '/settings/chat': T.chatSettings,

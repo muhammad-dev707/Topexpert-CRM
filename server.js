@@ -529,7 +529,9 @@ function branchCtx(id) {
 const BR_OPEN = id => { if (BR.has(id)) return BR.get(id); if (!/^[0-9a-f]{12}$/.test(id) || !fs.existsSync(path.join(DATA_DIR, 'branch-' + id + '.db'))) return null; const c = branchCtx(id); return c === CTX.main ? null : c; };
 const BR_COOKIE = (v, maxAge) => `br=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${HTTPS ? '; Secure' : ''}`;
 // Kirish, profil, parol va filial tanlovi — har doim asosiy bazada; qolgan hamma narsa tanlangan filial bazasida
-const MAIN_ONLY = new Set(['login', 'logout', 'me', 'profile', 'branch', 'branches']);
+const MAIN_ONLY = new Set(['login', 'logout', 'me', 'profile', 'branch', 'branches', 'gsheet']);
+// Moliya jadvali (Google Sheets, faqat o'qish) — asosiy bazada keshlanadi
+const GS = require('./lib/gsheetFinance').createSync({ db: mainDb });
 async function handler(req, res) {
   const seg = new URL(req.url, 'http://x').pathname.split('/')[2] || '';
   let c = CTX.main;
@@ -623,6 +625,18 @@ async function handle(req, res) {
         console.log("Filial o'chirildi (baza deleted-branches papkasida):", b.name);
         const brc = parseCookies(req).br === id;
         return send(res, 200, { branches: branchInfo().list, left: brc }, brc ? { 'Set-Cookie': BR_COOKIE('', 0) } : {});
+      }
+      // Moliya jadvali (Google Sheets): ko'rish — moliya ruxsati bor asosiy filial xodimlari
+      if (parts[0] === 'gsheet') {
+        if (user.isTeacher || user.b || !(isCeo(user) || permsOf(user).includes('finance'))) return send(res, 403, { error: "Moliya jadvalini ko'rishga ruxsatingiz yo'q" });
+        if (req.method === 'GET' && !parts[1]) return send(res, 200, GS.status());
+        if (req.method === 'GET' && /^\d+$/.test(parts[1] || '')) { const sh = GS.sheet(parts[1]); return sh ? send(res, 200, sh) : send(res, 404, { error: 'List topilmadi' }); }
+        if (req.method === 'POST' && parts[1] === 'sync') {
+          if (!GS.status().configured) return send(res, 400, { error: 'Moliya jadvali hali ulanmagan' });
+          if (!GS.canManual()) return send(res, 429, { error: 'Hozirgina yangilandi — 20 soniyadan keyin qayta urinib ko\'ring' });
+          try { const r = await GS.syncNow(); return send(res, 200, { ...r, ...GS.status() }); } catch (e) { return send(res, 502, { error: e.message }); }
+        }
+        return send(res, 404, { error: 'Topilmadi' });
       }
       if (cur().TT.matches(parts)) return await cur().TT.handle(req, res, parts, url, user, { send, readBody });
       payOf(cur()).tick(); // har oy avtomatik hisob (soatiga ko'pi bilan bir marta tekshiriladi)
@@ -755,4 +769,5 @@ module.exports = handler;
 if (require.main === module) {
   http.createServer(handler).listen(PORT, () => console.log('Topex CRM: port ' + PORT));
   if (!ON_VERCEL && process.env.BACKUP_DISABLED !== '1') { dailyBackup(); setInterval(dailyBackup, 3600e3).unref(); }
+  GS.start(); // moliya jadvalini avtomatik yangilash (sozlangan bo'lsa)
 }
