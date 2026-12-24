@@ -4,8 +4,6 @@ import { students, studentDetail } from './students.js';
 import { groups, groupDetail } from './groups.js';
 import { TeachersPage, TeacherDetailPage } from '@/features/hr/teachers';
 import { directions } from './directions.js';
-import { timetable } from './timetable.js';
-import { schedule } from './schedule.js';
 import { certificates } from './certificates.js';
 import { contractTemplatePage } from './contracts.js';
 import * as F from './finance.js';
@@ -58,7 +56,7 @@ export const NAV = [
 export const routes = {
   '/': dashboard, '/lids': lids,
   '/students': students, '/students/:id': studentDetail,
-  '/directions': directions, '/schedule': timetable, '/timetable': timetable, '/schedule-old': schedule, '/certificates': certificates, '/certificates/:filter': certificates, '/settings/contract': contractTemplatePage, '/groups': groups, '/groups/:id': groupDetail,
+  '/directions': directions, '/schedule': reactPage(P.TimetablePage), '/timetable': reactPage(P.TimetablePage), '/schedule-old': reactPage(P.LegacySchedulePage), '/certificates': certificates, '/certificates/:filter': certificates, '/settings/contract': contractTemplatePage, '/groups': groups, '/groups/:id': groupDetail,
   '/teachers': reactPage(TeachersPage), '/teachers/:id': reactPage(TeacherDetailPage),
   '/finance/dashboard': F.financeDash, '/finance/sheet': gsheetFinance, '/finance/contracts-dash': F.contractDash, '/finance/online': F.onlinePayments, '/finance/kassa': F.kassa, '/finance/payments': F.payments, '/finance/incomes': F.incomes, '/finance/expenses': F.expenses, '/finance/salaries': F.salaries, '/finance/debtors': F.debtors, '/finance/kpi': F.kpi, '/finance/bonus': F.bonusFine,
   '/settings/general': reactPage(P.GeneralSettingsPage), '/settings/roles': reactPage(P.RolesPage), '/settings/workers': reactPage(P.WorkersPage), '/settings/rooms': reactPage(P.RoomsPage), '/settings/holidays': reactPage(P.HolidaysPage), '/settings/print': reactPage(P.PrintSettingsPage), '/settings/payment-types': reactPage(P.PaymentTypesPage), '/settings/reasons': reactPage(P.ReasonsPage), '/settings/tags': reactPage(P.TagsPage), '/settings/discount-categories': reactPage(P.DiscountCategoriesPage),

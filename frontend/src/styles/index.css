@@ -111,3 +111,139 @@
   --breakpoint-form: 760px;      /* forma bir ustunga tushadigan kenglik */
   --breakpoint-wide: 1000px;     /* chap ustunli sahifa bir ustunga tushadigan kenglik */
 }
+
+/* Dars jadvali (study/schedule): yangi jadval (/schedule, /timetable) va eski jadval (/schedule-old) */
+@theme inline {
+  --color-tt-card: color-mix(in srgb, var(--c) 13%, #fff);       /* dars kartochkasi foni (fan rangidan) */
+  --color-tt-card-line: color-mix(in srgb, var(--c) 45%, #fff);  /* dars kartochkasi chegarasi */
+  --color-tt-gwp: var(--c, #2563eb);                              /* guruh haftaligidagi para raqami */
+  --shadow-tt-today: inset 0 -2px 0 var(--primary);               /* bugungi kun tugmasi */
+  --shadow-tt-cur: inset 0 0 0 2px var(--primary);                /* kalendarda bugungi katak */
+  --shadow-tt-oday: 0 0 0 1px var(--primary);                     /* o'z jadvalida bugungi kun */
+  --shadow-tt-hit: 0 0 0 2px var(--primary), 0 4px 12px rgba(37, 99, 235, .25); /* qidiruvga mos dars */
+  --shadow-tt-now-bar: inset 3px 0 0 var(--bad);                  /* hozirgi para */
+}
+@theme {
+  --breakpoint-jx: 701px;        /* max-jx: — 700px va undan tor ekran */
+  --breakpoint-tt-xl: 1600px;    /* guruh haftaligi katta ekranda */
+
+  --text-tt10: 10px;
+  --text-tt14: 14px;
+  --text-tt15: 15px;
+  --text-tt17: 17px;
+  --text-tt20: 20px;
+  --text-tt22: 22px;
+  --text-tt24: 24px;
+  --text-tt34: 34px;
+
+  --color-tt-ink: #1e293b;          /* kartochka matni */
+  --color-tt-border: #e2e8f0;
+  --color-tt-border2: #cbd5e1;
+  --color-tt-grid: #eef2f7;         /* jadval chiziqlari */
+  --color-tt-corner: #eef2fb;
+  --color-tt-gut: #fbfcfe;          /* vaqt ustuni / bo'sh katak */
+  --color-tt-chip: #f6f8fd;         /* .seg tugmasi */
+  --color-tt-chip-line: #c9d3ea;
+  --color-tt-hover: #f1f4f9;
+  --color-tt-indigo-l: #e0e7ff;
+  --color-tt-indigo-bg: #eef2ff;
+  --color-tt-bad-line: #fecaca;
+  --color-tt-bad-bg: #fef2f2;
+  --color-tt-bad-bg2: #fff7f7;      /* hozirgi para qatori */
+  --color-tt-bad-ink: #991b1b;
+  --color-tt-bad-ink2: #b91c1c;
+  --color-tt-amber: #f59e0b;        /* bir kunlik o'zgarish chizig'i */
+  --color-tt-amber-bg: #fffbeb;     /* dam olish katagi */
+  --color-tt-amber-line: #fde68a;
+  --color-tt-amber-l: #fef3c7;      /* «Dam olish» belgisi */
+  --color-tt-amber-ink: #92400e;
+  --color-tt-amber-ink2: #b45309;
+  --color-tt-gold: #fbbf24;
+  --color-tt-cyan-ink: #0e7490;
+  --color-tt-green: #16a34a;
+  --color-tt-green-bg: #f0fdf4;
+  --color-tt-green-l: #dcfce7;
+  --color-tt-green-line: #bbf7d0;
+  --color-tt-green-line2: #86efac;
+  --color-tt-green-ink: #15803d;
+  --color-tt-ok-ink: #166534;
+  --color-tt-olive: #4d7c0f;
+  --color-tt-violet: #7c3aed;
+  --color-tt-violet-l: #f3e8ff;
+  --color-tt-gray-line: #e5e7eb;
+  --color-tt-glass: rgba(255, 255, 255, .12);
+  --color-tt-glass-line: rgba(255, 255, 255, .25);
+  --color-tt-cur: #f5f8fe;          /* kalendarda bugungi katak */
+  --color-tt-pc: #f4f7fb;           /* kalendardagi dars */
+  --color-tt-pc-line: #e3e9f2;
+  --color-tt-bar: #a5b8e6;          /* samaradorlik chizig'i */
+  --color-tt-card-edge: rgba(15, 23, 42, .08); /* umumiy ko'rinishdagi kartochka chegarasi */
+
+  --radius-tt3: 3px;
+  --radius-tt7: 7px;
+  --radius-tt14: 14px;
+  --radius-tt16: 16px;
+
+  --spacing-tt-search: 220px;       /* qidiruv maydoni (flex-basis) */
+  --spacing-tt-search-max: 300px;
+  --spacing-tt-sel: 170px;          /* filtr tanlovi, umumiy ko'rinish ustuni */
+  --spacing-tt-mlabel: 120px;
+  --spacing-tt-menu: 200px;
+  --spacing-tt-drawer: min(540px, 100%);
+  --spacing-tt-c0: 130px;
+  --spacing-tt-sum: 720px;
+  --spacing-tt-bar: 110px;
+  --spacing-tt-gchips: 132px;
+  --spacing-tt-dchip: 46px;
+  --spacing-tt-oct: 62px;
+  --spacing-tt-oct-n: 52px;
+  --spacing-tt-olist: 820px;
+  --spacing-tt-gw-side: 130px;
+  --spacing-tt-hlist: 280px;        /* dam olish kunlari ro'yxati */
+  --spacing-tt-scroll: calc(100vh - 290px);
+  --spacing-tt-scroll-n: 70vh;
+  --spacing-tt-wk: 900px;           /* eski haftalik jadval eng kichik kengligi */
+  --spacing-tt-para: 110px;         /* «Para» ustuni */
+  --spacing-tt-time: 86px;          /* «Vaqt» ustuni */
+  --spacing-tt-q: 260px;            /* umumiy ko'rinish qidiruvi */
+  --spacing-tt-ovt: 190px;          /* kartochka sarlavhasi */
+
+  --shadow-tt-drawer: -10px 0 40px rgba(15, 23, 42, .2);
+  --shadow-tt-menu: 0 12px 30px rgba(30, 42, 74, .16);
+  --shadow-tt-card: 0 1px 2px rgba(30, 42, 74, .06);
+  --shadow-tt-card-hover: 0 4px 12px rgba(30, 42, 74, .16);
+  --shadow-tt-moving: 0 10px 26px rgba(30, 42, 74, .3);
+  --shadow-tt-ov: inset 0 0 0 2px #0891b2;
+  --shadow-tt-gw: 0 6px 24px rgba(15, 23, 42, .08);
+  --shadow-tt-gw-les: 0 1px 2px rgba(15, 23, 42, .04);
+  --shadow-tt-gw-now: 0 0 0 2px #86efac;
+  --shadow-tt-oc-now: 0 0 0 1px #bbf7d0;
+  --shadow-tt-day: 0 1px 3px rgba(15, 23, 42, .12);   /* tanlangan kun tugmasi */
+  --shadow-tt-ovc: 0 2px 8px rgba(15, 23, 42, .15);   /* kartochka ustiga kelganda */
+
+  --leading-tt-card: 1.3;
+  --leading-tt-12: 1.2;
+  --leading-tt-135: 1.35;
+
+  --tracking-tt-gw: .2px;
+  --tracking-tt-gw-title: .5px;
+  --tracking-tt-gw-side: 2px;
+  --tracking-tt-gw-dh: .6px;
+
+  --background-image-tt-vgrid: linear-gradient(to bottom, #eef2f7 1px, transparent 1px);
+  --background-image-tt-hgrid: linear-gradient(to right, #eef2f7 1px, transparent 1px);
+  --background-image-tt-stripe: repeating-linear-gradient(45deg, #f8fafc, #f8fafc 6px, #f1f5f9 6px, #f1f5f9 12px); /* semestrdan tashqari */
+  --background-image-tt-gw-top: linear-gradient(135deg, #0b1f4d, #1e3a8a 60%, #1d4ed8);
+  --background-image-tt-gw-body: linear-gradient(90deg, #eff6ff, #fff 30%);
+  --background-image-tt-gw-side: linear-gradient(160deg, #60a5fa, #2563eb);
+  --background-image-tt-gw-dh: linear-gradient(135deg, #3b82f6, #2563eb);
+  --background-image-tt-gw-dh-cur: linear-gradient(135deg, #f59e0b, #f97316);
+
+  --grid-template-columns-tt-sst: repeat(4, auto);
+  --grid-template-columns-tt-oweek: repeat(auto-fill, minmax(300px, 1fr));
+
+  --tt-gw-clip: polygon(0 0, 88% 0, 100% 50%, 88% 100%, 0 100%);
+
+  --animate-tt-in: tt-slide-in .18s ease-out;
+  @keyframes tt-slide-in { from { transform: translateX(24px); opacity: .6; } }
+}

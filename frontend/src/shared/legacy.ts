@@ -56,3 +56,13 @@ export const editModal = legacyEditModal as unknown as (opts: {
 }) => void;
 export const smsModal = legacySmsModal as unknown as (targets: { fullname: string; phone?: string }[]) => void;
 export const viewFile = legacyViewFile as unknown as (file: FileRef | null | undefined, title: string, fallbackName?: string) => Promise<void>;
+
+// Eski dars jadvali (study/schedule) uchun: semestrlar, dam olish kunlari, sana qo'shish, keshni yangilash, A/B guruhlarni tenglash
+interface LegacySchedule {
+  semesters(): { from: string; to: string }[];
+  holidayOn(date: string, gid?: number | string | null): (BaseRecord & { name: string; date: string; to?: string | null; groupId?: number | null }) | undefined;
+  addDays(d: string, n: number): string;
+  load(): Promise<void>;
+  balanceSubgroups(gid: number, opts?: { force?: boolean }): Promise<unknown>;
+}
+export const { semesters, holidayOn, addDays, load, balanceSubgroups } = core as unknown as LegacySchedule;
