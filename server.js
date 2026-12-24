@@ -475,6 +475,25 @@ if (RESTORE_TOKEN && TT_STORE.setting('restore_token') !== RESTORE_TOKEN) {
   } catch (e) { console.error('Tiklashda xato:', e.message); }
   finally { if (attached) try { db.exec('DETACH DATABASE bk'); } catch {} }
 }
+// Bir martalik demo: TT_DEMO_ONCE=<belgi> — mavjud guruhlarga «DEMO · …» fanlar va haftalik darslar qo'shiladi (oldin zaxira).
+// O'chirish: TT_DEMO_REMOVE_ONCE=<belgi> — faqat demo darslar (lcup_id DEMO-…) va ishlatilmagan demo fanlar o'chadi.
+const DEMO_TOKEN = String(process.env.TT_DEMO_ONCE || '').trim().replace(/[^\w-]/g, '');
+if (DEMO_TOKEN && TT_STORE.setting('demo_token') !== DEMO_TOKEN) {
+  try {
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const file = path.join(BACKUP_DIR, 'before-demo-' + DEMO_TOKEN + '.db');
+    if (!fs.existsSync(file)) db.exec("VACUUM INTO '" + file.replace(/'/g, "''") + "'");
+    TT.syncFromCrm();
+    const r = require('./lib/tt/demo').seedDemo(TT_STORE, { tag: DEMO_TOKEN });
+    TT_STORE.setting('demo_token', DEMO_TOKEN);
+    console.log("Demo dars jadvali qo'shildi:", JSON.stringify(r), '| zaxira:', file);
+  } catch (e) { console.error('Demo qo\'shishda xato:', e.message); }
+}
+const DEMO_RM = String(process.env.TT_DEMO_REMOVE_ONCE || '').trim();
+if (DEMO_RM && TT_STORE.setting('demo_remove_token') !== DEMO_RM) {
+  try { const r = require('./lib/tt/demo').removeDemo(TT_STORE); TT_STORE.setting('demo_remove_token', DEMO_RM); console.log("Demo darslar o'chirildi:", JSON.stringify(r)); }
+  catch (e) { console.error("Demo o'chirishda xato:", e.message); }
+}
 // Bir martalik o'quvchilar importi (Google Sheets, lib/sheetImport.js): STUDENTS_IMPORT_ONCE=<belgi>.
 // STUDENTS_IMPORT_DRY=1 — faqat hisobot (hech narsa yozilmaydi). Haqiqiy importdan oldin zaxira nusxa olinadi, belgi bir marta ishlaydi.
 const IMPORT_TOKEN = String(process.env.STUDENTS_IMPORT_ONCE || '').trim().replace(/[^\w-]/g, '');
