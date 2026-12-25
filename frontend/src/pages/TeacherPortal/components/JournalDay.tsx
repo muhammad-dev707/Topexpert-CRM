@@ -1,17 +1,19 @@
 // Elektron jurnal — «Davomat va baho» ko'rinishi: bir kunlik dars. Hamma avvaldan «Keldi», faqat kelmagan va
 // kechikkanlar o'zgartiriladi va bir yo'la saqlanadi (server bugungi kunni 08:30–18:00 da qabul qiladi).
 // Davomat saqlangach kelgan o'quvchilarga shu qatorning o'zida 2–5 baho qo'yiladi.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/common/Button';
+import { Icon } from '@/components/common/Icon';
 import { toast } from '@/components/common/toast';
 import { Avatar, Empty, panel } from './ui';
 import { addDays, attOf, avg, DAY_FULL, dayMonth, fmtAvg, gradesOf, markOf, saveGrade, saveMark, studentsOf, today, weekday, type Mark, type Subj } from '../teacher.logic';
 
-const MARKS: [Mark, string, string][] = [
-  ['Keldi', 'Keldi', 'bg-ok text-white shadow-card'],
-  ['Kechikdi', 'Kechikdi', 'bg-warn text-white shadow-card'],
-  ['Sababli', 'Sababli', 'bg-info text-white shadow-card'],
-  ['Kelmadi', 'Sababsiz', 'bg-bad text-white shadow-card'],
+// Davomat belgilari: holat, nomi, ikonka, tanlangandagi rang, ustiga borgandagi rang
+const MARKS: [Mark, string, string, string, string][] = [
+  ['Keldi', 'Keldi', 'check', 'border-ok bg-ok text-white', 'hover:border-ok hover:text-ok'],
+  ['Kechikdi', 'Kechikdi', 'clock', 'border-warn bg-warn text-white', 'hover:border-warn hover:text-warn'],
+  ['Sababli', 'Sababli', 'fileText', 'border-info bg-info text-white', 'hover:border-info hover:text-info'],
+  ['Kelmadi', 'Sababsiz', 'x', 'border-bad bg-bad text-white', 'hover:border-bad hover:text-bad'],
 ];
 const ROW_TONE: Record<Mark, string> = { Keldi: 'border-l-ok', Kechikdi: 'border-l-warn bg-warn-l/40', Sababli: 'border-l-info bg-info-l/40', Kelmadi: 'border-l-bad bg-bad-l/40' };
 export const GRADE_TONE: Record<number, string> = { 5: 'bg-ok text-white', 4: 'bg-primary text-white', 3: 'bg-warn text-white', 2: 'bg-bad text-white' };
@@ -37,7 +39,12 @@ export function JournalDay({ gid, s, date, setDate }: { gid: number; s: Subj; da
   const [draft, setDraft] = useState<Record<string, Mark>>({});
   const [busy, setBusy] = useState(false);
   const [gBusy, setGBusy] = useState<number | null>(null);
-  const [editing, setEditing] = useState<number | null>(null); // bahosi qayta tanlanayotgan o'quvchi
+  const [pick, setPick] = useState<number | null>(null); // baho tanlash oynasi ochiq o'quvchi
+  useEffect(() => {
+    const close = () => setPick(null);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, []);
   const students = studentsOf(gid, s);
   const saved = new Map(attOf(gid, s).filter(a => a.date === date).map(a => [a.studentId, markOf(a)]));
   const grades = gradesOf(gid, s).filter(g => g.date === date);
@@ -64,7 +71,7 @@ export function JournalDay({ gid, s, date, setDate }: { gid: number; s: Subj; da
   const allPresent = () => setDraft(d => { const x = { ...d }; for (const st of students) x[k(st.id)] = 'Keldi'; return x; });
   const putGrade = async (sid: number, v: number | null) => {
     setGBusy(sid);
-    try { await saveGrade(gid, s, sid, date, v); bump(x => x + 1); setEditing(null); } catch (e) { toast((e as Error).message, 'err'); }
+    try { await saveGrade(gid, s, sid, date, v); bump(x => x + 1); setPick(null); } catch (e) { toast((e as Error).message, 'err'); }
     setGBusy(null);
   };
   const gradable = (sid: number) => { const sv = saved.get(sid); return (sv === 'Keldi' || sv === 'Kechikdi') && markFor(sid) === sv; };
@@ -74,48 +81,44 @@ export function JournalDay({ gid, s, date, setDate }: { gid: number; s: Subj; da
     const absent = m === 'Sababli' || m === 'Kelmadi';
     const canGrade = gradable(st.id);
     const g = gradeOf(st.id);
+    const open = pick === st.id;
     return (
-      <div key={st.id} className={`grid grid-cols-1 items-center gap-y-2.5 border-b border-l-3 border-b-row-line px-3 py-3 last:border-b-0 hover:bg-row-hover form:grid-cols-[2rem_minmax(0,1fr)] form:gap-x-4 form:gap-y-2 form:px-4 form:py-2.5 lg:grid-cols-[2rem_minmax(0,1fr)_19rem_9rem] ${ROW_TONE[m]}`}>
+      <div key={st.id} className={`grid grid-cols-1 items-center gap-y-2.5 border-b border-l-3 border-b-row-line px-3 py-3 last:border-b-0 hover:bg-row-hover form:grid-cols-[2rem_minmax(0,1fr)] form:gap-x-4 form:px-4 lg:grid-cols-[2rem_minmax(0,1fr)_12rem_6rem] lg:py-2.5 ${ROW_TONE[m]}`}>
         <span className="hidden text-small text-muted tabular-nums form:block">{i + 1}</span>
         <a href={`#/teacher/student/${st.id}`} className="flex min-w-0 items-center gap-3 no-underline">
           <Avatar name={st.fullname} src={st.photo || st.avatar} />
           <span className="min-w-0">
             <span className="block text-body leading-snug font-medium text-head form:truncate"><span className="mr-1 text-small font-normal text-muted form:hidden">{i + 1}.</span>{st.fullname}</span>
+            <span className={`block text-label ${m === 'Keldi' ? 'text-muted' : m === 'Kechikdi' ? 'text-warn-ink' : m === 'Sababli' ? 'text-info' : 'text-bad'}`}>{MARKS.find(x => x[0] === m)![1]}</span>
           </span>
         </a>
-        <div className="grid grid-cols-4 rounded-control bg-chip p-0.5 form:col-start-2 form:inline-flex form:justify-self-start lg:col-start-auto lg:justify-self-center">
-          {MARKS.map(([v, label, on]) => {
-            const active = v === m;
-            return (
+        <div className="flex items-center justify-between gap-3 form:col-start-2 lg:contents">
+          {/* Davomat: 4 ta doira */}
+          <div className="flex items-center gap-2 lg:justify-self-center">
+            {MARKS.map(([v, label, icon, on, hover]) => (
               <button
-                key={v} type="button" onClick={() => set(st.id, v)}
-                className={`cursor-pointer rounded-badge border-0 px-1 py-2 text-small transition-colors form:px-2.5 form:py-1.5 ${active ? `${on} font-semibold` : 'bg-transparent text-subtle hover:text-head'}`}
-              >{label}</button>
-            );
-          })}
-        </div>
-        {g && editing !== st.id ? (
-          // Baho qo'yilgan: faqat shu baho ko'rinadi, bosilsa o'zgartirish ochiladi
-          <div className="flex items-center gap-2 form:col-start-2 lg:col-start-auto lg:justify-center">
-            <button
-              type="button" disabled={!canGrade} onClick={() => setEditing(st.id)} title="Bahoni o'zgartirish"
-              className={`grid h-9 min-w-9 place-items-center rounded-control border-0 px-2 text-body font-bold shadow-card enabled:cursor-pointer form:h-8 form:min-w-8 ${GRADE_TONE[g]}`}
-            >{g}</button>
-            <span className="text-small text-muted lg:hidden">{g === 5 ? "a'lo" : g === 4 ? 'yaxshi' : g === 3 ? 'qoniqarli' : 'qoniqarsiz'}</span>
-          </div>
-        ) : (
-          <div className={`grid grid-cols-5 gap-1.5 form:col-start-2 form:flex form:items-center form:justify-start form:gap-1 lg:col-start-auto lg:justify-center ${canGrade ? '' : 'opacity-40'}`} title={canGrade ? "Baho qo'ying" : absent ? "Kelmagan o'quvchiga baho qo'yilmaydi" : 'Avval davomatni saqlang'}>
-            {[2, 3, 4, 5].map(v => (
-              <button
-                key={v} type="button" disabled={!canGrade || gBusy === st.id} onClick={() => putGrade(st.id, v)}
-                className={`h-9 w-full rounded-control border-0 text-body font-bold transition-colors enabled:cursor-pointer disabled:cursor-not-allowed form:size-8 ${g === v ? GRADE_TONE[v] : 'bg-soft text-subtle enabled:hover:bg-primary-l enabled:hover:text-primary'}`}
-              >{v}</button>
+                key={v} type="button" title={label} aria-label={label} aria-pressed={v === m} onClick={() => set(st.id, v)}
+                className={`grid size-9 cursor-pointer place-items-center rounded-full border-2 transition-all form:size-8 ${v === m ? `${on} scale-105 shadow-card` : `border-line bg-card text-faint ${hover}`}`}
+              ><Icon name={icon} className="size-4 shrink-0" /></button>
             ))}
-            {editing === st.id ? (
-              <button type="button" disabled={gBusy === st.id} onClick={() => putGrade(st.id, null)} title="Bahoni o'chirish" className="h-9 w-full cursor-pointer rounded-control border-0 bg-bad-l text-body text-bad form:size-8">×</button>
-            ) : <span className="form:hidden" />}
           </div>
-        )}
+          {/* Baho: bitta katak, bosilsa 2–5 ochiladi */}
+          <div className="relative lg:justify-self-center" onClick={e => e.stopPropagation()}>
+            <button
+              type="button" disabled={!canGrade || gBusy === st.id} onClick={() => setPick(open ? null : st.id)}
+              title={canGrade ? (g ? "Bahoni o'zgartirish" : "Baho qo'yish") : absent ? "Kelmagan o'quvchiga baho qo'yilmaydi" : 'Avval davomatni saqlang'}
+              className={`grid size-10 place-items-center rounded-control text-title font-bold transition-colors enabled:cursor-pointer disabled:cursor-not-allowed form:size-9 ${g ? `border-0 shadow-card ${GRADE_TONE[g]}` : canGrade ? 'border-2 border-dashed border-input-line bg-card text-faint hover:border-primary hover:text-primary' : 'border-0 bg-soft text-faint'} ${open ? 'outline-2 outline-offset-2 outline-primary' : ''}`}
+            >{g || (canGrade ? '+' : '—')}</button>
+            {open && (
+              <div className="absolute top-1/2 right-full z-10 mr-2 flex -translate-y-1/2 gap-1 rounded-card bg-card p-2 shadow-modal">
+                {[2, 3, 4, 5].map(v => (
+                  <button key={v} type="button" onClick={() => putGrade(st.id, v)} className={`size-9 cursor-pointer rounded-control border-0 text-body font-bold ${g === v ? GRADE_TONE[v] : 'bg-soft text-head hover:bg-primary-l hover:text-primary'}`}>{v}</button>
+                ))}
+                {g > 0 && <button type="button" onClick={() => putGrade(st.id, null)} title="Bahoni o'chirish" className="size-9 cursor-pointer rounded-control border-0 bg-bad-l text-body text-bad">×</button>}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     );
   };
@@ -168,7 +171,10 @@ export function JournalDay({ gid, s, date, setDate }: { gid: number; s: Subj; da
       {/* O'quvchilar */}
       {!students.length ? <div className={panel}><Empty>Bu guruhda o'quvchi yo'q</Empty></div> : (
         <div className={`${panel} overflow-hidden`}>
-          <div className="grid grid-cols-[2rem_minmax(0,1fr)_19rem_9rem] gap-x-4 border-b border-line bg-soft px-4 py-2.5 text-label font-semibold tracking-wide text-muted uppercase max-lg:hidden">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-line px-4 py-2.5 text-small text-muted lg:hidden">
+            {MARKS.map(([v, label, icon, on]) => <span key={v} className="inline-flex items-center gap-1.5"><span className={`grid size-5 place-items-center rounded-full border-2 ${on}`}><Icon name={icon} className="size-3 shrink-0" /></span>{label}</span>)}
+          </div>
+          <div className="grid grid-cols-[2rem_minmax(0,1fr)_12rem_6rem] gap-x-4 border-b border-line bg-soft px-4 py-2.5 text-label font-semibold tracking-wide text-muted uppercase max-lg:hidden">
             <span>№</span><span>O'quvchi</span><span className="text-center">Davomat</span><span className="text-center">Baho</span>
           </div>
           {students.map((st, i) => row(st, i))}
