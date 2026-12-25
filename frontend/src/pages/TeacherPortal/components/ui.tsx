@@ -4,12 +4,12 @@ import { initials } from '../teacher.logic';
 
 export function Head({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-start gap-3">
-      <div className="min-w-0 flex-1">
-        <h2 className="m-0 text-kpi font-bold text-head max-form:text-title">{title}</h2>
+    <div className="mb-5 flex flex-wrap items-start gap-3 max-form:mb-4">
+      <div className="min-w-0 flex-1 max-form:basis-full">
+        <h2 className="m-0 text-kpi leading-tight font-bold text-head max-form:text-title">{title}</h2>
         {sub && <div className="mt-1 text-small text-muted">{sub}</div>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-2 max-form:w-full max-form:[&>*]:flex-1 max-form:[&>*]:justify-center">{children}</div>}
     </div>
   );
 }

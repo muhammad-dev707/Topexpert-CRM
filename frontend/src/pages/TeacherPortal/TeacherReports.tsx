@@ -1,6 +1,7 @@
 // O'qituvchi kabineti — Hisobotlar: tanlangan oy bo'yicha o'z guruhlari: davomat, o'rtacha baho, o'tilgan darslar
 import { useState } from 'react';
 import { Button } from '@/components/common/Button';
+import { Icon } from '@/components/common/Icon';
 import { Badge } from '@/components/common/Badge';
 import { Empty, Head, panel, Stat } from './components/ui';
 import { addDays, attOf, attPct, avg, dayMon, downloadCsv, fmtAvg, fmtPct, gradesOf, groupCode, myGroups, studentsOf, today } from './teacher.logic';
@@ -57,11 +58,13 @@ export function TeacherReports() {
   return (
     <>
       <Head title="Hisobotlar" sub={`${MONTHS[Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)}, ${groups.length} ta guruh, ${students} o'quvchi`}>
-        <Button size="sm" onClick={() => shift(-1)}>‹</Button>
-        <Button size="sm" onClick={() => setYm(t.slice(0, 7))} disabled={ym === t.slice(0, 7)}>Shu oy</Button>
-        <Button size="sm" onClick={() => shift(1)} disabled={ym >= t.slice(0, 7)}>›</Button>
-        <Button icon="download" onClick={exportCsv} disabled={!rows.length}>Excelga yuklash</Button>
-        <Button icon="print" onClick={() => print()}>Chop etish</Button>
+        <div className="inline-flex items-center justify-between rounded-control border border-line bg-card">
+          <button type="button" title="Oldingi oy" onClick={() => shift(-1)} className="cursor-pointer border-0 bg-transparent px-3 py-2 text-control"><Icon name="back" className="size-4" /></button>
+          <button type="button" onClick={() => setYm(t.slice(0, 7))} className="cursor-pointer border-0 bg-transparent px-1 text-body font-semibold whitespace-nowrap text-head">{`${MONTHS[Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)}`}</button>
+          <button type="button" title="Keyingi oy" disabled={ym >= t.slice(0, 7)} onClick={() => shift(1)} className="cursor-pointer border-0 bg-transparent px-3 py-2 text-control disabled:opacity-35"><Icon name="back" className="size-4 rotate-180" /></button>
+        </div>
+        <Button icon="download" onClick={exportCsv} disabled={!rows.length}><span className="max-form:hidden">Excelga yuklash</span><span className="form:hidden">Excel</span></Button>
+        <Button icon="print" className="max-form:hidden" onClick={() => print()}>Chop etish</Button>
       </Head>
       {!groups.length ? <div className={panel}><Empty>Sizga hali guruh biriktirilmagan.</Empty></div> : (
         <>

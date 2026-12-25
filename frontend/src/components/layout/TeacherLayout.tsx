@@ -71,18 +71,33 @@ export function TeacherLayout({ viewRef, activePath }: Props) {
         </div>
       </aside>
       {open && <div onClick={() => setOpen(false)} className="fixed inset-0 z-29 bg-overlay form:hidden" />}
-      <main className="ml-60 min-w-0 flex-1 p-6 max-form:ml-0 max-form:px-3.5 max-form:pt-4 max-form:pb-24 print:m-0">
+      <main className="ml-60 min-w-0 flex-1 p-6 max-form:ml-0 max-form:px-3.5 max-form:pt-0 max-form:pb-24 print:m-0">
+        {/* Telefonda yuqori panel */}
+        <header className="sticky top-0 z-10 -mx-3.5 mb-3 flex items-center gap-3 border-b border-line bg-card/95 px-3.5 py-2.5 backdrop-blur form:hidden print:hidden">
+          <a href="#/teacher/profile" className="flex min-w-0 flex-1 items-center gap-2.5 no-underline">
+            {u.avatar
+              ? <img src={u.avatar} alt="" className="size-9 shrink-0 rounded-full object-cover" />
+              : <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-l text-small font-semibold text-primary">{initials(u.fullname)}</span>}
+            <span className="min-w-0 leading-tight">
+              <small className="block text-label text-muted">Assalomu alaykum,</small>
+              <b className="block truncate text-body text-head">{String(u.fullname || '').split(/\s+/)[0]}</b>
+            </span>
+          </a>
+          <a href="#/teacher/notifications" className="relative grid size-10 place-items-center rounded-full bg-soft text-control no-underline" aria-label="Bildirishnomalar">
+            <Icon name="bell" className="size-5" />
+            {unread > 0 && <span className="absolute -top-0.5 -right-0.5 grid h-4.5 min-w-4.5 place-items-center rounded-full border-2 border-card bg-bad px-1 text-micro font-bold text-white">{unread}</span>}
+          </a>
+        </header>
         <div id="view" ref={viewRef} />
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] form:hidden print:hidden">
         {BOTTOM.map(([href, label, icon]) => (
-          <a key={href} href={`#${href}`} className={`flex flex-col items-center gap-0.5 py-2 text-label no-underline ${isActive(href, activePath) ? 'font-semibold text-primary' : 'text-muted'}`}>
-            <Icon name={icon} className="size-5" />{label}
+          <a key={href} href={`#${href}`} className={`flex flex-col items-center gap-0.5 pt-1.5 pb-2 text-label no-underline ${isActive(href, activePath) ? 'font-semibold text-primary' : 'text-muted'}`}>
+            <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${isActive(href, activePath) ? 'bg-primary-l' : ''}`}><Icon name={icon} className="size-5" /></span>{label}
           </a>
         ))}
-        <button type="button" onClick={() => setOpen(true)} className="relative flex cursor-pointer flex-col items-center gap-0.5 border-0 bg-transparent py-2 text-label text-muted">
-          <Icon name="menu" className="size-5" />Menyu
-          {unread > 0 && <i className="absolute top-1.5 right-[calc(50%-14px)] size-2 rounded-full bg-bad" />}
+        <button type="button" onClick={() => setOpen(true)} className="relative flex cursor-pointer flex-col items-center gap-0.5 border-0 bg-transparent pt-1.5 pb-2 text-label text-muted">
+          <span className="grid h-7 w-12 place-items-center"><Icon name="menu" className="size-5" /></span>Menyu
         </button>
       </nav>
     </div>

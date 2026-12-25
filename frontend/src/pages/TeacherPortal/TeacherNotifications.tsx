@@ -21,9 +21,9 @@ export function TeacherNotifications() {
   return (
     <>
       <Head title="Bildirishnomalar" sub={`${unread.length} ta yangi`}>
-        <Button disabled={!unread.length} onClick={readAll}>Hammasini o'qilgan deb belgilash</Button>
+        <Button icon="check" disabled={!unread.length} onClick={readAll}><span className="form:hidden">Hammasini o'qildi</span><span className="max-form:hidden">Hammasini o'qilgan deb belgilash</span></Button>
       </Head>
-      <div className="mb-3"><Pills<Tab> items={[{ v: 'all', label: 'Hammasi' }, { v: 'new', label: 'Yangi' }, { v: 'lesson', label: 'Darslar' }, { v: 'student', label: "O'quvchilar" }]} value={tab} onChange={setTab} /></div>
+      <div className="mb-3 overflow-x-auto"><Pills<Tab> items={[{ v: 'all', label: 'Hammasi' }, { v: 'new', label: 'Yangi' }, { v: 'lesson', label: 'Darslar' }, { v: 'student', label: "O'quvchilar" }]} value={tab} onChange={setTab} /></div>
       <div className={`${panel} overflow-hidden`}>
         {list.length ? list.map(n => {
           const fresh = !isRead(n.id);

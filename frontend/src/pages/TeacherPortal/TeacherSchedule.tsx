@@ -16,10 +16,10 @@ function stateOf(l: Lesson): State {
   return d.att && d.grade ? 'done' : 'miss';
 }
 const LOOK: Record<State, [string, string, string]> = {
-  done: ['bg-soft border-transparent', 'text-ok', "O'tilgan"],
-  miss: ['bg-bad-l border-transparent', 'text-bad', 'Baho kiritilmagan'],
+  done: ['bg-soft border-transparent border-l-3 border-l-ok', 'text-ok', "O'tilgan"],
+  miss: ['bg-card border-line border-l-3 border-l-bad', 'text-bad', 'Baho kiritilmagan'],
   now: ['bg-primary border-primary text-white', 'text-white', 'Hozir'],
-  plan: ['bg-card border-line', 'text-primary', 'Rejada'],
+  plan: ['bg-card border-line border-l-3 border-l-primary', 'text-primary', 'Rejada'],
 };
 
 function Cell({ l }: { l: Lesson }) {
@@ -56,16 +56,16 @@ export function TeacherSchedule() {
   return (
     <>
       <Head title="Dars jadvali" sub={`${dayMonth(days[0])} – ${dayMonth(days[5])}`}>
-        <div className="inline-flex items-center gap-1 rounded-control border border-line bg-card">
+        <div className="inline-flex items-center justify-between gap-1 rounded-control border border-line bg-card">
           <button type="button" title="Oldingi hafta" onClick={() => setMon(addDays(mon, -7))} className="cursor-pointer border-0 bg-transparent px-2 py-2 text-control"><Icon name="back" className="size-4" /></button>
           <button type="button" onClick={() => setMon(mondayOf(t))} className="cursor-pointer border-0 bg-transparent px-1 text-body font-semibold text-head">{mon === mondayOf(t) ? 'Shu hafta' : 'Bugunga'}</button>
           <button type="button" title="Keyingi hafta" onClick={() => setMon(addDays(mon, 7))} className="cursor-pointer border-0 bg-transparent px-2 py-2 text-control"><Icon name="back" className="size-4 rotate-180" /></button>
         </div>
-        <Button icon="print" onClick={() => print()}>Chop etish</Button>
+        <Button icon="print" className="max-form:hidden" onClick={() => print()}>Chop etish</Button>
       </Head>
-      <div className="mb-4 flex flex-wrap gap-3">
-        {[[all.filter(l => !l.cancelled).length, 'haftalik dars'], [done, "o'tilgan"], [miss, 'baho yoki davomat kiritilmagan']].map(([n, l]) => (
-          <div key={String(l)} className={`${panel} flex items-baseline gap-2 px-4 py-3`}><b className={`text-stat ${l !== 'haftalik dars' && l !== "o'tilgan" && Number(n) > 0 ? 'text-bad' : 'text-head'}`}>{n}</b><span className="text-small text-muted">{l}</span></div>
+      <div className="mb-4 grid grid-cols-3 gap-2 form:flex form:flex-wrap form:gap-3">
+        {[[all.filter(l => !l.cancelled).length, 'haftalik dars'], [done, "o'tilgan"], [miss, 'kiritilmagan']].map(([n, l]) => (
+          <div key={String(l)} className={`${panel} flex flex-col gap-0.5 px-3 py-2.5 form:flex-row form:items-baseline form:gap-2 form:px-4 form:py-3`}><b className={`text-stat ${l === 'kiritilmagan' && Number(n) > 0 ? 'text-bad' : 'text-head'}`}>{n}</b><span className="text-small text-muted">{l === 'kiritilmagan' ? 'baho yoki davomat kiritilmagan' : l}</span></div>
         ))}
       </div>
       {week == null ? <div className={panel}><Empty>Yuklanmoqda…</Empty></div> : !all.length ? (

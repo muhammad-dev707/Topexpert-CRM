@@ -87,11 +87,15 @@ export function TeacherHome() {
               <h3 className="m-0 text-heading text-head">Kutayotgan ishlar</h3><span className="text-small text-muted">{`${tasks.length} ta`}</span>
             </div>
             {tasks.length ? tasks.map(n => (
-              <div key={n.id} className="flex flex-wrap items-center gap-3 border-b border-row-line px-4 py-3 last:border-0">
-                <div className="min-w-0 flex-1"><b className="block text-body text-head">{n.title}</b><small className="text-muted">{n.sub}</small></div>
-                <Badge tone={n.date < t ? 'bad' : 'warn'}>{n.date < t ? 'Kechikkan' : 'Bugun'}</Badge>
-                <a href={n.href} className={buttonClass('default', 'sm')}>{n.kind === 'grade' ? 'Baho kiritish' : 'Davomat'}</a>
-              </div>
+              <a key={n.id} href={n.href} className="flex items-center gap-3 border-b border-row-line px-4 py-3 no-underline last:border-0 hover:bg-row-hover">
+                <span className={`grid size-9 shrink-0 place-items-center rounded-icon ${n.date < t ? 'bg-bad-l text-bad' : 'bg-warn-l text-warn-ink'}`}><Icon name={n.kind === 'grade' ? 'book' : 'calCheck'} className="size-4.5" /></span>
+                <span className="min-w-0 flex-1">
+                  <b className="block text-body leading-snug font-semibold text-head">{n.title}</b>
+                  <small className={n.date < t ? 'text-bad' : 'text-muted'}>{n.date < t ? `Kechikkan · ${n.sub}` : n.sub}</small>
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 text-small font-semibold text-primary max-form:hidden">{n.kind === 'grade' ? 'Baho kiritish' : 'Davomat'}</span>
+                <Icon name="back" className="size-4 shrink-0 rotate-180 text-faint" />
+              </a>
             )) : <Empty>Hamma ishlar bajarilgan</Empty>}
           </section>
           <section className={panel}>
@@ -99,7 +103,7 @@ export function TeacherHome() {
               <h3 className="m-0 text-heading text-head">{`Ertaga, ${dayMonth(tomorrowDate)}`}</h3><span className="text-small text-muted">{`${lessons?.tomorrow.length || 0} ta dars`}</span>
             </div>
             {lessons?.tomorrow.length ? lessons.tomorrow.map(l => (
-              <div key={l.id} className="grid grid-cols-[110px_1fr] gap-3 border-b border-row-line px-4 py-3 last:border-0">
+              <div key={l.id} className="grid grid-cols-[88px_1fr] gap-3 border-b border-row-line px-4 py-3 last:border-0 form:grid-cols-[110px_1fr]">
                 <div><b className="block text-body text-head">{l.para ? `${l.para}-para` : 'Dars'}</b><small className="text-muted">{`${l.start}–${l.end}`}</small></div>
                 <div><b className="block text-body text-head">{lessonGroups(l)}</b><small className="text-muted">{[l.subject, l.room].filter(Boolean).join(', ')}</small></div>
               </div>

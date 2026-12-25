@@ -21,20 +21,37 @@ export function TeacherGroups() {
       <Head title="Guruhlarim" sub={`${groups.length} ta guruh, ${total} o'quvchi`}>
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="O'quvchini qidiring" className="w-64 rounded-control border border-input-line bg-card px-3 py-1.75 text-body max-form:w-full" />
       </Head>
-      <div className="mb-4 grid grid-cols-[repeat(auto-fill,minmax(var(--spacing-kpi),1fr))] gap-3.5">
+      <div className="mb-4 grid grid-cols-2 gap-2.5 form:grid-cols-[repeat(auto-fill,minmax(var(--spacing-kpi),1fr))] form:gap-3.5">
         {groups.map(g => {
           const on = g.id === gid;
           const pct = attPct(attOf(g.id));
           return (
-            <button key={g.id} type="button" onClick={() => { setGid(g.id); setSel(null); }} className={`cursor-pointer rounded-card border-0 p-4 text-left ${on ? 'bg-primary text-white shadow-icon' : 'bg-card shadow-card hover:shadow-icon'}`}>
+            <button key={g.id} type="button" onClick={() => { setGid(g.id); setSel(null); }} className={`cursor-pointer rounded-card border-0 p-3 text-left form:p-4 ${on ? 'bg-primary text-white shadow-icon' : 'bg-card shadow-card hover:shadow-icon'}`}>
               <b className={`block text-stat ${on ? 'text-white' : 'text-head'}`}>{groupCode(g.id)}</b>
-              <small className={on ? 'text-white/85' : 'text-muted'}>{`${studentsOf(g.id).length} o'quvchi, davomat ${fmtPct(pct)}`}</small>
+              <small className={`block leading-snug ${on ? 'text-white/85' : 'text-muted'}`}>{`${studentsOf(g.id).length} o'quvchi`}<span className="max-form:hidden">, </span><span className="max-form:block">{`davomat ${fmtPct(pct)}`}</span></small>
             </button>
           );
         })}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-4 max-lg:grid-cols-1">
-        <div className={`${panel} overflow-x-auto`}>
+        {/* Telefonda: o'quvchilar ro'yxati */}
+        <div className={`${panel} overflow-hidden form:hidden`}>
+          {rows.map(({ s, st, state }) => (
+            <a key={s.id} href={`#/teacher/student/${s.id}`} className="flex items-center gap-3 border-b border-row-line px-3.5 py-3 no-underline last:border-0 active:bg-row-hover">
+              <Avatar name={s.fullname} src={s.photo || s.avatar} />
+              <span className="min-w-0 flex-1">
+                <b className="block text-body leading-snug font-medium text-head">{s.fullname}</b>
+                <span className="mt-0.5 flex items-center gap-2 text-small text-muted">
+                  <span className={st.attPct != null && st.attPct < 85 ? 'text-bad' : ''}>{`Davomat ${fmtPct(st.attPct)}`}</span>·
+                  <span className={st.avg != null && st.avg < 3 ? 'font-semibold text-bad' : 'font-semibold text-head'}>{`Baho ${fmtAvg(st.avg)}`}</span>
+                </span>
+              </span>
+              <Badge tone={state.tone}>{state.label}</Badge>
+            </a>
+          ))}
+          {!rows.length && <Empty>O'quvchi topilmadi</Empty>}
+        </div>
+        <div className={`${panel} overflow-x-auto max-form:hidden`}>
           <table className="w-full min-w-[520px] border-collapse">
             <thead>
               <tr>{["O'quvchi", 'Davomat', "O'rtacha", 'Holat'].map(h => <th key={h} className="border-b border-line px-3 py-2.5 text-left text-label font-medium text-muted">{h}</th>)}</tr>
@@ -53,7 +70,7 @@ export function TeacherGroups() {
           {!rows.length && <Empty>O'quvchi topilmadi</Empty>}
         </div>
         {cur && (
-          <aside className={`${panel} p-4`}>
+          <aside className={`${panel} p-4 max-form:hidden`}>
             <div className="mb-4 flex items-center gap-3">
               <Avatar name={cur.s.fullname} size="size-11" />
               <div className="min-w-0"><b className="block text-heading text-head">{cur.s.fullname}</b><small className="text-muted">{groupCode(gid)}</small></div>
