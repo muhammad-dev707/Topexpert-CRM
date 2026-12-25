@@ -6,7 +6,7 @@ import { Button, ButtonLink } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import { toast } from '@/components/common/toast';
 import { Empty, Head, panel, Stat } from './components/ui';
-import { avg, dayMon, dayMonth, fmtAvg, fmtPct, gradesOf, groupCode, markOf, me, myGroups, studentState, studentStats, today, type Rec } from './teacher.logic';
+import { avg, DAY_SHORT, dayMon, dayMonth, weekday, fmtAvg, fmtPct, gradesOf, groupCode, markOf, me, myGroups, studentState, studentStats, today, type Rec } from './teacher.logic';
 
 export function TeacherStudent({ params }: { params?: Record<string, string> }) {
   const sid = Number(params?.id);
@@ -20,7 +20,7 @@ export function TeacherStudent({ params }: { params?: Record<string, string> }) 
   const state = studentState(st);
   const groupAvg = avg(gradesOf(gid).map(g => Number(g.grade)).filter(Boolean));
   const lastGrades = [...st.grades].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10);
-  const lastAtt = [...st.att].filter(a => a.status !== 'Keldi' || a.late).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
+  const lastAtt = [...st.att].filter(a => a.status !== 'Keldi' || a.late).sort((a, b) => b.date.localeCompare(a.date));
   const notes = ((store.data as unknown as Record<string, Rec[]>).teacherNotes || []).filter(n => n.studentId === sid).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const phone = s.parentPhone || s.motherPhone || s.phone;
 
@@ -62,9 +62,21 @@ export function TeacherStudent({ params }: { params?: Record<string, string> }) 
           ) : <Empty>Hali baho qo'yilmagan</Empty>}
           {lastAtt.length > 0 && (
             <div className="border-t border-line px-4 py-3">
-              <small className="mb-2 block text-muted">Qoldirgan va kechikkan kunlar</small>
-              <div className="flex flex-wrap gap-1.5">
-                {lastAtt.map(a => { const m = markOf(a); return <Badge key={a.id} tone={m === 'Kechikdi' ? 'warn' : 'bad'}>{`${dayMon(a.date)} · ${m === 'Kelmadi' ? 'sababsiz' : m === 'Sababli' ? 'sababli' : 'kechikdi'}`}</Badge>; })}
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <small className="text-muted">{`Qoldirgan va kechikkan kunlar (${lastAtt.length})`}</small>
+                <a href="#/teacher/absences" className="text-small text-primary no-underline">NB ro'yxati</a>
+              </div>
+              <div className="flex flex-col divide-y divide-row-line">
+                {lastAtt.map(a => {
+                  const m = markOf(a);
+                  return (
+                    <div key={a.id} className="flex items-center gap-3 py-1.5 text-small">
+                      <span className="w-24 shrink-0 text-control tabular-nums">{`${dayMon(a.date)}, ${DAY_SHORT[weekday(a.date)]}`}</span>
+                      <span className="min-w-0 flex-1 truncate text-head">{nameOf('courses', a.subjectId) || groupCode(a.groupId)}</span>
+                      <Badge tone={m === 'Kechikdi' ? 'warn' : m === 'Sababli' ? 'info' : 'bad'}>{m === 'Kelmadi' ? 'nb (sababsiz)' : m === 'Sababli' ? 'sababli' : 'kechikdi'}</Badge>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

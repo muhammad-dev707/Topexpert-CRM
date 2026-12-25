@@ -12,6 +12,7 @@ export const TEACHER_MENU: [string, string, string][] = [
   ['/teacher/schedule', 'Dars jadvali', 'cal'],
   ['/teacher/journal', 'Elektron jurnal', 'book'],
   ['/teacher/groups', 'Guruhlarim', 'users'],
+  ['/teacher/absences', "NB ro'yxati", 'alert'],
   ['/teacher/reports', 'Hisobotlar', 'chart'],
   ['/teacher/salary', 'Oyligim', 'money'],
   ['/teacher/notifications', 'Bildirishnomalar', 'bell'],
