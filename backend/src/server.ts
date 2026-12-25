@@ -306,6 +306,18 @@ const OPS = {
     }
     return { changed: { students: [...students.values()], enrollments }, count: enrollments.length, month: mon };
   },
+  // O'qituvchiga berilgan vazifa: o'qituvchi qabul qiladi, keyin bajarilganini tasdiqlaydi (izoh bilan)
+  teacherTask(b, user) {
+    const t = getRec('tasks', b.id); if (!t) throw new Bad('Vazifa topilmadi', 404);
+    if (!t.teacherId) throw new Bad("Bu vazifa o'qituvchiga berilmagan");
+    if (user.isTeacher && Number(t.teacherId) !== Number(user.id)) throw new Bad('Bu vazifa sizga berilmagan', 403);
+    const now = new Date().toISOString(); const st = t.status || (t.done ? 'done' : 'new');
+    let next;
+    if (b.action === 'accept') { if (st !== 'new') throw new Bad('Vazifa allaqachon qabul qilingan'); next = { ...t, status: 'accepted', acceptedAt: now }; }
+    else if (b.action === 'done') { if (st === 'done') throw new Bad('Vazifa allaqachon bajarilgan'); next = { ...t, status: 'done', done: true, acceptedAt: t.acceptedAt || now, doneAt: now, doneNote: String(b.note || '').trim().slice(0, 1000) }; }
+    else throw new Bad("Noma'lum amal");
+    return { changed: { tasks: [putRec('tasks', next)] } };
+  },
   // Tanga / kristall
   coins(b, user) {
     const st = studentOrFail(b.studentId); const coins = num(b.coins), crystals = num(b.crystals);

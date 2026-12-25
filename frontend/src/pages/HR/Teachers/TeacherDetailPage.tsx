@@ -12,14 +12,16 @@ import { TeacherHeader } from './components/TeacherHeader';
 import { TeacherMainTab } from './components/TeacherMainTab';
 import { TeacherAccess } from './components/TeacherAccess';
 import { TeacherStatRow } from './components/TeacherStatRow';
+import { TeacherTasksTab } from './components/TeacherTasksTab';
 import { teacherGroups, teacherShare, teacherStats } from './teachers.logic';
 import { openTeacherForm } from './teacherForm';
 
-type TabKey = 'main' | 'groups' | 'fin' | 'cabinet';
+type TabKey = 'main' | 'groups' | 'fin' | 'tasks' | 'cabinet';
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'main', label: 'Asosiy' },
   { key: 'groups', label: 'Guruhlar' },
   { key: 'fin', label: 'Moliya' },
+  { key: 'tasks', label: 'Vazifalar' },
   { key: 'cabinet', label: 'Kabinet' },
 ];
 
@@ -48,6 +50,7 @@ export function TeacherDetailPage({ params }: { params: { id?: string } }) {
         {tab === 'main' && <TeacherMainTab teacher={t} />}
         {tab === 'groups' && <TeacherGroupsTab teacher={t} groups={groups} />}
         {tab === 'fin' && <TeacherFinanceTab teacher={t} share={share} />}
+        {tab === 'tasks' && <TeacherTasksTab teacher={t} onChange={refresh} />}
         {tab === 'cabinet' && <TeacherAccess teacher={t} onChange={refresh} />}
       </Card>
     </>

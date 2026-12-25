@@ -10,6 +10,7 @@ import {
   me, myGroups, nowMin, studentsOf, studentState, studentStats, today, toMin, weekday, type Lesson,
 } from './teacher.logic';
 import { teacherNotes } from './notifications.logic';
+import { TaskBoard } from './components/TaskBoard';
 
 function LessonCard({ l, now }: { l: Lesson; now: boolean }) {
   const d = lessonDone(l);
@@ -48,7 +49,7 @@ export function TeacherHome() {
   const todays = lessons?.today || [];
   const nowId = todays.find(l => toMin(l.start) <= nm && nm < toMin(l.end))?.id;
   const done = todays.filter(l => toMin(l.end) <= nm).length;
-  const tasks = teacherNotes().filter(n => n.kind !== 'student').slice(0, 5);
+  const tasks = teacherNotes().filter(n => n.kind === 'lesson' || n.kind === 'grade').slice(0, 5);
   const weekFrom = addDays(t, -6);
   const attRows = groups.map(g => ({ g, pct: attPct(attOf(g.id).filter(a => a.date >= weekFrom)) }));
   const watch = groups.flatMap(g => studentsOf(g.id).map(s => ({ s, g, st: studentStats(s.id, g.id) })))
@@ -80,6 +81,7 @@ export function TeacherHome() {
       )}
       {!groups.length && <div className={`${panel} mb-5`}><Empty>Sizga hali guruh biriktirilmagan. O'quv bo'limiga murojaat qiling.</Empty></div>}
 
+      <TaskBoard />
       <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-4 max-lg:grid-cols-1">
         <div className="flex min-w-0 flex-col gap-4">
           <section className={panel}>

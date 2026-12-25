@@ -3,7 +3,7 @@
 import { store } from '@/services/store';
 import { addDays, DAY_FULL, dayMonth, groupCode, myGroups, today, weekday, type Rec } from './teacher.logic';
 
-export type Kind = 'lesson' | 'grade' | 'student';
+export type Kind = 'lesson' | 'grade' | 'student' | 'task';
 export interface Note { id: string; kind: Kind; title: string; sub: string; date: string; href: string }
 
 const KEY = 'tn-read';
@@ -41,6 +41,14 @@ export function teacherNotes(): Note[] {
     const [gid, sid] = k.split(':').map(Number);
     const s = list('students').find(x => x.id === sid); if (!s) continue;
     out.push({ id: `st:${k}:${n}`, kind: 'student', title: `${s.fullname} ${n} marta dars qoldirdi`, sub: `${groupCode(gid)}, oxirgi 30 kun`, date: t, href: `#/teacher/student/${sid}` });
+  }
+  // rahbariyatdan yangi (hali qabul qilinmagan) yoki muddati o'tgan vazifalar
+  const uid = store.user?.id;
+  for (const k of list('tasks')) {
+    if (Number(k.teacherId) !== Number(uid) || k.done || k.status === 'done') continue;
+    const late = k.due && k.due < t;
+    if (k.status === 'accepted' && !late) continue;
+    out.push({ id: `task:${k.id}:${late ? 'late' : 'new'}`, kind: 'task', title: late ? `Vazifa muddati o'tdi: ${k.title}` : `Yangi vazifa: ${k.title}`, sub: k.due ? `Muddat: ${dayMonth(k.due)}` : 'Rahbariyatdan', date: String(k.createdAt || t).slice(0, 10), href: '#/teacher' });
   }
   return out.sort((a, b) => b.date.localeCompare(a.date));
 }

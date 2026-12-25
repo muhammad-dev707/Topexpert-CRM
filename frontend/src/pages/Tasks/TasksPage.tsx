@@ -9,7 +9,7 @@ import { editModal } from '@/components/common/form/EditModal';
 import type { FieldDef } from '@/components/common/form/fields';
 import { PageHead } from '@/components/common/PageHead';
 
-type Task = { id: number; title: string; note?: string; due?: string; assigneeId?: number; done?: boolean };
+type Task = { id: number; title: string; note?: string; due?: string; assigneeId?: number; teacherId?: number; status?: string; done?: boolean };
 
 const fields: FieldDef[] = [
   { key: 'title', label: 'Nomi', required: true },
@@ -24,7 +24,7 @@ export function TasksPage() {
   const add = () => editModal({ col: 'tasks', title: 'Yangi vazifa', fields, rec: { assigneeId: store.user?.id, done: false }, after: refresh });
   const edit = (id: number) => editModal({ col: 'tasks', fields, rec: by('tasks', id) as Record<string, unknown>, after: refresh });
   const remove = async (id: number) => { await archive('tasks', id); refresh(); };
-  const toggle = async (t: Task, done: boolean) => { await save('tasks', { ...by('tasks', t.id), done }); refresh(); };
+  const toggle = async (t: Task, done: boolean) => { await save('tasks', { ...by('tasks', t.id), done, ...(t.teacherId ? { status: done ? 'done' : 'accepted' } : {}) }); refresh(); };
   return (
     <>
       <PageHead title="Vazifalar">
@@ -38,7 +38,7 @@ export function TasksPage() {
               <b>{t.title}</b>
               <br />
               <small className="text-muted">
-                {`${nameOf('workers', t.assigneeId, 'fullname')} · muddat: ${fdate(t.due)} `}
+                {`${t.teacherId ? `${nameOf('teachers', t.teacherId, 'fullname')} (o'qituvchi${t.status === 'accepted' ? ', qabul qildi' : t.status === 'done' ? '' : ', qabul qilmagan'})` : nameOf('workers', t.assigneeId, 'fullname')} · muddat: ${fdate(t.due)} `}
                 {!t.done && (t.due as string) < todayISO() && <Badge tone="bad">Muddati o'tgan</Badge>}
               </small>
             </div>

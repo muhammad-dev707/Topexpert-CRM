@@ -6,7 +6,7 @@ import { Empty, Head, panel, Pills } from './components/ui';
 import { isRead, markRead, teacherNotes, type Kind } from './notifications.logic';
 import { dayMon, today } from './teacher.logic';
 
-const ICON: Record<Kind, string> = { lesson: 'calCheck', grade: 'book', student: 'alert' };
+const ICON: Record<Kind, string> = { lesson: 'calCheck', grade: 'book', student: 'alert', task: 'task' };
 type Tab = 'all' | 'new' | 'lesson' | 'student';
 
 export function TeacherNotifications() {

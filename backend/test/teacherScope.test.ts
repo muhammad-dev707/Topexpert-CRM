@@ -67,3 +67,8 @@ test("ish haqi: o'qituvchi faqat o'z qatorini, bonus/jarimasini va kelgan vaqtin
   assert.deepEqual(s.salaryTariffs, []); assert.deepEqual(s.auditLog, []);
   assert.deepEqual(scopeForTeacher(9, d).payrolls, []);
 });
+
+test("vazifalar: o'qituvchi faqat o'ziga berilganlarini ko'radi", () => {
+  const s = scopeForTeacher(7, { ...data, tasks: [{ id: 1, teacherId: 7, title: 'A' }, { id: 2, teacherId: 8, title: 'B' }, { id: 3, assigneeId: 7, title: 'Xodim' }] });
+  assert.deepEqual(s.tasks.map((t: any) => t.id), [1]);
+});

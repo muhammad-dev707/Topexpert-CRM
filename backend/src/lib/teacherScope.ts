@@ -12,7 +12,7 @@ const BY_GROUP = new Set(['attendance', 'grades', 'exams', 'classSubjects', 'tim
 // O'qituvchi yoza oladigan bo'limlar (faqat o'z guruhlarida)
 export const TEACHER_WRITE = new Set(['attendance', 'grades', 'exams', 'teacherNotes']);
 // O'qituvchi bajara oladigan amallar (/api/ops)
-export const TEACHER_OPS = new Set(['coins']);
+export const TEACHER_OPS = new Set(['coins', 'teacherTask']);
 // O'quvchi kartasidan o'qituvchiga faqat shu maydonlar yuboriladi (moliya, pasport, manzil — yo'q)
 const STUDENT_KEEP = ['id', 'fullname', 'phone', 'birth', 'gender', 'father', 'mother', 'parentPhone', 'motherPhone', 'telegram', 'email', 'school', 'course', 'coins', 'crystals', 'avatar', 'photo', 'createdAt', '_archived', '_archivedAt', '_createdAt'];
 const ENR_HIDE = ['monthlyPrice', 'yearly', 'chargedMonth', 'discount', 'contractId'];
@@ -50,6 +50,8 @@ export function scopeForTeacher(tid: number, data: Data): Data {
       units: (p.units || []).filter((u: Rec) => same(u.teacherId, tid)).map((u: Rec) => omit(u, ['warnings'])),
       teachers: (p.teachers || []).filter((t: Rec) => same(t.teacherId, tid)),
     })).filter(p => p.units.length || p.teachers.length);
+    // Rahbariyat bergan vazifalar — faqat shu o'qituvchiga berilganlari
+    else if (col === 'tasks') out[col] = rows.filter(r => same(r.teacherId, tid));
     else if (col === 'bonuses' || col === 'workerAttendance') out[col] = rows.filter(r => same(r.teacherId, tid));
     else if (col === 'attUnlocks') out[col] = rows.filter(x => (!x.teacherId || same(x.teacherId, tid)) && (!x.groupId || G.has(Number(x.groupId))));
     else out[col] = [];
