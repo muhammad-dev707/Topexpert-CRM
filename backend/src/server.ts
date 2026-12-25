@@ -73,7 +73,11 @@ const q = proxyOf<Queries>(() => cur().q);
 const row = r => ({ ...JSON.parse(r.data), id: r.id, _archived: !!r.archived, _archivedAt: r.archived_at, _createdAt: r.created_at });
 // Klientga chiqadigan yozuv: xodim/o'qituvchi parol xeshi hech qachon jo'natilmaydi
 const SECRET_COLS = new Set<any>(['workers', 'teachers']);
-const pub = (col, r) => { if (!r) return r; if (!SECRET_COLS.has(col)) return r; const { password, ...x } = r; return { ...x, hasPassword: !!password }; };
+const pub = (col, r) => { if (!r) return r; if (!SECRET_COLS.has(col)) return r; const { password, pwEnc, ...x } = r; return { ...x, hasPassword: !!password, ...(col === 'teachers' && password ? { pwVisible: !!pwEnc } : {}) }; };
+// O'qituvchi paroli: xeshdan tashqari CEO ko'ra olishi uchun shifrlangan nusxa (AES-256-GCM, kalit SESSION_SECRET dan). Ro'yxatlarda hech qachon yuborilmaydi.
+const pwKey = () => crypto.createHash('sha256').update(String(process.env.SESSION_SECRET || 'topex-local-secret') + ':teacher-pw').digest();
+const pwEncrypt = (pw: string) => { const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', pwKey(), iv); const enc = Buffer.concat([c.update(String(pw), 'utf8'), c.final()]); return [iv, c.getAuthTag(), enc].map(b => b.toString('base64')).join('.'); };
+const pwDecrypt = (s: string) => { try { const [iv, tag, enc] = String(s).split('.').map(x => Buffer.from(x, 'base64')); const d = crypto.createDecipheriv('aes-256-gcm', pwKey(), iv); d.setAuthTag(tag); return Buffer.concat([d.update(enc), d.final()]).toString('utf8'); } catch { return null; } };
 const pubRow = (col, r) => r ? pub(col, row(r)) : null;
 const COLS = new Set<any>(['courses','rooms','teachers','workers','roles','groups','students','enrollments','attendance','payments','paymentTypes','expenses','expenseCategories','incomes','products','salaries','bonuses','bonusTypes','transfers','lids','stages','holidays','tags','discountCategories','discounts','reasons','coinReasons','coinLogs','examTemplates','modules','vocab','books','smsTemplates','autoSms','smsLog','forms','referrals','news','events','tasks','notifications','workerAttendance','feedback','calls','settings','levelTests','kpi','grades','exams','certificates','removals','charges','directions','classSubjects','vocabCats','timetable','contracts','studentNotes','smsLog','salaryTariffs','payrolls','auditLog','attUnlocks','teacherNotes']);
 
@@ -748,12 +752,23 @@ async function handle(req, res) {
         if (body.self) return inHome(user, async () => { const col = user.isTeacher ? 'teachers' : 'workers'; return setPassword(col, user.id, password, true); });
         const { col, id } = body;
         if (!SECRET_COLS.has(col)) return send(res, 400, { error: 'Parol faqat xodim yoki o\'qituvchiga qo\'yiladi' });
+        // O'qituvchi parolini ko'rish — faqat CEO, har safar audit jurnaliga yoziladi
+        if (body.reveal) {
+          if (!isCeo(user)) return send(res, 403, { error: "Parolni faqat CEO ko'ra oladi" });
+          if (col !== 'teachers') return send(res, 400, { error: "Faqat o'qituvchi paroli ko'rsatiladi" });
+          const r = q.get.get(col, Number(id)); if (!r) return send(res, 404, { error: 'Topilmadi' });
+          const d = JSON.parse(r.data); if (!d.password) return send(res, 404, { error: "Parol qo'yilmagan" });
+          const plain = d.pwEnc ? pwDecrypt(d.pwEnc) : null;
+          if (!plain) return send(res, 404, { error: "Bu parol oldinroq qo'yilgan — uni ko'rsatib bo'lmaydi. Yangi parol qo'ying, keyin ko'rinadi" });
+          create('auditLog', { at: new Date().toISOString(), by: user.fullname, byId: user.id, action: "O'qituvchi paroli ko'rildi", month: null, details: d.fullname || `#${id}` });
+          return send(res, 200, { password: plain });
+        }
         // tizimga kirishni o'chirish (parol olib tashlanadi; faol sessiyalari ham bekor bo'ladi) — faqat CEO
         if (body.revoke) {
           if (!isCeo(user)) return send(res, 403, { error: "Kirishni faqat CEO o'chiradi" });
           if (col === 'workers' && Number(id) === user.id) return send(res, 400, { error: "O'z kirishingizni o'chira olmaysiz" });
           const r = q.get.get(col, Number(id)); if (!r) return send(res, 404, { error: 'Topilmadi' });
-          const d = JSON.parse(r.data); delete d.password; q.upd.run(JSON.stringify(d), col, Number(id));
+          const d = JSON.parse(r.data); delete d.password; delete d.pwEnc; q.upd.run(JSON.stringify(d), col, Number(id));
           return send(res, 200, { ok: true });
         }
         const self = cur() === homeCtx(user) && Number(id) === user.id && (col === 'teachers') === user.isTeacher;
@@ -764,7 +779,9 @@ async function handle(req, res) {
         if (!password || String(password).length < 6) return send(res, 400, { error: "Parol kamida 6 belgidan iborat bo'lsin" });
         if (DEMO_PASSWORDS.includes(String(password))) return send(res, 400, { error: "Bu parol juda oddiy, boshqasini tanlang" });
         const r = q.get.get(col, Number(id)); if (!r) return send(res, 404, { error: 'Topilmadi' });
-        const d = JSON.parse(r.data); d.password = hash(password); q.upd.run(JSON.stringify(d), col, id);
+        const d = JSON.parse(r.data); d.password = hash(password);
+        if (col === 'teachers') d.pwEnc = pwEncrypt(password); else delete d.pwEnc;
+        q.upd.run(JSON.stringify(d), col, id);
         // o'z parolini almashtirgan foydalanuvchi tizimdan chiqib ketmasligi uchun yangi sessiya beriladi
         return send(res, 200, { ok: true }, self ? { 'Set-Cookie': COOKIE(sessionFor({ ...d, id: Number(id) }, user.isTeacher, SESSION_DAYS, user.b), SESSION_DAYS * 86400) } : {});
       }
@@ -853,7 +870,8 @@ async function handle(req, res) {
         if (col === 'grades' && 'grade' in body) gradeGuard({ ...cur, ...body });
         delete body.id; for (const k of Object.keys(body)) if (k.startsWith('_')) delete body[k];
         // parol faqat CEO tomonidan (yoki /api/password orqali) qo'yiladi
-        if ('password' in body) { if (body.password && SECRET_COLS.has(col) && isCeo(user)) body.password = hash(body.password); else delete body.password; }
+        delete body.pwEnc; delete body.pwVisible;
+        if ('password' in body) { if (body.password && SECRET_COLS.has(col) && isCeo(user)) { if (col === 'teachers') body.pwEnc = pwEncrypt(body.password); body.password = hash(body.password); } else delete body.password; }
         delete body.hasPassword;
         const next = { ...cur, ...body }; q.upd.run(JSON.stringify(next), col, id);
         return send(res, 200, pubRow(col, q.get.get(col, id)));

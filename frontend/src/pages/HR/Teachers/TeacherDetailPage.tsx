@@ -42,7 +42,7 @@ export function TeacherDetailPage({ params }: { params: { id?: string } }) {
         onEdit={() => openTeacherForm(t, refresh)}
         onPay={() => salaryModal({ ownerType: 'teacher', ownerId: t.id, amount: Math.max(0, share.rest) }, refresh)}
       />
-      <TeacherStatRow stats={stats} balance={share.rest} />
+      <TeacherStatRow stats={stats} teacherId={t.id} />
       <Card>
         <Tabs items={TABS} value={tab} onChange={setTab} />
         {tab === 'main' && <TeacherMainTab teacher={t} />}

@@ -41,6 +41,8 @@ export function LoginView({ onLoggedIn }: { onLoggedIn: () => void }) {
     setBusy(true);
     try {
       store.user = await api<CurrentUser>('/api/login', 'POST', { phone: phone.current!.value, password: pw.current!.value, remember: remember.current!.checked });
+      // to'liq ma'lumot (CEO belgisi, rasm, filial) — sahifa yangilanmasa ham to'g'ri bo'lishi uchun
+      try { store.user = await api<CurrentUser>('/api/me'); } catch { /* kirish javobidagi ma'lumot yetarli */ }
       await load();
       location.hash = '#/';
       onLoggedIn();

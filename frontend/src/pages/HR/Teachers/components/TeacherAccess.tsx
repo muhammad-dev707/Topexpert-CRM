@@ -12,7 +12,7 @@ import { Icon } from '@/components/common/Icon';
 import { controlClass } from '@/components/common/form/controls';
 import { toast } from '@/components/common/toast';
 
-type T = Teacher & { hasPassword?: boolean };
+type T = Teacher & { hasPassword?: boolean; pwVisible?: boolean };
 const digits = (p: unknown) => { const d = String(p || '').replace(/\D/g, ''); return d.length === 9 ? '998' + d : d; };
 // o'xshash belgilarsiz (0/O, 1/l) 8 belgili parol
 const genPassword = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; const r = crypto.getRandomValues(new Uint32Array(8)); return Array.from(r, n => a[n % a.length]).join(''); };
@@ -31,16 +31,23 @@ export function TeacherAccess({ teacher: t, onChange }: { teacher: T; onChange: 
   const [pw, setPw] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Saqlangan parolni ko'rish (faqat CEO; server har safar audit jurnaliga yozadi)
+  const [seen, setSeen] = useState<string | null>(null);
+  const reveal = async () => {
+    if (seen != null) return setSeen(null);
+    try { const r = await api<{ password: string }>('/api/password', 'POST', { col: 'teachers', id: t.id, reveal: true }); setSeen(r.password); }
+    catch (e) { toast((e as Error).message, 'err'); }
+  };
   const ceo = !!store.user?.ceo;
   const phone = digits(t.phone);
   // kirish telefon bo'yicha: raqam boshqa xodim yoki o'qituvchida ham bo'lsa — o'sha hisob ochilishi mumkin
   const clash = phone.length === 12 && [...(store.data.workers || []), ...store.data.teachers.filter(x => x.id !== t.id)].some(x => digits((x as { phone?: string }).phone) === phone);
 
-  const mark = (hasPassword: boolean) => { putLocal('teachers', { ...t, hasPassword }); onChange(); };
+  const mark = (hasPassword: boolean) => { putLocal('teachers', { ...t, hasPassword, pwVisible: hasPassword }); onChange(); };
   const savePw = async () => {
     if (pw.length < 6) return toast("Parol kamida 6 belgidan iborat bo'lsin", 'err');
     setBusy(true);
-    try { await api('/api/password', 'POST', { col: 'teachers', id: t.id, password: pw }); setPw(''); setShow(false); toast(t.hasPassword ? 'Parol almashtirildi' : 'Kabinetga kirish ochildi', 'ok'); mark(true); }
+    try { await api('/api/password', 'POST', { col: 'teachers', id: t.id, password: pw }); setPw(''); setShow(false); setSeen(null); toast(t.hasPassword ? 'Parol almashtirildi' : 'Kabinetga kirish ochildi', 'ok'); mark(true); }
     catch (e) { toast((e as Error).message, 'err'); }
     setBusy(false);
   };
@@ -60,7 +67,21 @@ export function TeacherAccess({ teacher: t, onChange }: { teacher: T; onChange: 
           {t.hasPassword ? <Badge tone="ok">Kirish ochiq</Badge> : <Badge>Kirish yo'q</Badge>}
         </div>
         <Row icon="phone" label="Login">{t.phone ? <span className="text-primary">{t.phone}</span> : <span className="text-bad">Telefon raqam kiritilmagan</span>}</Row>
-        <Row icon="lock" label="Parol">{t.hasPassword ? '••••••••' : <span className="font-normal text-muted">qo'yilmagan</span>}</Row>
+        <Row icon="lock" label="Parol">
+          {!t.hasPassword ? <span className="font-normal text-muted">qo'yilmagan</span> : (
+            <span className="flex items-center gap-2">
+              <span className={seen != null ? 'font-mono tracking-wide select-all' : ''}>{seen ?? '••••••••'}</span>
+              {ceo && (
+                <button
+                  type="button" onClick={reveal}
+                  title={seen != null ? 'Parolni yashirish' : "Parolni ko'rsatish"} aria-label={seen != null ? 'Parolni yashirish' : "Parolni ko'rsatish"}
+                  className={`grid cursor-pointer place-items-center rounded-control border-0 bg-transparent p-1 hover:bg-soft hover:text-primary ${seen != null ? 'text-primary' : 'text-muted'}`}
+                ><Icon name={seen != null ? 'eyeOff' : 'eye'} className="size-4.5" /></button>
+              )}
+              {ceo && t.pwVisible === false && seen == null && <small className="font-normal text-muted">(eski parol — yangisini qo'ysangiz ko'rinadi)</small>}
+            </span>
+          )}
+        </Row>
 
         {clash && (
           <p className="m-0 mt-2.5 flex items-start gap-2 rounded-stat bg-sheet-warn p-2.5 text-body text-bad">
