@@ -80,18 +80,18 @@ export function JournalGrid({ gid, s, openDay }: { gid: number; s: Subj; openDay
             {l === 'sb' ? 'sababli' : l === 'nb' ? 'sababsiz' : l === 'K' ? 'kechikkan (sariq nuqta)' : l === '5' ? "a'lo" : l === '4' ? 'yaxshi' : l === '3' ? 'qoniqarli' : 'qoniqarsiz'}
           </span>
         ))}
-        <span className="ml-auto">Katakni bosib baho qo'ying · sana ustiga bossangiz o'sha kun ochiladi</span>
+        <span className="ml-auto max-form:hidden">Katakni bosib baho qo'ying · sana ustiga bossangiz o'sha kun ochiladi</span>
       </div>
       <div className={`${panel} overflow-x-auto`}>
         <table className="w-full border-collapse">
           <thead>
             <tr className="bg-soft">
-              <th className="sticky left-0 z-2 w-10 border-b border-line bg-soft px-2 py-2.5 text-label font-semibold text-muted">№</th>
-              <th className="sticky left-10 z-2 min-w-56 border-r border-b border-line bg-soft px-3 py-2.5 text-left text-label font-semibold tracking-wide text-muted uppercase">O'quvchi</th>
+              <th className="sticky left-0 z-2 hidden w-10 border-b border-line bg-soft px-2 py-2.5 text-label font-semibold text-muted form:table-cell">№</th>
+              <th className="sticky left-0 z-2 w-36 min-w-36 border-r form:left-10 form:w-auto form:min-w-56 border-b border-line bg-soft px-3 py-2.5 text-left text-label font-semibold tracking-wide text-muted uppercase">O'quvchi</th>
               {dates.map(d => (
                 <th key={d} className={`min-w-13 border-b border-line px-1 py-1.5 ${d === t ? 'bg-primary-l' : ''}`}>
                   <button type="button" onClick={() => openDay(d)} className={`w-full cursor-pointer rounded-control border-0 bg-transparent px-1 py-1 hover:bg-primary-l ${d === t ? 'text-primary' : 'text-head'}`} title="Shu kunni ochish">
-                    <span className="block text-small font-bold">{dayMon(d)}</span>
+                    <span className="block text-small font-bold whitespace-nowrap">{dayMon(d)}</span>
                     <span className="block text-micro font-medium text-muted">{DAY_SHORT[weekday(d)]}</span>
                   </button>
                 </th>
@@ -105,9 +105,9 @@ export function JournalGrid({ gid, s, openDay }: { gid: number; s: Subj; openDay
               const a = avgOf(st.id), p = presentPct(st.id);
               return (
                 <tr key={st.id} className="group hover:bg-row-hover">
-                  <td className="sticky left-0 z-1 border-b border-row-line bg-card px-2 text-center text-small text-muted tabular-nums group-hover:bg-row-hover">{i + 1}</td>
-                  <td className="sticky left-10 z-1 border-r border-b border-row-line bg-card px-3 py-2 text-body group-hover:bg-row-hover">
-                    <a href={`#/teacher/student/${st.id}`} className="font-medium text-head no-underline hover:text-primary">{st.fullname}</a>
+                  <td className="sticky left-0 z-1 hidden border-b border-row-line bg-card px-2 text-center text-small text-muted tabular-nums group-hover:bg-row-hover form:table-cell">{i + 1}</td>
+                  <td className="sticky left-0 z-1 w-36 min-w-36 max-w-36 border-r border-b border-row-line bg-card px-2.5 py-2 text-small leading-snug group-hover:bg-row-hover form:left-10 form:w-auto form:max-w-none form:px-3 form:text-body">
+                    <a href={`#/teacher/student/${st.id}`} className="line-clamp-2 font-medium text-head no-underline hover:text-primary form:line-clamp-none">{st.fullname}</a>
                   </td>
                   {dates.map(d => cell(st.id, d))}
                   <td className="border-b border-l border-row-line px-2 text-center">

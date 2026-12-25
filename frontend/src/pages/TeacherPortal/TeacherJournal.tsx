@@ -43,7 +43,7 @@ export function TeacherJournal({ params }: { params?: Record<string, string> }) 
   return (
     <>
       <Head title="Elektron jurnal" sub={`${groupCode(gid)}${s && s.courseId != null ? ` · ${s.label}` : ''} · ${count} o'quvchi`}>
-        <Button icon="download" onClick={() => s && exportCsv(gid, s)} disabled={!count}>Excelga yuklash</Button>
+        <Button icon="download" title="Excelga yuklash" onClick={() => s && exportCsv(gid, s)} disabled={!count}><span className="max-form:hidden">Excelga yuklash</span></Button>
       </Head>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">

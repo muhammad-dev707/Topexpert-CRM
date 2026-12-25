@@ -20,9 +20,9 @@ function Arrow({ dir }: { dir: 'l' | 'r' }) {
   return <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={dir === 'l' ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'} /></svg>;
 }
 
-function Tile({ n, label, tone }: { n: number | string; label: string; tone: string }) {
+function Tile({ n, label, tone, className = '' }: { n: number | string; label: string; tone: string; className?: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-3 rounded-control bg-soft px-3.5 py-2.5">
+    <div className={`flex min-w-0 flex-col items-start gap-1.5 rounded-control bg-soft px-2.5 py-2 form:flex-row form:items-center form:gap-3 form:px-3.5 form:py-2.5 ${className}`}>
       <span className={`size-2.5 shrink-0 rounded-full ${tone}`} />
       <div className="min-w-0">
         <div className="text-stat leading-none font-bold text-head">{n}</div>
@@ -37,6 +37,7 @@ export function JournalDay({ gid, s, date, setDate }: { gid: number; s: Subj; da
   const [draft, setDraft] = useState<Record<string, Mark>>({});
   const [busy, setBusy] = useState(false);
   const [gBusy, setGBusy] = useState<number | null>(null);
+  const [editing, setEditing] = useState<number | null>(null); // bahosi qayta tanlanayotgan o'quvchi
   const students = studentsOf(gid, s);
   const saved = new Map(attOf(gid, s).filter(a => a.date === date).map(a => [a.studentId, markOf(a)]));
   const grades = gradesOf(gid, s).filter(g => g.date === date);
@@ -61,9 +62,9 @@ export function JournalDay({ gid, s, date, setDate }: { gid: number; s: Subj; da
     setBusy(false);
   };
   const allPresent = () => setDraft(d => { const x = { ...d }; for (const st of students) x[k(st.id)] = 'Keldi'; return x; });
-  const putGrade = async (sid: number, v: number) => {
+  const putGrade = async (sid: number, v: number | null) => {
     setGBusy(sid);
-    try { await saveGrade(gid, s, sid, date, gradeOf(sid) === v ? null : v); bump(x => x + 1); } catch (e) { toast((e as Error).message, 'err'); }
+    try { await saveGrade(gid, s, sid, date, v); bump(x => x + 1); setEditing(null); } catch (e) { toast((e as Error).message, 'err'); }
     setGBusy(null);
   };
   const gradable = (sid: number) => { const sv = saved.get(sid); return (sv === 'Keldi' || sv === 'Kechikdi') && markFor(sid) === sv; };
@@ -74,33 +75,47 @@ export function JournalDay({ gid, s, date, setDate }: { gid: number; s: Subj; da
     const canGrade = gradable(st.id);
     const g = gradeOf(st.id);
     return (
-      <div key={st.id} className={`grid grid-cols-[2rem_minmax(0,1fr)_19rem_9rem] items-center gap-x-4 gap-y-2 border-b border-l-3 border-b-row-line px-4 py-2.5 last:border-b-0 hover:bg-row-hover max-lg:grid-cols-[2rem_minmax(0,1fr)] ${ROW_TONE[m]}`}>
-        <span className="text-small text-muted tabular-nums">{i + 1}</span>
+      <div key={st.id} className={`grid grid-cols-1 items-center gap-y-2.5 border-b border-l-3 border-b-row-line px-3 py-3 last:border-b-0 hover:bg-row-hover form:grid-cols-[2rem_minmax(0,1fr)] form:gap-x-4 form:gap-y-2 form:px-4 form:py-2.5 lg:grid-cols-[2rem_minmax(0,1fr)_19rem_9rem] ${ROW_TONE[m]}`}>
+        <span className="hidden text-small text-muted tabular-nums form:block">{i + 1}</span>
         <a href={`#/teacher/student/${st.id}`} className="flex min-w-0 items-center gap-3 no-underline">
           <Avatar name={st.fullname} src={st.photo || st.avatar} />
           <span className="min-w-0">
-            <span className="block truncate text-body font-medium text-head max-form:whitespace-normal">{st.fullname}</span>
+            <span className="block text-body leading-snug font-medium text-head form:truncate"><span className="mr-1 text-small font-normal text-muted form:hidden">{i + 1}.</span>{st.fullname}</span>
           </span>
         </a>
-        <div className="inline-flex justify-self-center rounded-control bg-chip p-0.5 max-lg:col-start-2 max-lg:justify-self-start">
+        <div className="grid grid-cols-4 rounded-control bg-chip p-0.5 form:col-start-2 form:inline-flex form:justify-self-start lg:col-start-auto lg:justify-self-center">
           {MARKS.map(([v, label, on]) => {
             const active = v === m;
             return (
               <button
                 key={v} type="button" onClick={() => set(st.id, v)}
-                className={`cursor-pointer rounded-badge border-0 px-2.5 py-1.5 text-small transition-colors ${active ? `${on} font-semibold` : 'bg-transparent text-subtle hover:text-head'}`}
+                className={`cursor-pointer rounded-badge border-0 px-1 py-2 text-small transition-colors form:px-2.5 form:py-1.5 ${active ? `${on} font-semibold` : 'bg-transparent text-subtle hover:text-head'}`}
               >{label}</button>
             );
           })}
         </div>
-        <div className={`flex items-center justify-center gap-1 max-lg:col-start-2 max-lg:justify-start ${canGrade ? '' : 'opacity-40'}`} title={canGrade ? 'Baho (qayta bosilsa olib tashlanadi)' : absent ? "Kelmagan o'quvchiga baho qo'yilmaydi" : 'Avval davomatni saqlang'}>
-          {[2, 3, 4, 5].map(v => (
+        {g && editing !== st.id ? (
+          // Baho qo'yilgan: faqat shu baho ko'rinadi, bosilsa o'zgartirish ochiladi
+          <div className="flex items-center gap-2 form:col-start-2 lg:col-start-auto lg:justify-center">
             <button
-              key={v} type="button" disabled={!canGrade || gBusy === st.id} onClick={() => putGrade(st.id, v)}
-              className={`size-8 rounded-control border-0 text-body font-bold transition-colors enabled:cursor-pointer disabled:cursor-not-allowed ${g === v ? GRADE_TONE[v] : 'bg-soft text-subtle enabled:hover:bg-primary-l enabled:hover:text-primary'}`}
-            >{v}</button>
-          ))}
-        </div>
+              type="button" disabled={!canGrade} onClick={() => setEditing(st.id)} title="Bahoni o'zgartirish"
+              className={`grid h-9 min-w-9 place-items-center rounded-control border-0 px-2 text-body font-bold shadow-card enabled:cursor-pointer form:h-8 form:min-w-8 ${GRADE_TONE[g]}`}
+            >{g}</button>
+            <span className="text-small text-muted lg:hidden">{g === 5 ? "a'lo" : g === 4 ? 'yaxshi' : g === 3 ? 'qoniqarli' : 'qoniqarsiz'}</span>
+          </div>
+        ) : (
+          <div className={`grid grid-cols-5 gap-1.5 form:col-start-2 form:flex form:items-center form:justify-start form:gap-1 lg:col-start-auto lg:justify-center ${canGrade ? '' : 'opacity-40'}`} title={canGrade ? "Baho qo'ying" : absent ? "Kelmagan o'quvchiga baho qo'yilmaydi" : 'Avval davomatni saqlang'}>
+            {[2, 3, 4, 5].map(v => (
+              <button
+                key={v} type="button" disabled={!canGrade || gBusy === st.id} onClick={() => putGrade(st.id, v)}
+                className={`h-9 w-full rounded-control border-0 text-body font-bold transition-colors enabled:cursor-pointer disabled:cursor-not-allowed form:size-8 ${g === v ? GRADE_TONE[v] : 'bg-soft text-subtle enabled:hover:bg-primary-l enabled:hover:text-primary'}`}
+              >{v}</button>
+            ))}
+            {editing === st.id ? (
+              <button type="button" disabled={gBusy === st.id} onClick={() => putGrade(st.id, null)} title="Bahoni o'chirish" className="h-9 w-full cursor-pointer rounded-control border-0 bg-bad-l text-body text-bad form:size-8">×</button>
+            ) : <span className="form:hidden" />}
+          </div>
+        )}
       </div>
     );
   };
@@ -110,35 +125,38 @@ export function JournalDay({ gid, s, date, setDate }: { gid: number; s: Subj; da
   return (
     <>
       {/* Sana tanlash */}
-      <div className={`${panel} mb-4 flex flex-wrap items-center gap-3 p-3`}>
+      <div className={`${panel} mb-4 flex flex-col gap-3 p-3 form:flex-row form:flex-wrap form:items-center`}>
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => go(addDays(date, -1))} className="grid size-9 cursor-pointer place-items-center rounded-control border-0 bg-soft text-control hover:bg-primary-l hover:text-primary" title="Oldingi kun"><Arrow dir="l" /></button>
-          <div className="min-w-40 px-2 text-center">
+          <div className="relative min-w-0 flex-1 px-2 text-center form:min-w-40 form:flex-none">
+            <input type="date" value={date} max={t} onChange={e => go(e.target.value || t)} aria-label="Sanani tanlash" className="absolute inset-0 size-full cursor-pointer opacity-0 form:hidden" />
             <div className="text-body font-semibold text-head">{dayMonth(date)}</div>
             <div className="text-label text-muted">{date === t ? 'Bugun' : DAY_FULL[weekday(date)]}</div>
           </div>
           <button type="button" disabled={date >= t} onClick={() => go(addDays(date, 1))} className="grid size-9 place-items-center rounded-control border-0 bg-soft text-control enabled:cursor-pointer enabled:hover:bg-primary-l enabled:hover:text-primary disabled:opacity-40" title="Keyingi kun"><Arrow dir="r" /></button>
+          {date !== t && <button type="button" onClick={() => go(t)} className="ml-1 cursor-pointer rounded-control border-0 bg-primary-l px-3 py-2 text-small font-semibold text-primary form:hidden">Bugun</button>}
         </div>
-        <input type="date" value={date} max={t} onChange={e => go(e.target.value || t)} className="rounded-control border border-input-line bg-card px-2.5 py-1.75 text-body" />
-        {date !== t && <button type="button" onClick={() => go(t)} className="cursor-pointer rounded-control border-0 bg-primary-l px-3 py-1.75 text-small font-semibold text-primary">Bugun</button>}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Button icon="check" onClick={allPresent} disabled={!students.length}>Hammasi keldi</Button>
-          <Button variant="primary" icon="calCheck" disabled={busy || !students.length || (!changed.length && !isNew)} onClick={submit}>{busy ? 'Saqlanmoqda…' : 'Davomatni saqlash'}</Button>
+        <input type="date" value={date} max={t} onChange={e => go(e.target.value || t)} className="hidden rounded-control border border-input-line bg-card px-2.5 py-1.75 text-body form:block" />
+        {date !== t && <button type="button" onClick={() => go(t)} className="hidden cursor-pointer rounded-control border-0 bg-primary-l px-3 py-1.75 text-small font-semibold text-primary form:block">Bugun</button>}
+        <div className="grid grid-cols-1 gap-2 form:ml-auto form:flex form:items-center">
+          <Button icon="check" className="justify-center" onClick={allPresent} disabled={!students.length}>Hammasi keldi</Button>
+          <Button variant="primary" icon="calCheck" className="justify-center max-form:hidden" disabled={busy || !students.length || (!changed.length && !isNew)} onClick={submit}>{busy ? 'Saqlanmoqda…' : 'Davomatni saqlash'}</Button>
         </div>
       </div>
 
       {/* Ko'rsatkichlar */}
       <div className={`${panel} mb-4 p-4`}>
-        <div className="grid grid-cols-2 gap-3 form:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-4 gap-2 form:grid-cols-3 form:gap-3 lg:grid-cols-5">
           <Tile n={n(m => m === 'Keldi')} label="Keldi" tone="bg-ok" />
           <Tile n={n(m => m === 'Kechikdi')} label="Kechikdi" tone="bg-warn" />
           <Tile n={n(m => m === 'Sababli')} label="Sababli" tone="bg-info" />
           <Tile n={n(m => m === 'Kelmadi')} label="Sababsiz" tone="bg-bad" />
-          <Tile n={fmtAvg(dayAvg)} label="O'rtacha baho" tone="bg-primary" />
+          <Tile n={fmtAvg(dayAvg)} label="O'rtacha baho" tone="bg-primary" className="max-form:hidden" />
         </div>
         <div className="mt-3.5 flex items-center gap-3">
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-fin-track"><div className="h-full rounded-full bg-ok transition-all" style={{ width: `${pct}%` }} /></div>
           <span className="text-small font-semibold text-head tabular-nums">{pct}%</span>
+          <span className="text-small text-muted form:hidden">· o'rtacha <b className="text-head">{fmtAvg(dayAvg)}</b></span>
         </div>
         <div className={`mt-3 rounded-control px-3 py-2 text-small ${changed.length && !isNew ? 'bg-warn-l text-warn-ink' : isNew ? 'bg-info-l text-primary' : 'bg-ok-l text-ok-ink'}`}>
           {isNew ? "Davomat hali saqlanmagan. Hamma «Keldi» deb belgilangan — faqat kelmagan va kechikkanlarni o'zgartirib, «Davomatni saqlash»ni bosing. Shundan keyin baho qo'yish ochiladi."
@@ -155,6 +173,20 @@ export function JournalDay({ gid, s, date, setDate }: { gid: number; s: Subj; da
           </div>
           {students.map((st, i) => row(st, i))}
         </div>
+      )}
+
+      {/* Telefonda: saqlash tugmasi pastda doim ko'rinib turadi */}
+      {!!students.length && (!!changed.length || isNew) && (
+        <>
+          <div className="h-20 form:hidden" />
+          <div className="fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 rounded-card bg-card p-2.5 pl-4 shadow-modal form:hidden">
+            <div className="min-w-0 flex-1 text-small leading-tight">
+              <b className="block text-head">{isNew ? 'Davomat saqlanmagan' : `${changed.length} ta o'zgarish`}</b>
+              <span className="text-muted">{n(m => m === 'Keldi' || m === 'Kechikdi')} keldi · {n(m => m === 'Sababli' || m === 'Kelmadi')} kelmadi</span>
+            </div>
+            <Button variant="primary" icon="calCheck" disabled={busy} onClick={submit}>{busy ? 'Saqlanmoqda…' : 'Saqlash'}</Button>
+          </div>
+        </>
       )}
     </>
   );
