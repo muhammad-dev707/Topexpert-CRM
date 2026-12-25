@@ -10,10 +10,10 @@ import { addDays, attOf, avg, DAY_FULL, dayMonth, fmtAvg, gradesOf, markOf, save
 // Davomat belgilari: holat, nomi, ikonka va ranglari (tanlangan doira, bo'sh doira ustida, qator chizig'i, avatar halqasi, yozuv)
 interface MarkUi { v: Mark; label: string; icon: string; on: string; hover: string; edge: string; ring: string; text: string; dot: string }
 const MARKS: MarkUi[] = [
-  { v: 'Keldi', label: 'Keldi', icon: 'check', on: 'bg-ok text-white ring-4 ring-ok/15', hover: 'hover:bg-ok-l hover:text-ok', edge: 'border-l-ok', ring: 'ring-ok/40', text: 'text-ok', dot: 'bg-ok' },
-  { v: 'Kechikdi', label: 'Kechikdi', icon: 'clock', on: 'bg-warn text-white ring-4 ring-warn/15', hover: 'hover:bg-warn-l hover:text-warn', edge: 'border-l-warn', ring: 'ring-warn/50', text: 'text-warn-ink', dot: 'bg-warn' },
-  { v: 'Sababli', label: 'Sababli', icon: 'fileText', on: 'bg-info text-white ring-4 ring-info/15', hover: 'hover:bg-info-l hover:text-info', edge: 'border-l-info', ring: 'ring-info/50', text: 'text-info', dot: 'bg-info' },
-  { v: 'Kelmadi', label: 'Sababsiz', icon: 'x', on: 'bg-bad text-white ring-4 ring-bad/15', hover: 'hover:bg-bad-l hover:text-bad', edge: 'border-l-bad', ring: 'ring-bad/50', text: 'text-bad', dot: 'bg-bad' },
+  { v: 'Keldi', label: 'Keldi', icon: 'check', on: 'border-ok bg-ok text-white shadow-card', hover: 'hover:border-ok hover:bg-ok-l hover:text-ok', edge: 'border-l-ok', ring: 'ring-ok/40', text: 'text-ok', dot: 'bg-ok' },
+  { v: 'Kechikdi', label: 'Kechikdi', icon: 'clock', on: 'border-warn bg-warn text-white shadow-card', hover: 'hover:border-warn hover:bg-warn-l hover:text-warn', edge: 'border-l-warn', ring: 'ring-warn/50', text: 'text-warn-ink', dot: 'bg-warn' },
+  { v: 'Sababli', label: 'Sababli', icon: 'fileText', on: 'border-info bg-info text-white shadow-card', hover: 'hover:border-info hover:bg-info-l hover:text-info', edge: 'border-l-info', ring: 'ring-info/50', text: 'text-info', dot: 'bg-info' },
+  { v: 'Kelmadi', label: 'Sababsiz', icon: 'x', on: 'border-bad bg-bad text-white shadow-card', hover: 'hover:border-bad hover:bg-bad-l hover:text-bad', edge: 'border-l-bad', ring: 'ring-bad/50', text: 'text-bad', dot: 'bg-bad' },
 ];
 const ui = (m: Mark) => MARKS.find(x => x.v === m)!;
 export const GRADE_TONE: Record<number, string> = { 5: 'bg-ok text-white', 4: 'bg-primary text-white', 3: 'bg-warn text-white', 2: 'bg-bad text-white' };
@@ -88,7 +88,7 @@ export function JournalDay({ gid, s, date, setDate }: { gid: number; s: Subj; da
     const g = gradeOf(st.id);
     const open = pick === st.id;
     return (
-      <div key={st.id} className={`grid grid-cols-1 items-center gap-y-3 rounded-card border-l-4 bg-card px-3.5 py-3 shadow-card transition-all hover:shadow-kpi-hover form:grid-cols-[2rem_minmax(0,1fr)] form:gap-x-4 form:px-4 lg:grid-cols-[2rem_minmax(0,1fr)_12.5rem_6rem] ${u.edge} ${m === 'Kelmadi' ? 'bg-linear-to-r from-bad-l/60 to-card' : m === 'Sababli' ? 'bg-linear-to-r from-info-l/70 to-card' : m === 'Kechikdi' ? 'bg-linear-to-r from-warn-l/50 to-card' : ''}`}>
+      <div key={st.id} className={`grid grid-cols-1 items-center gap-y-3 rounded-card border-l-4 bg-card px-3.5 py-3 shadow-card transition-all hover:shadow-kpi-hover form:grid-cols-[2rem_minmax(0,1fr)] form:gap-x-4 form:px-4 lg:grid-cols-[2rem_minmax(0,1fr)_23rem_5rem] ${u.edge} ${m === 'Kelmadi' ? 'bg-linear-to-r from-bad-l/60 to-card' : m === 'Sababli' ? 'bg-linear-to-r from-info-l/70 to-card' : m === 'Kechikdi' ? 'bg-linear-to-r from-warn-l/50 to-card' : ''}`}>
         <span className="hidden text-small font-medium text-faint tabular-nums form:block">{String(i + 1).padStart(2, '0')}</span>
         <a href={`#/teacher/student/${st.id}`} className="group/st flex min-w-0 items-center gap-3 no-underline">
           <span className={`rounded-full ring-2 ring-offset-2 ring-offset-card ${u.ring}`}><Avatar name={st.fullname} src={st.photo || st.avatar} size="size-9" /></span>
@@ -98,13 +98,13 @@ export function JournalDay({ gid, s, date, setDate }: { gid: number; s: Subj; da
           </span>
         </a>
         <div className="flex items-center justify-between gap-3 form:col-start-2 lg:contents">
-          {/* Davomat: 4 ta doira */}
-          <div className="flex items-center gap-2 lg:justify-self-center">
+          {/* Davomat: so'zli rangli tugmalar */}
+          <div className="grid min-w-0 flex-1 grid-cols-4 gap-1 form:flex form:flex-none form:gap-1.5 lg:justify-self-center">
             {MARKS.map(x => (
               <button
-                key={x.v} type="button" title={x.label} aria-label={x.label} aria-pressed={x.v === m} onClick={() => set(st.id, x.v)}
-                className={`grid size-9 cursor-pointer place-items-center rounded-full border-0 transition-all duration-200 ${x.v === m ? x.on : `bg-soft text-faint ${x.hover}`}`}
-              ><Icon name={x.icon} className="size-4 shrink-0" /></button>
+                key={x.v} type="button" aria-pressed={x.v === m} onClick={() => set(st.id, x.v)}
+                className={`h-9 cursor-pointer rounded-control border px-1 text-small whitespace-nowrap transition-colors form:px-3 ${x.v === m ? `${x.on} font-semibold` : `border-line bg-card font-medium text-subtle ${x.hover}`}`}
+              >{x.label}</button>
             ))}
           </div>
           {/* Baho: bitta katak, bosilsa 2–5 ochiladi */}
@@ -179,10 +179,7 @@ export function JournalDay({ gid, s, date, setDate }: { gid: number; s: Subj; da
       {/* O'quvchilar */}
       {!students.length ? <div className={panel}><Empty>Bu guruhda o'quvchi yo'q</Empty></div> : (
         <>
-          <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-small text-muted lg:hidden">
-            {MARKS.map(x => <span key={x.v} className="inline-flex items-center gap-1.5"><span className={`grid size-5 place-items-center rounded-full ${x.dot} text-white`}><Icon name={x.icon} className="size-3 shrink-0" /></span>{x.label}</span>)}
-          </div>
-          <div className="mb-2 grid grid-cols-[2rem_minmax(0,1fr)_12.5rem_6rem] gap-x-4 px-5 text-label font-semibold tracking-wider text-muted uppercase max-lg:hidden">
+          <div className="mb-2 grid grid-cols-[2rem_minmax(0,1fr)_23rem_5rem] gap-x-4 px-5 text-label font-semibold tracking-wider text-muted uppercase max-lg:hidden">
             <span>№</span><span>O'quvchi</span><span className="text-center">Davomat</span><span className="text-center">Baho</span>
           </div>
           <div className="flex flex-col gap-2">{students.map((st, i) => row(st, i))}</div>
