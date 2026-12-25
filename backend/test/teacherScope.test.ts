@@ -44,3 +44,26 @@ test("yozish: faqat o'z guruhi va shu guruh o'quvchisi", () => {
   assert.ok(teacherMayWrite(7, 'payments', { groupId: 1 }, data));
   assert.ok(teacherMayWrite(7, 'teacherNotes', { groupId: 1, studentId: 100, teacherId: 9 }, data));
 });
+
+test("ish haqi: o'qituvchi faqat o'z qatorini, bonus/jarimasini va kelgan vaqtini ko'radi", () => {
+  const d = {
+    ...data,
+    payrolls: [{ id: 60, month: '2026-12', status: 'draft', total: 999, warnings: ['maxfiy'],
+      units: [{ teacherId: 7, groupId: 1, amount: 100, warnings: ['w'] }, { teacherId: 8, groupId: 2, amount: 200 }],
+      teachers: [{ teacherId: 7, amount: 100, net: 80 }, { teacherId: 8, amount: 200, net: 200 }] }],
+    bonuses: [{ id: 70, teacherId: 7, amount: -20 }, { id: 71, teacherId: 8, amount: 5 }, { id: 72, workerId: 1, amount: 9 }],
+    workerAttendance: [{ id: 80, teacherId: 7, came: '09:00' }, { id: 81, teacherId: 8, came: '09:00' }, { id: 82, workerId: 7, came: '09:00' }],
+    salaryTariffs: [{ id: 90, amount: 1 }], auditLog: [{ id: 91 }],
+  };
+  const s = scopeForTeacher(7, d);
+  assert.equal(s.payrolls.length, 1);
+  const p = s.payrolls[0];
+  assert.deepEqual(p.units.map((u: any) => u.teacherId), [7]);
+  assert.equal(p.units[0].warnings, undefined);
+  assert.deepEqual(p.teachers.map((t: any) => t.teacherId), [7]);
+  assert.equal(p.total, undefined); assert.equal(p.warnings, undefined);
+  assert.deepEqual(s.bonuses.map((b: any) => b.id), [70]);
+  assert.deepEqual(s.workerAttendance.map((a: any) => a.id), [80]);
+  assert.deepEqual(s.salaryTariffs, []); assert.deepEqual(s.auditLog, []);
+  assert.deepEqual(scopeForTeacher(9, d).payrolls, []);
+});

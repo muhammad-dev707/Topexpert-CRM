@@ -313,7 +313,7 @@ const OPS = {
 };
 
 // O'qituvchilar ish haqi moduli (payroll.js): hisob-kitob faqat serverda
-const payOf = c => c.PAY || (c.PAY = payroll({ q, row, getRec, putRec, addRec, Bad, num }));
+const payOf = c => c.PAY || (c.PAY = payroll({ q, row, getRec, putRec, addRec, Bad, num, dayStarts: (tid, from, to) => cur().TT?.teacherDayStarts(tid, from, to) || new Map() }));
 const PAY = payOf(CTX.main);
 tx(() => PAY.init());
 Object.assign(OPS, PAY.ops);
@@ -735,7 +735,7 @@ async function handle(req, res) {
           (out[r.col] = out[r.col] || []).push(row(r));
         }
         for (const c of COLS) out[c] = out[c] || [];
-        if (!canPay) for (const c of PAY.PRIVATE) out[c] = []; // ish haqi hisob-kitobi — faqat vakolatli administratorlarga
+        if (!canPay && !user.isTeacher) for (const c of PAY.PRIVATE) out[c] = []; // ish haqi hisob-kitobi — faqat vakolatli administratorlarga (o'qituvchiga pastda faqat o'z qatori ajratiladi)
         // parollarni jo'natmaymiz
         for (const c of SECRET_COLS) out[c] = out[c].map(r => pub(c, r));
         if (user.isTeacher) return send(res, 200, arch ? TS.scopeForTeacher(user.id, Object.fromEntries([...COLS].map(c => [c, []]))) : TS.scopeForTeacher(user.id, out));
@@ -808,7 +808,7 @@ async function handle(req, res) {
       const col = parts[0];
       if (!COLS.has(col)) return send(res, 404, { error: "Noma'lum bo'lim" });
       if (PAY.PRIVATE.has(col)) { // faqat o'qish; o'zgartirish — /api/ops orqali (audit jurnali bilan)
-        if (!canPay) return send(res, 403, { error: "Ish haqi hisob-kitobiga ruxsatingiz yo'q" });
+        if (!canPay && !(user.isTeacher && req.method === 'GET')) return send(res, 403, { error: "Ish haqi hisob-kitobiga ruxsatingiz yo'q" }); // o'qituvchi — faqat o'z qatorini o'qiydi (pastda ajratiladi)
         if (req.method !== 'GET') return send(res, 403, { error: "Bu ma'lumot faqat «Ish haqi» bo'limi orqali o'zgartiriladi" });
       }
       const id = parts[1] ? Number(parts[1]) : null;

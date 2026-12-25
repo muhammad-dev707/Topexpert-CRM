@@ -18,7 +18,10 @@ const DEFAULT_TARIFFS = [
   { category: 'tarix', categoryName: 'Tarix', qualification: '', formula: 'per_student', amount: 50000 },
   { category: 'onatili', categoryName: 'Ona tili', qualification: '', formula: 'per_student', amount: 50000 },
 ];
-const MIN_PCT = 70; // davomat chegarasi (shu va undan yuqori — hisobga olinadi)
+const MIN_PCT = 70;
+// Kechikish jarimasi (standart). Sozlamada o'zgartiriladi: settings.latePenalty (so'm), settings.lateGrace (daqiqa)
+const LATE_PENALTY = 20000, LATE_GRACE = 5;
+const hmMin = (s: any) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(s || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }; // davomat chegarasi (shu va undan yuqori — hisobga olinadi)
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export interface PayrollDeps {
@@ -29,9 +32,11 @@ export interface PayrollDeps {
   addRec: (col: string, d: Rec) => Rec;
   Bad: new (message: string, code?: number) => Error;
   num: (v: any) => number;
+  // O'qituvchining har kungi birinchi darsi boshlanishi (dars jadvalidan): Map<'YYYY-MM-DD', 'HH:MM'>
+  dayStarts?: (teacherId: number, from: string, to: string) => Map<string, string>;
 }
 
-export default function payroll({ q, row, getRec, putRec, addRec, Bad, num }: PayrollDeps) {
+export default function payroll({ q, row, getRec, putRec, addRec, Bad, num, dayStarts }: PayrollDeps) {
   const all = (col: string, withArchived?: boolean): Rec[] => [...q.list.all(col, 0), ...(withArchived ? q.list.all(col, 1) : [])].map(row);
   const nowIso = () => new Date().toISOString();
   const curMonth = () => nowIso().slice(0, 7);
@@ -64,6 +69,8 @@ export default function payroll({ q, row, getRec, putRec, addRec, Bad, num }: Pa
     return ofCat.filter(x => x.active !== false && x.from <= month && (needsQual ? x.qualification === qual : !x.qualification))
       .sort((a, b) => b.from.localeCompare(a.from) || b.id - a.id)[0] || null;
   }
+  const settingsRec = () => all('settings')[0] || null;
+  const lateRule = () => { const s = settingsRec() || {}; return { penalty: s.latePenalty == null || s.latePenalty === '' ? LATE_PENALTY : Math.max(0, num(s.latePenalty)), grace: s.lateGrace == null || s.lateGrace === '' ? LATE_GRACE : Math.max(0, num(s.lateGrace)) }; };
   const findPayroll = month => all('payrolls').find(p => p.month === month) || null;
 
   function compute(month) {
@@ -140,8 +147,35 @@ export default function payroll({ q, row, getRec, putRec, addRec, Bad, num }: Pa
       x.units++; x.students += u.total; x.counted += u.counted; x.notCounted += u.notCounted; x.lessons += u.lessons; x.amount += u.amount;
       tm.set(k, x);
     }
+    // Kechikish jarimasi: «Xodimlar davomati»dagi kelgan vaqt o'sha kungi birinchi darsdan kechiksa (kechirim daqiqasidan ortiq)
+    const rule = lateRule();
+    const wAtt = all('workerAttendance').filter(a => a.teacherId && a.came && a.date >= from && a.date <= to);
+    const bon = all('bonuses').filter(b => b.teacherId && b.date >= from && b.date <= to);
+    const monthEnd = `${month}-${String(new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate()).padStart(2, '0')}`;
+    const startsCache = new Map<any, Map<string, string>>();
+    const startsOf = tid => { if (!startsCache.has(tid)) startsCache.set(tid, dayStarts ? dayStarts(Number(tid), from, monthEnd) : new Map()); return startsCache.get(tid); };
+    const tIds = new Set<any>([...wAtt.map(a => Number(a.teacherId)), ...bon.map(b => Number(b.teacherId))]);
+    for (const x of tm.values()) if (x.teacherId) tIds.add(Number(x.teacherId));
+    for (const tid of tIds) {
+      const t = teachers.get(tid); if (!t) continue;
+      const lates = [];
+      for (const a of wAtt.filter(a => Number(a.teacherId) === tid).sort((x, y) => x.date.localeCompare(y.date))) {
+        const start = startsOf(tid).get(a.date); const s0 = hmMin(start), c0 = hmMin(a.came);
+        if (s0 == null || c0 == null) continue;
+        const min = c0 - s0;
+        if (min > rule.grace) lates.push({ date: a.date, start, came: a.came, min, fine: rule.penalty });
+      }
+      const extras = bon.filter(b => Number(b.teacherId) === tid).map(b => { const kind = b.kind === 'jarima' || (!b.kind && num(b.amount) < 0) ? 'jarima' : 'bonus'; const v = Math.abs(num(b.amount)); return { id: b.id, date: b.date, kind, amount: kind === 'jarima' ? -v : v, note: b.note || '' }; });
+      if (!lates.length && !extras.length && !tm.has(tid)) continue;
+      const x = tm.get(tid) || { teacherId: tid, name: t.fullname, qualification: qualOf(t), units: 0, students: 0, counted: 0, notCounted: 0, lessons: 0, amount: 0 };
+      x.lates = lates; x.lateFine = lates.reduce((s, l) => s + l.fine, 0);
+      x.extras = extras; x.bonus = extras.filter(e => e.amount > 0).reduce((s, e) => s + e.amount, 0); x.fine = -extras.filter(e => e.amount < 0).reduce((s, e) => s + e.amount, 0);
+      x.net = Math.max(0, x.amount - x.lateFine - x.fine + x.bonus);
+      tm.set(tid, x);
+    }
+    for (const x of tm.values()) if (x.net == null) { x.lates = []; x.lateFine = 0; x.extras = []; x.bonus = 0; x.fine = 0; x.net = x.amount; }
     const tlist = [...tm.values()].sort((a, b) => a.name.localeCompare(b.name));
-    return { month, units, teachers: tlist, total: tlist.reduce((s, x) => s + x.amount, 0), warnings: [...new Set<any>(warnings)], tariffs: [...usedTariffs.values()].map(({ _archived, _archivedAt, _createdAt, ...t }) => t), minPct: MIN_PCT };
+    return { month, units, teachers: tlist, total: tlist.reduce((s, x) => s + x.net, 0), gross: tlist.reduce((s, x) => s + x.amount, 0), lateRule: rule, warnings: [...new Set<any>(warnings)], tariffs: [...usedTariffs.values()].map(({ _archived, _archivedAt, _createdAt, ...t }) => t), minPct: MIN_PCT };
   }
 
   function calc(month, user, auto?) {
@@ -181,6 +215,15 @@ export default function payroll({ q, row, getRec, putRec, addRec, Bad, num }: Pa
       const reason = String(b.reason || '').trim(); if (reason.length < 3) throw new Bad('Tasdiqni bekor qilish sababini yozing');
       const rec = putRec('payrolls', { ...p, status: 'draft', approvedAt: null, approvedBy: null });
       return { changed: { payrolls: [rec], auditLog: [audit(user, 'Tasdiq bekor qilindi', p.month, reason)] } };
+    },
+    // Kechikish jarimasi qoidasi: summa (so'm) va kechirim (daqiqa)
+    lateRuleSave(b, user) {
+      guard(user);
+      const penalty = num(b.penalty), grace = num(b.grace);
+      if (penalty < 0 || grace < 0 || grace > 120) throw new Bad("Qiymatlar noto'g'ri");
+      const s = settingsRec(); const old = lateRule();
+      const rec = s ? putRec('settings', { ...s, latePenalty: penalty, lateGrace: grace }) : addRec('settings', { latePenalty: penalty, lateGrace: grace });
+      return { changed: { settings: [rec], auditLog: [audit(user, "Kechikish jarimasi o'zgartirildi", null, `${old.penalty} so'm / ${old.grace} daq → ${penalty} so'm / ${grace} daq`)] } };
     },
     // Tarif qo'shish / o'zgartirish. Kuchga kirish oyi boshqa bo'lsa — yangi versiya (eski oylar eski narxda qoladi)
     tariffSave(b, user) {

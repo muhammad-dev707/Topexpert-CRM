@@ -31,7 +31,7 @@ const bonusCols: Column<Bonus>[] = [
   { label: 'T/r', render: (_, i) => i },
   { label: 'Sana', render: r => fdate(r.date) },
   { label: 'Narx', num: true, render: r => <b className={r.amount < 0 ? 'text-bad' : 'text-ok'}>{money(r.amount)}</b> },
-  { label: 'Hodim', render: r => nameOf('workers', r.workerId, 'fullname') },
+  { label: 'Hodim', render: r => (r.teacherId ? `${nameOf('teachers', r.teacherId, 'fullname')} (o'qituvchi)` : nameOf('workers', r.workerId, 'fullname')) },
   { label: 'Izoh', render: r => r.note || '' },
 ];
 export const BonusList = () => <DataTable id="bon" cols={bonusCols} rows={list<Bonus>('bonuses')} rowKey={r => r.id} />;

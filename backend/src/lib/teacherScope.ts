@@ -44,6 +44,13 @@ export function scopeForTeacher(tid: number, data: Data): Data {
     else if (col === 'students') out[col] = rows.filter(s => S.has(Number(s.id))).map(s => pick(s, STUDENT_KEEP));
     else if (col === 'teachers') out[col] = rows.filter(t => same(t.id, tid)).map(t => omit(t, SELF_HIDE));
     else if (BY_GROUP.has(col)) out[col] = rows.filter(r => G.has(Number(r.groupId)) && (col !== 'teacherNotes' || same(r.teacherId, tid)));
+    // Ish haqi: faqat o'zining qatori va guruhlari (boshqa o'qituvchilar, ogohlantirishlar, jami summa — yuborilmaydi)
+    else if (col === 'payrolls') out[col] = rows.map(p => ({
+      id: p.id, month: p.month, status: p.status, calculatedAt: p.calculatedAt, approvedAt: p.approvedAt, minPct: p.minPct, lateRule: p.lateRule,
+      units: (p.units || []).filter((u: Rec) => same(u.teacherId, tid)).map((u: Rec) => omit(u, ['warnings'])),
+      teachers: (p.teachers || []).filter((t: Rec) => same(t.teacherId, tid)),
+    })).filter(p => p.units.length || p.teachers.length);
+    else if (col === 'bonuses' || col === 'workerAttendance') out[col] = rows.filter(r => same(r.teacherId, tid));
     else if (col === 'attUnlocks') out[col] = rows.filter(x => (!x.teacherId || same(x.teacherId, tid)) && (!x.groupId || G.has(Number(x.groupId))));
     else out[col] = [];
   }

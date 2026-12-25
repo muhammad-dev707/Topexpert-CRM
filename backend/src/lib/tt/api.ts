@@ -327,6 +327,20 @@ function makeApi({ store, isCeo, permsOf, getRec, listCol = (_col: string): any[
 
   // ---- Marshrutlar
   const matches = parts => ['schedule', 'lessons', 'conflicts'].includes(parts[0]) || (parts[0] === 'rooms' && ['free', 'efficiency'].includes(parts[1]));
+  // O'qituvchining har kungi birinchi darsi boshlanishi (ish haqi: kechikish jarimasi uchun). Bekor qilingan darslar hisobga olinmaydi.
+  function teacherDayStarts(crmTeacherId, from, to) {
+    const out = new Map<string, string>();
+    if (!C.isDate(from) || !C.isDate(to)) return out;
+    const own = ownTeacherIds({ id: crmTeacherId, fullname: '' }, store.meta());
+    if (!own.size) return out;
+    const ls = store.lessons(), ovs = store.overrides(from, to);
+    for (let d = from; d <= to; d = C.addDays(d, 1)) {
+      const first = C.effectiveOn(d, ls, ovs).filter(l => !l.cancelled && own.has(l.teacherId)).map(l => l.start).sort((x, y) => C.toMin(x) - C.toMin(y))[0];
+      if (first) out.set(d, first);
+    }
+    return out;
+  }
+
   async function handle(req, res, parts, url, user, { send, readBody }) {
     const perms = permsFor(user);
     const P = Object.fromEntries(url.searchParams);
@@ -449,7 +463,7 @@ function makeApi({ store, isCeo, permsOf, getRec, listCol = (_col: string): any[
     return { ok: true, record: after };
   }
 
-  return { matches, handle, syncFromCrm, resetAll, permsFor, select, stats, conflictList, efficiency, freeRooms, createLesson, patchLesson, archiveLesson, restoreLesson, addOverride, Http };
+  return { matches, handle, teacherDayStarts, syncFromCrm, resetAll, permsFor, select, stats, conflictList, efficiency, freeRooms, createLesson, patchLesson, archiveLesson, restoreLesson, addOverride, Http };
 }
 
 export { makeApi, ROLE_PERMS };

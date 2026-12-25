@@ -52,7 +52,26 @@ export interface Payroll extends BaseRecord {
   calculatedBy?: string;
   approvedAt?: string;
   approvedBy?: string;
+  // O'qituvchi bo'yicha yakun: kechikish jarimasi, bonus/jarimalar, qo'lga tegadigan summa (server hisoblaydi)
+  teachers?: PayrollTeacher[];
+  lateRule?: { penalty: number; grace: number };
 }
+
+export interface PayrollTeacher {
+  teacherId: number | null;
+  amount: number;
+  lates?: { date: string; start: string; came: string; min: number; fine: number }[];
+  lateFine?: number;
+  bonus?: number;
+  fine?: number;
+  net?: number;
+}
+// O'qituvchining oy yakuni (eski hisoblarda kechikish/bonus yo'q — ish haqining o'zi)
+export const adjOf = (p: Payroll | undefined, r: TeacherRow) => {
+  const t = (p?.teachers || []).find(x => Number(x.teacherId || 0) === Number(r.teacherId || 0));
+  const lateFine = t?.lateFine || 0, bonus = t?.bonus || 0, fine = t?.fine || 0;
+  return { lates: t?.lates?.length || 0, lateFine, extra: bonus - fine, net: Math.max(0, r.amount - lateFine - fine + bonus) };
+};
 
 export interface Tariff extends BaseRecord {
   category: string;

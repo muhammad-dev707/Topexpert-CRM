@@ -13,6 +13,7 @@ export const TEACHER_MENU: [string, string, string][] = [
   ['/teacher/journal', 'Elektron jurnal', 'book'],
   ['/teacher/groups', 'Guruhlarim', 'users'],
   ['/teacher/reports', 'Hisobotlar', 'chart'],
+  ['/teacher/salary', 'Oyligim', 'money'],
   ['/teacher/notifications', 'Bildirishnomalar', 'bell'],
 ];
 // Telefonda pastki qator

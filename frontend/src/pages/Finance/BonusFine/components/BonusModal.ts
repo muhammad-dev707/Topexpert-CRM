@@ -10,6 +10,7 @@ export function bonusModal(after?: () => unknown) {
     fields: bonusFields(),
     rec: { date: todayISO() },
     onOk: async d => {
+      if (!d.workerId && !d.teacherId) throw new Error("Xodim yoki o'qituvchini tanlang");
       const amount = Number(d.amount);
       await save('bonuses', { ...d, amount: d.kind === 'jarima' ? -Math.abs(amount) : Math.abs(amount) });
       await after?.();

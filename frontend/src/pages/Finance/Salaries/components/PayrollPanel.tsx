@@ -12,7 +12,7 @@ import { Filters, Select, TextInput } from '@/components/common/form/controls';
 import { formModal } from '@/components/common/form/FormModal';
 import { Modal, openDialog } from '@/components/common/Modal';
 import { kpiBox, KpiGrid, kpiTop, kpiVal } from '../../components/Kpi';
-import { dt, join, monthLabel, payrollHTML, printReport, QUAL, teacherRows, unitCSVCols, unitTariffs, type Payroll, type PayrollUnit, type TeacherRow } from '../payroll.logic';
+import { adjOf, dt, join, monthLabel, payrollHTML, printReport, QUAL, teacherRows, unitCSVCols, unitTariffs, type Payroll, type PayrollUnit, type TeacherRow } from '../payroll.logic';
 import { teacherReport } from './TeacherReport';
 
 // Filtrlar sahifalar orasida eslab qolinadi (eski modul darajasidagi holat kabi)
@@ -42,6 +42,26 @@ export function PayrollPanel({ redraw }: { redraw: () => void }) {
     [...new Map((p?.units || []).map(u => f(u))).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([value, label]) => ({ value: value as string, label: label as string }));
   const approved = p?.status === 'approved';
   const tot = units.reduce((s, u) => s + u.amount, 0);
+  const adj = (r: TeacherRow) => adjOf(p, r);
+  const lateTot = trs.reduce((s, r) => s + adj(r).lateFine, 0);
+  const extraTot = trs.reduce((s, r) => s + adj(r).extra, 0);
+  const netTot = trs.reduce((s, r) => s + adj(r).net, 0);
+  const rule = p?.lateRule || { penalty: Number(((store.data.settings || [])[0] as Record<string, unknown> | undefined)?.latePenalty ?? 20000), grace: Number(((store.data.settings || [])[0] as Record<string, unknown> | undefined)?.lateGrace ?? 5) };
+  const editRule = () =>
+    formModal({
+      title: 'Kechikish jarimasi', size: 'sm', okText: 'Saqlash',
+      fields: [
+        { key: 'penalty', label: "Har bir kechikkan kun uchun (so'm)", type: 'money', required: true },
+        { key: 'grace', label: 'Kechirim (daqiqa) — shundan ortiq kechiksa jarima', type: 'number', required: true },
+      ],
+      rec: { penalty: rule.penalty, grace: rule.grace },
+      onOk: async d => {
+        await op('lateRuleSave', { penalty: Number(d.penalty), grace: Number(d.grace) });
+        if (p && p.status !== 'approved') await op('payrollCalc', { month: st.month });
+        toast('Saqlandi', 'ok');
+        redraw();
+      },
+    });
   const total = (k: 'total' | 'counted' | 'notCounted' | 'lessons') => units.reduce((s, u) => s + u[k], 0);
 
   const setF = (k: Key, v: string) => {
@@ -56,7 +76,7 @@ export function PayrollPanel({ redraw }: { redraw: () => void }) {
   const approve = () =>
     openDialog(close => (
       <Modal title="Tasdiqlash" size="sm" okText="Tasdiqlash" onClose={close} onOk={() => run('payrollApprove', { month: st.month }, 'Tasdiqlandi')}>
-        <p className="m-0">{`${monthLabel(st.month)} ish haqi `}<b>{`${money(p!.total)} so'm`}</b> tasdiqlanadi. Tasdiqlangan oy keyingi o'zgarishlardan (tarif, davomat) ta'sirlanmaydi.</p>
+        <p className="m-0">{`${monthLabel(st.month)} ish haqi `}<b>{`${money(netTot)} so'm`}</b> tasdiqlanadi. Tasdiqlangan oy keyingi o'zgarishlardan (tarif, davomat) ta'sirlanmaydi.</p>
       </Modal>
     ));
   const reopen = () =>
@@ -82,7 +102,10 @@ export function PayrollPanel({ redraw }: { redraw: () => void }) {
     { label: '<70%', num: true, render: r => <Badge tone="bad">{r.notCounted}</Badge> },
     { label: 'Darslar', num: true, render: r => r.lessons },
     { label: 'Birlik tarif', render: unitTariffs },
-    { label: 'Ish haqi', num: true, sort: r => r.amount, render: r => <b>{money(r.amount)}</b> },
+    { label: 'Ish haqi', num: true, sort: r => r.amount, render: r => money(r.amount) },
+    { label: 'Kechikish', num: true, render: r => { const a = adj(r); return a.lates ? <span className="whitespace-nowrap text-bad" title={`${a.lates} marta kechikkan`}>{`−${money(a.lateFine)}`}<small className="ml-1 text-muted">{`(${a.lates})`}</small></span> : '—'; } },
+    { label: 'Bonus / jarima', num: true, render: r => { const e = adj(r).extra; return e ? <span className={e < 0 ? 'text-bad' : 'text-ok'}>{`${e > 0 ? '+' : '−'}${money(Math.abs(e))}`}</span> : '—'; } },
+    { label: "Qo'lga tegadi", num: true, sort: r => adj(r).net, render: r => <b>{money(adj(r).net)}</b> },
     {
       label: '',
       render: r => (
@@ -91,7 +114,7 @@ export function PayrollPanel({ redraw }: { redraw: () => void }) {
           {!!r.teacherId && approved && (
             <>
               {' '}
-              <Button size="sm" variant="primary" onClick={() => salaryModal({ ownerType: 'teacher', ownerId: r.teacherId!, amount: r.amount, note: `${monthLabel(st.month)} oyligi (avtomatik hisob)` }, redraw)}>To'lash</Button>
+              <Button size="sm" variant="primary" onClick={() => salaryModal({ ownerType: 'teacher', ownerId: r.teacherId!, amount: adj(r).net, note: `${monthLabel(st.month)} oyligi (avtomatik hisob)` }, redraw)}>To'lash</Button>
             </>
           )}
         </span>
@@ -110,6 +133,7 @@ export function PayrollPanel({ redraw }: { redraw: () => void }) {
         <Select className="min-w-filter" placeholder="Barcha guruhlar" options={uniq(u => [u.groupId, u.groupName])} value={st.group} onChange={e => setF('group', e.target.value)} />
         <Select className="min-w-filter" placeholder="Barcha fanlar" options={uniq(u => [u.courseId, u.courseName])} value={st.course} onChange={e => setF('course', e.target.value)} />
         <span className="flex-1"></span>
+        <Button onClick={editRule} title="Kechikkan o'qituvchi oyligidan ayriladigan summa">{`Kechikish jarimasi: ${money(rule.penalty)}`}</Button>
         {approved ? (
           <Button onClick={reopen}>Tasdiqni bekor qilish</Button>
         ) : (
@@ -143,7 +167,9 @@ export function PayrollPanel({ redraw }: { redraw: () => void }) {
             )}
           </div>
           <KpiGrid className="mb-3">
-            <Kp l="Jami ish haqi" v={money(tot) + " so'm"} />
+            <Kp l="Qo'lga tegadi (jami)" v={money(netTot) + " so'm"} />
+            <Kp l="Hisoblangan ish haqi" v={money(tot) + " so'm"} />
+            <Kp l="Kechikish jarimalari" v={lateTot ? `−${money(lateTot)} so'm` : '0'} />
             <Kp l="O'qituvchilar" v={trs.filter(t => t.teacherId).length} />
             <Kp l="Jami o'quvchilar" v={total('total')} />
             <Kp l="Hisobga olinganlar (≥70%)" v={total('counted')} />
@@ -166,7 +192,10 @@ export function PayrollPanel({ redraw }: { redraw: () => void }) {
             foot={
               <tr>
                 <td colSpan={11} className={`${td} text-right`}><b>Oylik umumiy summa</b></td>
-                <td className={`${td} text-right whitespace-nowrap`}><b>{money(tot)}</b></td>
+                <td className={`${td} text-right whitespace-nowrap`}>{money(tot)}</td>
+                <td className={`${td} text-right whitespace-nowrap text-bad`}>{lateTot ? `−${money(lateTot)}` : '—'}</td>
+                <td className={`${td} text-right whitespace-nowrap`}>{extraTot ? `${extraTot > 0 ? '+' : '−'}${money(Math.abs(extraTot))}` : '—'}</td>
+                <td className={`${td} text-right whitespace-nowrap`}><b>{money(netTot)}</b></td>
                 <td className={td}></td>
               </tr>
             }

@@ -23,4 +23,5 @@ export { TeacherJournal } from '../pages/TeacherPortal/TeacherJournal';
 export { TeacherGroups } from '../pages/TeacherPortal/TeacherGroups';
 export { TeacherStudent } from '../pages/TeacherPortal/TeacherStudent';
 export { TeacherReports } from '../pages/TeacherPortal/TeacherReports';
+export { TeacherSalary } from '../pages/TeacherPortal/TeacherSalary';
 export { TeacherNotifications } from '../pages/TeacherPortal/TeacherNotifications';

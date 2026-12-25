@@ -29,6 +29,7 @@ export interface Transfer extends Money {
 export interface Bonus extends Money {
   kind?: string;
   workerId?: number;
+  teacherId?: number;
   note?: string;
 }
 

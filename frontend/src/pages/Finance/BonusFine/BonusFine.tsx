@@ -16,7 +16,7 @@ const cfg: CrudConfig = {
         indexCol,
         { label: 'Sana', render: r => fdate(r.date) },
         { label: 'Turi', render: r => <Badge tone={r.kind === 'jarima' ? 'bad' : 'ok'}>{r.kind || ''}</Badge> },
-        { label: 'Xodim', render: r => nameOf('workers', r.workerId, 'fullname') },
+        { label: 'Xodim', render: r => (r.teacherId ? `${nameOf('teachers', r.teacherId, 'fullname')} (o'qituvchi)` : nameOf('workers', r.workerId, 'fullname')) },
         { label: 'Summa', num: true, render: r => money(r.amount) },
         { label: 'Izoh', key: 'note' },
       ],
