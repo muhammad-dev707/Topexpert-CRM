@@ -19,7 +19,6 @@ export { FeedbackPage } from '../pages/Feedback/FeedbackPage';
 export { ProfilePage } from '../pages/Settings/Profile/ProfilePage';
 export { TeacherHome } from '../pages/TeacherPortal/TeacherHome';
 export { TeacherSchedule } from '../pages/TeacherPortal/TeacherSchedule';
-export { TeacherAttendance } from '../pages/TeacherPortal/TeacherAttendance';
 export { TeacherJournal } from '../pages/TeacherPortal/TeacherJournal';
 export { TeacherGroups } from '../pages/TeacherPortal/TeacherGroups';
 export { TeacherStudent } from '../pages/TeacherPortal/TeacherStudent';

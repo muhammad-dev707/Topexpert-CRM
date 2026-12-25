@@ -10,7 +10,6 @@ import { unreadCount } from '@/pages/TeacherPortal/notifications.logic';
 export const TEACHER_MENU: [string, string, string][] = [
   ['/teacher', 'Bosh sahifa', 'home'],
   ['/teacher/schedule', 'Dars jadvali', 'cal'],
-  ['/teacher/attendance', 'Davomat', 'calCheck'],
   ['/teacher/journal', 'Elektron jurnal', 'book'],
   ['/teacher/groups', 'Guruhlarim', 'users'],
   ['/teacher/reports', 'Hisobotlar', 'chart'],
@@ -20,8 +19,8 @@ export const TEACHER_MENU: [string, string, string][] = [
 const BOTTOM: [string, string, string][] = [
   ['/teacher', 'Bugun', 'home'],
   ['/teacher/schedule', 'Jadval', 'cal'],
-  ['/teacher/attendance', 'Davomat', 'calCheck'],
   ['/teacher/journal', 'Jurnal', 'book'],
+  ['/teacher/groups', 'Guruhlar', 'users'],
 ];
 
 const isActive = (href: string, path: string) => (href === '/teacher' ? path === '/teacher' : path === href || path.startsWith(href + '/'));

@@ -31,7 +31,7 @@ function LessonCard({ l, now }: { l: Lesson; now: boolean }) {
       <div className={`text-label ${now ? 'text-white/80' : 'text-muted'}`}>{l.room}{l.cancelled ? ' · bekor qilingan' : ''}</div>
       <div className="mt-3 flex flex-col gap-1.5">{row(d.att, 'Davomat')}{row(d.grade, 'Baho')}</div>
       {(now || (past && !d.att)) && l.groupIds[0] && (
-        <a href={`#/teacher/attendance/${l.groupIds[0]}`} className={`mt-3 justify-center ${now ? buttonClass('default', 'md', 'border-white text-primary') : buttonClass('primary')}`}>Davomatni belgilash</a>
+        <a href={`#/teacher/journal/${l.groupIds[0]}`} className={`mt-3 justify-center ${now ? buttonClass('default', 'md', 'border-white text-primary') : buttonClass('primary')}`}>Davomatni belgilash</a>
       )}
     </div>
   );
@@ -70,7 +70,7 @@ export function TeacherHome() {
       {!todays.length && groups.length > 0 && (
         <div className="mb-5 grid grid-cols-[repeat(auto-fill,minmax(var(--spacing-kpi),1fr))] gap-3.5">
           {groups.map(g => (
-            <a key={g.id} href={`#/teacher/attendance/${g.id}`} className={`${panel} block p-4 no-underline hover:shadow-icon`}>
+            <a key={g.id} href={`#/teacher/journal/${g.id}`} className={`${panel} block p-4 no-underline hover:shadow-icon`}>
               <b className="block text-stat text-head">{groupCode(g.id)}</b>
               <small className="text-muted">{`${studentsOf(g.id).length} o'quvchi`}</small>
               <div className="mt-3 flex items-center gap-1.5 text-small text-primary"><Icon name="calCheck" className="size-4" />Davomat qilish</div>

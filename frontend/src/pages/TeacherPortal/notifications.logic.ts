@@ -24,7 +24,7 @@ export function teacherNotes(): Note[] {
     const att = list('attendance').filter(a => a.groupId === g.id);
     // bugun dars kuni, davomat yo'q
     if ((g.days || []).includes(wd) && !att.some(a => a.date === t))
-      out.push({ id: `att:${g.id}:${t}`, kind: 'lesson', title: `${groupCode(g.id)} davomati hali belgilanmagan`, sub: `Bugun, ${dayMonth(t)}`, date: t, href: `#/teacher/attendance/${g.id}` });
+      out.push({ id: `att:${g.id}:${t}`, kind: 'lesson', title: `${groupCode(g.id)} davomati hali belgilanmagan`, sub: `Bugun, ${dayMonth(t)}`, date: t, href: `#/teacher/journal/${g.id}` });
     // oxirgi 7 kun: davomat bor, kelganlar bor, lekin birorta ham baho yo'q
     const dates = [...new Set(att.filter(a => a.date >= addDays(t, -7) && a.date < t && a.status === 'Keldi').map(a => a.date))];
     for (const d of dates) {

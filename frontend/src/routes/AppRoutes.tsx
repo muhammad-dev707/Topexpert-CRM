@@ -49,7 +49,7 @@ export const NAV: NavSection[] = [
 
 export const routes: Record<string, LegacyRoute> = {
   '/': reactPage(P.DashboardPage), '/teacher': reactPage(P.TeacherHome),
-  '/teacher/schedule': reactPage(P.TeacherSchedule), '/teacher/attendance': reactPage(P.TeacherAttendance), '/teacher/attendance/:gid': reactPage(P.TeacherAttendance),
+  '/teacher/schedule': reactPage(P.TeacherSchedule), '/teacher/attendance': reactPage(P.TeacherJournal), '/teacher/attendance/:gid': reactPage(P.TeacherJournal),
   '/teacher/journal': reactPage(P.TeacherJournal), '/teacher/journal/:gid': reactPage(P.TeacherJournal), '/teacher/groups': reactPage(P.TeacherGroups),
   '/teacher/student/:id': reactPage(P.TeacherStudent), '/teacher/reports': reactPage(P.TeacherReports), '/teacher/notifications': reactPage(P.TeacherNotifications),
   '/teacher/profile': reactPage(P.ProfilePage), '/lids': reactPage(P.LidsPage),

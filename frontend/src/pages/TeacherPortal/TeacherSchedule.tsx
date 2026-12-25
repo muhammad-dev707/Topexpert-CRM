@@ -28,7 +28,7 @@ function Cell({ l }: { l: Lesson }) {
   const now = s === 'now';
   const d = lessonDone(l);
   return (
-    <a href={l.groupIds[0] ? `#/teacher/attendance/${l.groupIds[0]}` : undefined} className={`block rounded-control border p-2.5 no-underline ${box}`}>
+    <a href={l.groupIds[0] ? `#/teacher/journal/${l.groupIds[0]}` : undefined} className={`block rounded-control border p-2.5 no-underline ${box}`}>
       <b className={`block text-body ${now ? 'text-white' : 'text-head'}`}>{lessonGroups(l)}</b>
       <div className={`text-label ${now ? 'text-white/90' : 'text-control'}`}>{l.subject}</div>
       <div className={`text-label ${now ? 'text-white/80' : 'text-muted'}`}>{l.room}</div>
