@@ -1,10 +1,11 @@
 // O'qituvchi kabineti — Davomat: guruh (va fan) tanlanadi, hamma avvaldan «Keldi», faqat kelmagan va kechikkanlar
 // o'zgartiriladi, «Davomatni saqlash» bilan bir yo'la yoziladi. Server faqat bugungi kunni 08:30–18:00 da qabul qiladi.
+// Davomat saqlangach, kelgan (va kechikkan) o'quvchilarga shu yerning o'zida 2–5 baho qo'yiladi.
 import { useState } from 'react';
 import { Button } from '@/components/common/Button';
 import { toast } from '@/components/common/toast';
 import { Empty, Head, panel, Pills } from './components/ui';
-import { attOf, dayMonth, groupCode, markOf, myGroups, mySubjects, saveMark, studentsOf, today, type Mark } from './teacher.logic';
+import { attOf, dayMonth, gradesOf, groupCode, markOf, myGroups, mySubjects, saveGrade, saveMark, studentsOf, today, type Mark } from './teacher.logic';
 
 const BTN: [Mark | 'Yoq', string, string][] = [
   ['Keldi', 'Keldi', 'bg-ok text-white'],
@@ -25,6 +26,8 @@ export function TeacherAttendance({ params }: { params?: Record<string, string> 
   const saved = new Map(gid && s ? attOf(gid, s).filter(a => a.date === date).map(a => [a.studentId, markOf(a)]) : []);
   const [draft, setDraft] = useState<Record<string, Mark>>({});
   const [busy, setBusy] = useState(false);
+  const [gBusy, setGBusy] = useState<number | null>(null);
+  const gradeOf = (sid: number) => Number(gid && s ? gradesOf(gid, s).find(g => g.studentId === sid && g.date === date)?.grade : 0) || 0;
   const k = (sid: number) => `${gid}:${s?.key}:${date}:${sid}`;
   const markFor = (sid: number): Mark => draft[k(sid)] || (saved.get(sid) as Mark) || 'Keldi';
   const set = (sid: number, m: Mark) => setDraft(d => ({ ...d, [k(sid)]: m }));
@@ -43,6 +46,18 @@ export function TeacherAttendance({ params }: { params?: Record<string, string> 
       toast(`Davomat saqlandi: ${students.length} o'quvchi`, 'ok');
     } catch (e) { toast((e as Error).message, 'err'); }
     setBusy(false);
+  };
+
+  // Baho: qayta bosilsa olib tashlanadi
+  const putGrade = async (sid: number, v: number) => {
+    if (!s) return;
+    setGBusy(sid);
+    try { await saveGrade(gid, s, sid, date, gradeOf(sid) === v ? null : v); bump(x => x + 1); } catch (e) { toast((e as Error).message, 'err'); }
+    setGBusy(null);
+  };
+  const gradable = (sid: number) => {
+    const sv = saved.get(sid);
+    return (sv === 'Keldi' || sv === 'Kechikdi') && markFor(sid) === sv;
   };
 
   const row = (st: Record<string, any>, i: number) => {
@@ -68,6 +83,20 @@ export function TeacherAttendance({ params }: { params?: Record<string, string> 
             );
           })}
         </div>
+        {gradable(st.id) && (
+          <div className="flex basis-full items-center gap-1.5 pl-9" title="Baho">
+            <span className="mr-1 text-small text-muted">Baho:</span>
+            {[2, 3, 4, 5].map(v => {
+              const on = gradeOf(st.id) === v;
+              return (
+                <button
+                  key={v} type="button" disabled={gBusy === st.id} onClick={() => putGrade(st.id, v)}
+                  className={`size-7.5 cursor-pointer rounded-control border-0 text-small font-semibold disabled:opacity-60 ${on ? (v < 3 ? 'bg-bad text-white' : 'bg-primary text-white') : 'bg-soft text-head hover:bg-primary-l'}`}
+                >{v}</button>
+              );
+            })}
+          </div>
+        )}
       </div>
     );
   };
@@ -87,7 +116,7 @@ export function TeacherAttendance({ params }: { params?: Record<string, string> 
         <span><b className="text-stat text-ok">{n(m => m === 'Keldi')}</b> <small className="text-muted">keldi</small></span>
         <span><b className="text-stat text-warn">{n(m => m === 'Kechikdi')}</b> <small className="text-muted">kechikdi</small></span>
         <span><b className="text-stat text-bad">{n(m => m === 'Sababli' || m === 'Kelmadi')}</b> <small className="text-muted">kelmadi</small></span>
-        <small className="ml-auto text-muted">{isNew ? "Hamma avvaldan «Keldi» deb belgilangan. Faqat kelmagan va kechikkanlarni o'zgartiring." : changed.length ? `${changed.length} ta o'zgarish saqlanmagan` : 'Davomat saqlangan'}</small>
+        <small className="ml-auto text-muted">{isNew ? "Hamma avvaldan «Keldi» deb belgilangan. Faqat kelmagan va kechikkanlarni o'zgartiring." : changed.length ? `${changed.length} ta o'zgarish saqlanmagan` : "Davomat saqlangan. Endi kelganlarga baho qo'yishingiz mumkin"}</small>
       </div>
       {!students.length ? <div className={panel}><Empty>Bu guruhda o'quvchi yo'q</Empty></div> : (
         <div className="grid grid-cols-2 gap-4 max-lg:grid-cols-1">
