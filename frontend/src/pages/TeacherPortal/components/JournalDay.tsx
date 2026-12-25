@@ -15,7 +15,6 @@ const MARKS: { v: Mark; label: string; on: string; text: string }[] = [
   { v: 'Sababli', label: 'Sababli', on: 'bg-info-l text-info', text: 'text-info' },
   { v: 'Kelmadi', label: 'Sababsiz', on: 'bg-bad-l text-bad', text: 'text-bad' },
 ];
-const ui = (m: Mark) => MARKS.find(x => x.v === m)!;
 // Baho ranglari (jurnal jadvalida ham shu): och fon, rangli raqam
 export const GRADE_TONE: Record<number, string> = { 5: 'bg-ok-l text-ok-ink', 4: 'bg-primary-l text-primary', 3: 'bg-warn-l text-warn-ink', 2: 'bg-bad-l text-bad' };
 const GRADE_TEXT: Record<number, string> = { 5: 'text-ok-ink', 4: 'text-primary', 3: 'text-warn-ink', 2: 'text-bad' };
@@ -79,19 +78,18 @@ export function JournalDay({ gid, s, date, setDate }: { gid: number; s: Subj; da
   const gradable = (sid: number) => { const sv = saved.get(sid); return (sv === 'Keldi' || sv === 'Kechikdi') && markFor(sid) === sv; };
 
   const row = (st: Record<string, any>, i: number) => {
-    const m = markFor(st.id), u = ui(m);
+    const m = markFor(st.id);
     const absent = m === 'Sababli' || m === 'Kelmadi';
     const canGrade = gradable(st.id);
     const g = gradeOf(st.id);
     const open = pick === st.id;
     return (
-      <div key={st.id} className="grid grid-cols-1 items-center gap-y-2.5 px-4 py-3 last:rounded-b-card hover:bg-row-hover form:grid-cols-[2rem_minmax(0,1fr)] form:gap-x-4 lg:grid-cols-[2rem_minmax(0,1fr)_auto_3.5rem] lg:py-2.5">
+      <div key={st.id} className="grid grid-cols-1 items-center gap-y-2 px-3.5 py-3 form:px-4 last:rounded-b-card hover:bg-row-hover form:grid-cols-[2rem_minmax(0,1fr)] form:gap-x-4 lg:grid-cols-[2rem_minmax(0,1fr)_auto_3.5rem] lg:py-2.5">
         <span className="hidden text-small text-faint tabular-nums form:block">{i + 1}</span>
         <a href={`#/teacher/student/${st.id}`} className="group/st flex min-w-0 items-center gap-3 no-underline">
           <Avatar name={st.fullname} src={st.photo || st.avatar} />
           <span className="min-w-0">
-            <span className="block text-body leading-snug text-head group-hover/st:text-primary form:truncate"><span className="mr-1 text-faint form:hidden">{i + 1}.</span>{st.fullname}</span>
-            {m !== 'Keldi' && <span className={`block text-label ${u.text}`}>{u.label}</span>}
+            <span className="line-clamp-2 block text-small leading-snug font-medium text-head group-hover/st:text-primary form:line-clamp-none form:truncate form:text-body form:font-normal"><span className="mr-1 font-normal text-faint tabular-nums form:hidden">{i + 1}.</span>{st.fullname}</span>
           </span>
         </a>
         <div className="flex items-center gap-2 form:col-start-2 lg:contents">
@@ -100,7 +98,7 @@ export function JournalDay({ gid, s, date, setDate }: { gid: number; s: Subj; da
             {MARKS.map(x => (
               <button
                 key={x.v} type="button" aria-pressed={x.v === m} onClick={() => set(st.id, x.v)}
-                className={`h-8 cursor-pointer border-0 border-l border-line px-1 text-small whitespace-nowrap transition-colors first:border-l-0 form:w-19 form:px-0 ${x.v === m ? `${x.on} font-semibold` : 'bg-transparent text-muted hover:bg-soft hover:text-head'}`}
+                className={`h-9 cursor-pointer border-0 border-l border-line px-1 text-small form:h-8 whitespace-nowrap transition-colors first:border-l-0 form:w-19 form:px-0 ${x.v === m ? `${x.on} font-semibold` : 'bg-transparent text-muted hover:bg-soft hover:text-head'}`}
               >{x.label}</button>
             ))}
           </div>
@@ -109,7 +107,7 @@ export function JournalDay({ gid, s, date, setDate }: { gid: number; s: Subj; da
             <button
               type="button" disabled={!canGrade || gBusy === st.id} onClick={() => setPick(open ? null : st.id)}
               title={canGrade ? (g ? "Bahoni o'zgartirish" : "Baho qo'yish") : absent ? "Kelmagan o'quvchiga baho qo'yilmaydi" : 'Avval davomatni saqlang'}
-              className={`grid size-8 place-items-center rounded-control border text-body font-semibold tabular-nums transition-colors enabled:cursor-pointer disabled:cursor-not-allowed ${g ? `border-line bg-card ${GRADE_TEXT[g]} enabled:hover:bg-soft` : canGrade ? 'border-dashed border-input-line bg-card text-faint hover:border-primary hover:text-primary' : 'border-transparent bg-transparent text-faint'} ${open ? 'border-primary ring-3 ring-primary/15' : ''}`}
+              className={`grid size-9 shrink-0 place-items-center rounded-control border text-body form:size-8 font-semibold tabular-nums transition-colors enabled:cursor-pointer disabled:cursor-not-allowed ${g ? `border-line bg-card ${GRADE_TEXT[g]} enabled:hover:bg-soft` : canGrade ? 'border-dashed border-input-line bg-card text-faint hover:border-primary hover:text-primary' : 'border-line bg-soft text-faint'} ${open ? 'border-primary ring-3 ring-primary/15' : ''}`}
             >{g || (canGrade ? '+' : '—')}</button>
             {open && (
               <div className="absolute top-1/2 right-full z-10 mr-2 flex -translate-y-1/2 overflow-hidden rounded-control border border-line bg-card shadow-modal">
