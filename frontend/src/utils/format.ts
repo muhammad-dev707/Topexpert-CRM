@@ -8,8 +8,11 @@ export const sum = <T,>(list: T[], pick: (x: T) => unknown = x => x): number =>
   list.reduce((s, x) => s + (Number(pick(x)) || 0), 0);
 
 // Telefon: +998 dan keyingi 9 raqam → «90 123-45-67» ko'rinishida
-export const phoneDigits = (v: unknown): string =>
-  String(v ?? '').replace(/\D/g, '').replace(/^998/, '').slice(0, 9);
+// «998» faqat to'liq raqamda (9 xonadan uzun) olib tashlanadi: «99 835-78-80» kabi 998 bilan boshlanadigan raqam kesilmasin
+export const phoneDigits = (v: unknown): string => {
+  const d = String(v ?? '').replace(/\D/g, '');
+  return (d.length > 9 && d.startsWith('998') ? d.slice(3) : d).slice(0, 9);
+};
 export const formatPhone = (digits: string): string =>
   digits.replace(/^(\d{2})(\d{3})(\d{2})(\d{2}).*/, '$1 $2-$3-$4');
 

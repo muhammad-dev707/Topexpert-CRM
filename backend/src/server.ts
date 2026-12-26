@@ -825,7 +825,7 @@ async function handle(req, res) {
         const d = JSON.parse(r.data);
         const fullname = String(b.fullname ?? d.fullname ?? '').trim().replace(/\s+/g, ' ');
         if (fullname.length < 3) return send(res, 400, { error: "F.I.O ni to'liq yozing" });
-        const fmtPh = v => { const x = String(v || '').replace(/\D/g, '').replace(/^998/, ''); if (!x) return ''; if (x.length !== 9) return null; return '+998 ' + x.replace(/^(\d{2})(\d{3})(\d{2})(\d{2})$/, '$1 $2-$3-$4'); };
+        const fmtPh = v => { const d0 = String(v || '').replace(/\D/g, ''); const x = d0.length > 9 && d0.startsWith('998') ? d0.slice(3) : d0; if (!x) return ''; if (x.length !== 9) return null; return '+998 ' + x.replace(/^(\d{2})(\d{3})(\d{2})(\d{2})$/, '$1 $2-$3-$4'); };
         const phone = fmtPh(b.phone ?? d.phone), phone2 = fmtPh(b.phone2 ?? d.phone2);
         if (!phone) return send(res, 400, { error: "Telefon raqam to'liq bo'lishi kerak (+998 va 9 raqam)" });
         if (phone2 === null) return send(res, 400, { error: "Qo'shimcha telefon raqam to'liq bo'lishi kerak" });
