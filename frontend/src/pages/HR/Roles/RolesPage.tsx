@@ -6,7 +6,7 @@ import { DEPARTMENTS } from '../Staff/staff';
 export const PERMS: [key: string, label: string][] = [
   ['students', "Talabalar bo'limi"], ['groups', "Guruhlar bo'limi"], ['teachers', "O'qituvchilar bo'limi"], ['finance', "Moliya bo'limi"],
   ['lids', "Lidlar bo'limi"], ['reports', "Hisobotlar bo'limi"], ['settings', "Sozlamalar bo'limi"], ['archive', "Arxiv bo'limi"],
-  ['salary', "Ish haqi hisob-kitobi (o'qituvchilar oyligi)"], ['ceo', 'CEO — parollar, xodimlar, lavozimlar, sozlamalar, zaxira nusxa (faqat bosh rahbar)'],
+  ['salary', "Ish haqi hisob-kitobi (o'qituvchilar oyligi)"], ['ceo', 'Super admin — parollar, xodimlar, lavozimlar, sozlamalar, zaxira nusxa (faqat bosh rahbar)'],
 ];
 
 const cfg: CrudConfig = {

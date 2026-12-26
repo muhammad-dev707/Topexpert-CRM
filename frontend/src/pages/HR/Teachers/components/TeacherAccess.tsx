@@ -124,7 +124,7 @@ export function TeacherAccess({ teacher: t, onChange }: { teacher: T; onChange: 
             </div>
           </div>
         ) : (
-          <p className="m-0 mt-3 text-body text-muted">{!t.phone ? "Avval «Tahrirlash» orqali telefon raqam kiriting." : "Parolni faqat CEO qo'yadi."}</p>
+          <p className="m-0 mt-3 text-body text-muted">{!t.phone ? "Avval «Tahrirlash» orqali telefon raqam kiriting." : "Parolni faqat Super admin qo'yadi."}</p>
         )}
       </Card>
 

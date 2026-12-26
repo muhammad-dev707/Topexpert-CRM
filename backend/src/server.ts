@@ -112,12 +112,12 @@ function initIfEmpty() {
     if (!exists) {
       const roles = q.list.all('roles', 0).map(row);
       const roleId = roles.find(r => (r.permissions || []).includes('ceo'))?.id
-        || create('roles', { name: 'CEO', department: 'Boshqaruv', permissions: ['students', 'groups', 'teachers', 'finance', 'lids', 'reports', 'settings', 'archive', 'salary', 'ceo'], createdAt: new Date().toISOString() });
-      create('workers', { fullname: 'CEO', position: 'CEO', department: 'Boshqaruv', phone: adminPhone, password: hash(adminPass), salary: 0, salaryType: 'Oylik', roleId, createdAt: new Date().toISOString() });
+        || create('roles', { name: 'Super admin', department: 'Boshqaruv', permissions: ['students', 'groups', 'teachers', 'finance', 'lids', 'reports', 'settings', 'archive', 'salary', 'ceo'], createdAt: new Date().toISOString() });
+      create('workers', { fullname: 'Super admin', position: 'Super admin', department: 'Boshqaruv', phone: adminPhone, password: hash(adminPass), salary: 0, salaryType: 'Oylik', roleId, createdAt: new Date().toISOString() });
     }
-    console.log('CEO foydalanuvchisi yaratildi');
+    console.log('Super admin foydalanuvchisi yaratildi');
   } else if (process.env.SEED_DEMO !== 'true') {
-    console.warn("Diqqat: baza bo'sh, CEO foydalanuvchisi yaratilmadi (ADMIN_PHONE va ADMIN_PASSWORD berilmagan)");
+    console.warn("Diqqat: baza bo'sh, Super admin foydalanuvchisi yaratilmadi (ADMIN_PHONE va ADMIN_PASSWORD berilmagan)");
   }
 }
 initIfEmpty();
@@ -131,21 +131,21 @@ function ensureAdmins() {
   const roles = q.list.all('roles', 0).map(row);
   let cid = null;
   const ceoRole = () => cid ??= roles.find(r => (r.permissions || []).includes('ceo'))?.id
-    || create('roles', { name: 'CEO', department: 'Boshqaruv', permissions: ['students', 'groups', 'teachers', 'finance', 'lids', 'reports', 'settings', 'archive', 'salary', 'ceo'], createdAt: new Date().toISOString() });
+    || create('roles', { name: 'Super admin', department: 'Boshqaruv', permissions: ['students', 'groups', 'teachers', 'finance', 'lids', 'reports', 'settings', 'archive', 'salary', 'ceo'], createdAt: new Date().toISOString() });
   for (const ph of phones) {
     const norm = phoneKey(ph); if (!norm) continue;
     const ws = q.list.all('workers', 0).map(row);
     const w = ws.find(x => phoneKey(x.phone) === norm);
     // bu raqam boshqa xodimning qo'shimcha raqami bo'lsa — alohida hisob yaratilmaydi
     if (!w && ws.some(x => x.phone2 && phoneKey(x.phone2) === norm)) continue;
-    if (!w) { const roleId = ceoRole(); create('workers', { fullname: 'CEO', position: 'CEO', department: 'Boshqaruv', phone: '+998 ' + norm.slice(3).replace(/^(\d{2})(\d{3})(\d{2})(\d{2})$/, '$1 $2-$3-$4'), password: hash(pass), salary: 0, salaryType: 'Oylik', roleId, roleIds: [roleId], createdAt: new Date().toISOString() }); console.log('CEO hisobi yaratildi: ' + norm); }
-    else if (!w.password) { const roleId = ceoRole(); const d = { ...w, password: hash(pass), roleId, roleIds: [...new Set<any>([roleId, ...(w.roleIds || [])])] }; for (const k of Object.keys(d)) if (k === 'id' || k.startsWith('_')) delete d[k]; q.upd.run(JSON.stringify(d), 'workers', w.id); console.log('CEO paroli qo\'yildi: ' + norm); }
+    if (!w) { const roleId = ceoRole(); create('workers', { fullname: 'Super admin', position: 'Super admin', department: 'Boshqaruv', phone: '+998 ' + norm.slice(3).replace(/^(\d{2})(\d{3})(\d{2})(\d{2})$/, '$1 $2-$3-$4'), password: hash(pass), salary: 0, salaryType: 'Oylik', roleId, roleIds: [roleId], createdAt: new Date().toISOString() }); console.log('Super admin hisobi yaratildi: ' + norm); }
+    else if (!w.password) { const roleId = ceoRole(); const d = { ...w, password: hash(pass), roleId, roleIds: [...new Set<any>([roleId, ...(w.roleIds || [])])] }; for (const k of Object.keys(d)) if (k === 'id' || k.startsWith('_')) delete d[k]; q.upd.run(JSON.stringify(d), 'workers', w.id); console.log('Super admin paroli qo\'yildi: ' + norm); }
   }
 }
 ensureAdmins();
 // «CEO» lavozimi (roli) bo'lmasa — yaratiladi; uni xodimga CEO (yoki CEO tayinlanmaguncha Administrator) biriktiradi
 if (!q.list.all('roles', 0).some(r => (JSON.parse(r.data).permissions || []).includes('ceo')))
-  create('roles', { name: 'CEO', department: 'Boshqaruv', permissions: ['students', 'groups', 'teachers', 'finance', 'lids', 'reports', 'settings', 'archive', 'salary', 'ceo'], createdAt: new Date().toISOString() });
+  create('roles', { name: 'Super admin', department: 'Boshqaruv', permissions: ['students', 'groups', 'teachers', 'finance', 'lids', 'reports', 'settings', 'archive', 'salary', 'ceo'], createdAt: new Date().toISOString() });
 
 // ---- Biznes operatsiyalar: pul va balans FAQAT serverda, har biri bitta tranzaksiyada hisoblanadi.
 // Javob: { changed: { kolleksiya: [yozuvlar] }, removed: { kolleksiya: [id] } } — klient o'z keshini shu bilan yangilaydi.
@@ -367,12 +367,12 @@ const userOf = req => {
   });
 };
 // ---- Ruxsatlar. Eng yuqori huquq — CEO (rolda 'ceo' ruxsati): parollar, xodimlar, lavozimlar, sozlamalar,
-// zaxira nusxa va butunlay o'chirish faqat CEO'da. Administrator bularni qila olmaydi.
+// zaxira nusxa va butunlay o'chirish faqat Super admin'da. Administrator bularni qila olmaydi.
 // Bazada hali CEO tayinlanmagan bo'lsa, «Sozlamalar» ruxsatli xodim vaqtincha CEO huquqida (CEO tayinlashi uchun).
 const permsOf = (u): string[] => (!u || u.isTeacher) ? [] : inHome(u, () => getRec('roles', u.roleId)?.permissions || []);
 const ceoAssigned = () => q.list.all('workers', 0).some(r => (getRec('roles', JSON.parse(r.data).roleId)?.permissions || []).includes('ceo'));
 const isCeo = u => { const p = permsOf(u); return p.includes('ceo') || (p.includes('settings') && !inHome(u, ceoAssigned)); };
-const ADMIN_COLS = new Set<any>(['workers', 'roles', 'settings']);           // faqat CEO o'zgartiradi
+const ADMIN_COLS = new Set<any>(['workers', 'roles', 'settings']);           // faqat Super admin o'zgartiradi
 const FINANCE_COLS = new Set<any>(['payments', 'expenses', 'incomes', 'salaries', 'bonuses', 'transfers', 'charges', 'discounts', 'contracts', 'paymentTypes', 'expenseCategories']);
 const FINANCE_OPS = new Set<any>(['pay', 'revertPayment', 'discount', 'removeDiscount', 'billMonth', 'editContract']);
 // ---- Davomat vaqti (Toshkent, UTC+5): o'qituvchi faqat BUGUNGI davomatni 08:30–18:00 oralig'ida belgilaydi.
@@ -461,6 +461,26 @@ function dailyBackup() {
     for (const f of fs.readdirSync(BACKUP_DIR)) { const m = /^(?:app|branch-[0-9a-f]{12})-(\d{4}-\d{2}-\d{2})\.db$/.exec(f); if (m && Date.parse(m[1]) < limit) fs.unlinkSync(path.join(BACKUP_DIR, f)); }
   } catch (e) { console.error('Zaxira nusxada xato:', e.message); }
 }
+// «CEO» nomi «Super admin»ga: lavozim (rol) nomi, xodimning lavozimi va «CEO» deb yozilgan ismi. Rol ruxsat bo'yicha aniqlanadi
+// ('ceo' ruxsati — ichki kalit, o'zgarmaydi). O'zgartirishdan oldin bir marta zaxira nusxa olinadi (o'chirilmaydi).
+function renameCeo(c, label) {
+  ALS.run(c, () => {
+    const roles = q.list.all('roles', 0).map(row).filter(r => r.name === 'CEO' && (r.permissions || []).includes('ceo'));
+    const workers = q.list.all('workers', 0).map(row).filter(w => w.position === 'CEO' || w.fullname === 'CEO');
+    if (!roles.length && !workers.length) return;
+    if (process.env.BACKUP_DISABLED !== '1') {
+      fs.mkdirSync(BACKUP_DIR, { recursive: true });
+      const file = path.join(BACKUP_DIR, `${label}-pre-superadmin-${Date.now()}.db`);
+      c.db.exec("VACUUM INTO '" + file.replace(/'/g, "''") + "'"); console.log('Zaxira nusxa (Super admin nomidan oldin):', file);
+    }
+    tx(() => {
+      for (const r of roles) putRec('roles', { ...r, name: 'Super admin' });
+      for (const w of workers) putRec('workers', { ...w, ...(w.position === 'CEO' ? { position: 'Super admin' } : {}), ...(w.fullname === 'CEO' ? { fullname: 'Super admin' } : {}) });
+    });
+    console.log(`«CEO» → «Super admin»: ${roles.length} lavozim, ${workers.length} xodim (${label})`);
+  });
+}
+try { renameCeo(CTX.main, 'app'); } catch (e) { console.error('Super admin nomiga o\'tkazishda xato:', e.message); }
 // Bir martalik to'liq tozalash: TT_RESET_ONCE=<belgi>. Har bir belgi faqat bir marta ishlaydi, oldin zaxira nusxa olinadi.
 const RESET_TOKEN = String(process.env.TT_RESET_ONCE || '').trim();
 if (RESET_TOKEN && TT_STORE.setting('reset_token') !== RESET_TOKEN) {
@@ -572,6 +592,7 @@ function branchCtx(id) {
     console.log('Yangi filial bazasi yaratildi:', name);
   }
   ALS.run(c, () => tx(() => payOf(c).init()));
+  try { renameCeo(c, 'branch-' + name); } catch (e) { console.error('Super admin nomiga o\'tkazishda xato:', e.message); }
   BR.set(id, c); return c;
 }
 const BR_OPEN = id => { if (BR.has(id)) return BR.get(id); if (!/^[0-9a-f]{12}$/.test(id) || !fs.existsSync(path.join(DATA_DIR, 'branch-' + id + '.db'))) return null; const c = branchCtx(id); return c === CTX.main ? null : c; };
@@ -669,7 +690,7 @@ async function handle(req, res) {
           if (f) { u = f; home = bc.id; break; } }
         // bo'sh so'rov (sahifa ochilganda avtomatik kirish urinishi) xato urinish sanalmaydi
         if (!u) { if (norm || password) { addFail(kPhone); addFail(kIp); } return send(res, 401, { error: "Telefon raqam yoki parol noto'g'ri" }); }
-        if (!OPEN && HTTPS && DEMO_PASSWORDS.includes(String(password))) return send(res, 403, { error: "Bu demo parol — xavfsizlik uchun u bilan kirish taqiqlangan. CEO parolni almashtirsin" });
+        if (!OPEN && HTTPS && DEMO_PASSWORDS.includes(String(password))) return send(res, 403, { error: "Bu demo parol — xavfsizlik uchun u bilan kirish taqiqlangan. Super admin parolni almashtirsin" });
         FAILS.delete(kPhone);
         const user = { id: u.id, fullname: u.fullname, phone: u.phone, roleId: u.roleId || null, isTeacher: !!u._t, b: home };
         // «Eslab qolish»: 30 kun; aks holda brauzer yopilguncha (ko'pi bilan 12 soat)
@@ -690,7 +711,7 @@ async function handle(req, res) {
         return send(res, 200, { ok: true, branch: b.current }, { 'Set-Cookie': BR_COOKIE(b.current.id, b.current.id ? 365 * 86400 : 0) });
       }
       if (parts[0] === 'branches' && req.method === 'POST') {
-        if (!isCeo(user) || user.b) return send(res, 403, { error: "Filialni faqat asosiy filial CEO'si qo'shadi" });
+        if (!isCeo(user) || user.b) return send(res, 403, { error: "Filialni faqat asosiy filial Super admini qo'shadi" });
         const name = String((await readBody(req)).name || '').trim().replace(/\s+/g, ' ');
         if (name.length < 2) return send(res, 400, { error: 'Filial nomini kiriting' });
         if (branchInfo().list.some(b => b.name.toLowerCase() === name.toLowerCase())) return send(res, 400, { error: 'Bunday filial allaqachon bor' });
@@ -698,9 +719,9 @@ async function handle(req, res) {
         if (r) { const d = JSON.parse(r.data); d.branches = [...(d.branches || []), name]; q.upd.run(JSON.stringify(d), 'settings', r.id); } else create('settings', { branches: [name] });
         return send(res, 200, { branches: branchInfo().list });
       }
-      // Filial nomini o'zgartirish va o'chirish — faqat asosiy filial CEO'si
+      // Filial nomini o'zgartirish va o'chirish — faqat asosiy filial Super admini
       if (parts[0] === 'branches' && parts[1] && (req.method === 'PUT' || req.method === 'DELETE')) {
-        if (!isCeo(user) || user.b) return send(res, 403, { error: "Filialni faqat asosiy filial CEO'si o'zgartiradi" });
+        if (!isCeo(user) || user.b) return send(res, 403, { error: "Filialni faqat asosiy filial Super admini o'zgartiradi" });
         const id = parts[1], body = await readBody(req);
         const b = branchInfo().list.find(x => x.id === id && !x.main); if (!b) return send(res, 404, { error: 'Filial topilmadi' });
         const lc = x => String(x).trim().toLowerCase();
@@ -759,14 +780,14 @@ async function handle(req, res) {
       }
       if (parts[0] === 'password' && req.method === 'POST') {
         const body = await readBody(req); const { password } = body;
-        // o'qituvchi parolini o'zi o'zgartira olmaydi — faqat CEO (o'qituvchi kartasidagi «Kabinet» bo'limida)
+        // o'qituvchi parolini o'zi o'zgartira olmaydi — faqat Super admin (o'qituvchi kartasidagi «Kabinet» bo'limida)
         if (user.isTeacher) return send(res, 403, { error: "Parolni faqat administrator o'zgartiradi" });
         if (body.self) return inHome(user, async () => { const col = user.isTeacher ? 'teachers' : 'workers'; return setPassword(col, user.id, password, true); });
         const { col, id } = body;
         if (!SECRET_COLS.has(col)) return send(res, 400, { error: 'Parol faqat xodim yoki o\'qituvchiga qo\'yiladi' });
-        // O'qituvchi parolini ko'rish — faqat CEO, har safar audit jurnaliga yoziladi
+        // O'qituvchi parolini ko'rish — faqat Super admin, har safar audit jurnaliga yoziladi
         if (body.reveal) {
-          if (!isCeo(user)) return send(res, 403, { error: "Parolni faqat CEO ko'ra oladi" });
+          if (!isCeo(user)) return send(res, 403, { error: "Parolni faqat Super admin ko'ra oladi" });
           if (col !== 'teachers') return send(res, 400, { error: "Faqat o'qituvchi paroli ko'rsatiladi" });
           const r = q.get.get(col, Number(id)); if (!r) return send(res, 404, { error: 'Topilmadi' });
           const d = JSON.parse(r.data); if (!d.password) return send(res, 404, { error: "Parol qo'yilmagan" });
@@ -775,9 +796,9 @@ async function handle(req, res) {
           create('auditLog', { at: new Date().toISOString(), by: user.fullname, byId: user.id, action: "O'qituvchi paroli ko'rildi", month: null, details: d.fullname || `#${id}` });
           return send(res, 200, { password: plain });
         }
-        // tizimga kirishni o'chirish (parol olib tashlanadi; faol sessiyalari ham bekor bo'ladi) — faqat CEO
+        // tizimga kirishni o'chirish (parol olib tashlanadi; faol sessiyalari ham bekor bo'ladi) — faqat Super admin
         if (body.revoke) {
-          if (!isCeo(user)) return send(res, 403, { error: "Kirishni faqat CEO o'chiradi" });
+          if (!isCeo(user)) return send(res, 403, { error: "Kirishni faqat Super admin o'chiradi" });
           if (col === 'workers' && Number(id) === user.id) return send(res, 400, { error: "O'z kirishingizni o'chira olmaysiz" });
           const r = q.get.get(col, Number(id)); if (!r) return send(res, 404, { error: 'Topilmadi' });
           const d = JSON.parse(r.data); delete d.password; delete d.pwEnc; q.upd.run(JSON.stringify(d), col, Number(id));
@@ -787,7 +808,7 @@ async function handle(req, res) {
         return setPassword(col, id, password, self);
       }
       function setPassword(col, id, password, self) {
-        if (!self && !isCeo(user)) return send(res, 403, { error: "Boshqa foydalanuvchi parolini faqat CEO o'zgartiradi" });
+        if (!self && !isCeo(user)) return send(res, 403, { error: "Boshqa foydalanuvchi parolini faqat Super admin o'zgartiradi" });
         if (!password || String(password).length < 6) return send(res, 400, { error: "Parol kamida 6 belgidan iborat bo'lsin" });
         if (DEMO_PASSWORDS.includes(String(password))) return send(res, 400, { error: "Bu parol juda oddiy, boshqasini tanlang" });
         const r = q.get.get(col, Number(id)); if (!r) return send(res, 404, { error: 'Topilmadi' });
@@ -821,7 +842,7 @@ async function handle(req, res) {
         return send(res, 200, { ...user, fullname, phone, record: pubRow(col, q.get.get(col, user.id)) });
       }
       if (parts[0] === 'export') {
-        if (!isCeo(user)) return send(res, 403, { error: "Zaxira nusxani faqat CEO yuklab oladi" });
+        if (!isCeo(user)) return send(res, 403, { error: "Zaxira nusxani faqat Super admin yuklab oladi" });
         const out = {}; for (const r of q.all.all()) if (canPay || !PAY.PRIVATE.has(r.col)) (out[r.col] = out[r.col] || []).push(pub(r.col, row(r))); // zaxirada ham parol xeshi bo'lmaydi
         return send(res, 200, out, { 'Content-Disposition': 'attachment; filename="topex-backup.json"' });
       }
@@ -841,7 +862,7 @@ async function handle(req, res) {
         if (req.method !== 'GET') return send(res, 403, { error: "Bu ma'lumot faqat «Ish haqi» bo'limi orqali o'zgartiriladi" });
       }
       const id = parts[1] ? Number(parts[1]) : null;
-      if (req.method !== 'GET' && !canWrite(user, col)) return send(res, 403, { error: ADMIN_COLS.has(col) ? "Xodimlar, lavozimlar va sozlamalarni faqat CEO o'zgartiradi" : "Bu bo'limni o'zgartirishga ruxsatingiz yo'q" });
+      if (req.method !== 'GET' && !canWrite(user, col)) return send(res, 403, { error: ADMIN_COLS.has(col) ? "Xodimlar, lavozimlar va sozlamalarni faqat Super admin o'zgartiradi" : "Bu bo'limni o'zgartirishga ruxsatingiz yo'q" });
       if (user.isTeacher) { // o'qituvchi: faqat o'z guruhlari ma'lumoti
         const data = teacherData(col);
         if (req.method === 'GET') {
@@ -858,7 +879,7 @@ async function handle(req, res) {
           if (col === 'teacherNotes' && req.method === 'POST') body.teacherId = user.id;
           const e = TS.teacherMayWrite(user.id, col, { ...(cur || {}), ...body }, data); if (e) return send(res, 403, { error: e });
         }
-        if (url.searchParams.get('hard') === '1') return send(res, 403, { error: "Butunlay o'chirishga faqat CEO ruxsat etilgan" });
+        if (url.searchParams.get('hard') === '1') return send(res, 403, { error: "Butunlay o'chirishga faqat Super admin ruxsat etilgan" });
       }
       if (req.method === 'GET') {
         if (id) { const r = q.get.get(col, id); return r ? send(res, 200, pubRow(col, r)) : send(res, 404, { error: 'Topilmadi' }); }
@@ -881,7 +902,7 @@ async function handle(req, res) {
         if (col === 'attendance') { attGuard(user, cur.date, cur.groupId); if (body.date && body.date !== cur.date) attGuard(user, body.date, body.groupId ?? cur.groupId); }
         if (col === 'grades' && 'grade' in body) gradeGuard({ ...cur, ...body });
         delete body.id; for (const k of Object.keys(body)) if (k.startsWith('_')) delete body[k];
-        // parol faqat CEO tomonidan (yoki /api/password orqali) qo'yiladi
+        // parol faqat Super admin tomonidan (yoki /api/password orqali) qo'yiladi
         delete body.pwEnc; delete body.pwVisible;
         if ('password' in body) { if (body.password && SECRET_COLS.has(col) && isCeo(user)) { if (col === 'teachers') body.pwEnc = pwEncrypt(body.password); body.password = hash(body.password); } else delete body.password; }
         delete body.hasPassword;
@@ -891,8 +912,8 @@ async function handle(req, res) {
       if (req.method === 'DELETE' && id) {
         if (col === 'attendance' && user.isTeacher) { const r = q.get.get(col, id); if (r) { const a = JSON.parse(r.data); attGuard(user, a.date, a.groupId); } }
         if (url.searchParams.get('hard') === '1') {
-          // butunlay o'chirish — faqat CEO (dars jadvalidagi bir kunlik yozuvlar bundan mustasno)
-          if (col !== 'timetable' && !isCeo(user)) return send(res, 403, { error: "Butunlay o'chirishga faqat CEO ruxsat etilgan" });
+          // butunlay o'chirish — faqat Super admin (dars jadvalidagi bir kunlik yozuvlar bundan mustasno)
+          if (col !== 'timetable' && !isCeo(user)) return send(res, 403, { error: "Butunlay o'chirishga faqat Super admin ruxsat etilgan" });
           q.del.run(col, id);
         } else q.arch.run(col, id);
         return send(res, 200, { ok: true });
