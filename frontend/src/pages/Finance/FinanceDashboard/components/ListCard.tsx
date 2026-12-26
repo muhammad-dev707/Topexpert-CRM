@@ -16,4 +16,4 @@ export function ListCard({ title, href, empty, children }: { title: string; href
 }
 
 // Ro'yxat qatori
-export const listRow = 'flex justify-between border-b border-line py-1.25 text-body';
+export const listRow = 'flex items-baseline justify-between gap-3 border-b border-line py-1.25 text-body [&>:first-child]:min-w-0 [&>:last-child]:shrink-0 [&>:last-child]:whitespace-nowrap [&>:last-child]:tabular-nums';

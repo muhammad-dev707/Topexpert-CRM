@@ -13,13 +13,13 @@ export function BarRows({ items, max, green = false }: { items: BarItem[]; max?:
   return (
     <>
       {items.map((i, k) => (
-        <div key={k} className="grid grid-cols-[var(--spacing-bar-n)_1fr_2fr_var(--spacing-bar-v)] items-center gap-2 py-1.5 text-body">
+        <div key={k} className="grid grid-cols-[var(--spacing-bar-n)_minmax(0,3fr)_minmax(2.5rem,2fr)_auto] items-center gap-2 py-1.5 text-body">
           <span className="text-muted">{k + 1}</span>
-          <span>{i.label}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{i.label}</span>
           <div className="h-2.25 overflow-hidden rounded-badge bg-chip">
             <i className={`block h-full rounded-badge ${green ? 'bg-chart-in' : 'bg-primary'}`} style={{ width: `${Math.round(i.value / m * 100)}%` }} />
           </div>
-          <b>{i.fmt ?? i.value}</b>
+          <b className="min-w-bar-v text-right whitespace-nowrap tabular-nums">{i.fmt ?? i.value}</b>
         </div>
       ))}
     </>
