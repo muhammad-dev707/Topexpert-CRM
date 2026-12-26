@@ -9,7 +9,7 @@
   --breakpoint-le700: 701px;     /* eski @media(max-width:700px) — 700px ham kiradi */
   --breakpoint-fly1: 600px;          /* ko'p ustunli menyu bitta ustunga tushadi */
   --breakpoint-fly3: 900px;          /* uch ustunli menyu ikki ustunga tushadi */
-  --breakpoint-login: 420px;
+  --breakpoint-login: 900px;     /* kirish sahifasi: ikki ustun bitta ustunga tushadi */
   --breakpoint-jx: 701px;        /* max-jx: — 700px va undan tor ekran */
   --breakpoint-tt-xl: 1600px;    /* guruh haftaligi katta ekranda */
 }
