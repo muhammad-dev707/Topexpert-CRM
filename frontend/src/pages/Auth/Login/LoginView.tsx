@@ -8,7 +8,7 @@ import { Icon } from '@/components/common/Icon';
 
 const label = 'mb-2 block text-body font-semibold text-head';
 const field = 'flex h-12 items-center gap-2.5 rounded-login-field border border-login-field bg-card px-3.5 transition-[border-color,box-shadow] focus-within:border-login-brand focus-within:shadow-login-field';
-const input = 'h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-login-input text-head outline-0 placeholder:text-faint';
+const input = 'h-full min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 text-login-input text-head shadow-none outline-0 placeholder:text-faint focus:shadow-none autofill:shadow-[inset_0_0_0_40px_#fff] autofill:[-webkit-text-fill-color:var(--head)] focus:autofill:shadow-[inset_0_0_0_40px_#fff]';
 
 const FEATURES: { icon: string; text: string }[] = [
   { icon: 'users', text: "Talabalar, guruhlar va davomat" },
